@@ -115,91 +115,49 @@ export default function Clientes() {
 
   return (
     <div className="space-y-8">
-      <OperationalHero
-        eyebrow="Diretorio operacional"
-        title="Clientes"
-        description="Visualize a carteira em formato de operacao: quem esta ativo, quem esta entrando, proximas entregas e distribuicao por nicho em uma leitura rapida."
-        action={
-          <button
-            type="button"
-            onClick={() => setModalMode('create')}
-            className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-medium text-[var(--color-ink)] transition hover:bg-white/90"
-          >
-            <Plus className="h-4 w-4" />
-            Novo cliente
-          </button>
-        }
-        metrics={[
-          {
-            label: 'Ativos',
-            value: activeClients,
-            description: 'Contas em producao recorrente.',
-            tone: 'positive',
-            icon: <Users2 className="h-4 w-4" />,
-          },
-          {
-            label: 'Onboarding',
-            value: onboardingClients,
-            description: 'Clientes em estruturacao inicial.',
-            tone: 'accent',
-            icon: <Sparkles className="h-4 w-4" />,
-          },
-          {
-            label: 'Pausados',
-            value: pausedClients,
-            description: 'Clientes fora da rotina ativa.',
-            tone: 'dark',
-            icon: <BriefcaseBusiness className="h-4 w-4" />,
-          },
-        ]}
-        aside={
-          <div className="space-y-4">
-            <div className="rounded-[32px] border border-[var(--color-accent-border)] bg-[var(--color-accent-soft)] p-6 shadow-[0_18px_44px_rgba(173,130,43,0.12)]">
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--color-accent-icon)]">Carteira ativa</p>
-                  <h2 className="mt-3 text-3xl font-light text-[var(--color-accent-strong)]">{activePortfolio}</h2>
-                </div>
-                <div className="rounded-full bg-white/70 p-3 text-[var(--color-accent-icon)]">
-                  <CalendarClock className="h-5 w-5" />
-                </div>
-              </div>
-              <p className="mt-3 text-sm leading-6 text-[var(--color-accent-ink)]">
-                {deliveryQueue.length} entregas mapeadas nas proximas datas da operacao.
-              </p>
-            </div>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_296px]">
+        <div className="min-w-0 space-y-8">
+          <OperationalHero
+            eyebrow="Diretorio operacional"
+            title="Clientes"
+            description="Visualize a carteira em formato de operacao: quem esta ativo, quem esta entrando, proximas entregas e distribuicao por nicho em uma leitura rapida."
+            action={
+              <button
+                type="button"
+                onClick={() => setModalMode('create')}
+                className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-medium text-[var(--color-ink)] transition hover:bg-white/90"
+              >
+                <Plus className="h-4 w-4" />
+                Novo cliente
+              </button>
+            }
+            metrics={[
+              {
+                label: 'Ativos',
+                value: activeClients,
+                description: 'Contas em producao recorrente.',
+                tone: 'positive',
+                icon: <Users2 className="h-4 w-4" />,
+              },
+              {
+                label: 'Onboarding',
+                value: onboardingClients,
+                description: 'Clientes em estruturacao inicial.',
+                tone: 'accent',
+                icon: <Sparkles className="h-4 w-4" />,
+              },
+              {
+                label: 'Pausados',
+                value: pausedClients,
+                description: 'Clientes fora da rotina ativa.',
+                tone: 'dark',
+                icon: <BriefcaseBusiness className="h-4 w-4" />,
+              },
+            ]}
+            sectionClassName="gap-0 xl:grid-cols-1"
+          />
 
-            <div className="rounded-[32px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-6 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-lg font-medium text-[var(--color-ink)]">Proximas entregas</h2>
-                <span className="rounded-full bg-[var(--color-surface-soft)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">
-                  {deliveryQueue.length}
-                </span>
-              </div>
-              <div className="mt-4 space-y-3">
-                {deliveryQueue.map((client) => (
-                  <button
-                    key={client.id}
-                    type="button"
-                    onClick={() => navigate(`/clientes/${client.id}`)}
-                    className="flex w-full items-center justify-between rounded-[22px] bg-[var(--color-surface-soft)] px-4 py-3 text-left transition hover:bg-[var(--color-surface-soft)]"
-                  >
-                    <div>
-                      <p className="font-medium text-[var(--color-ink)]">{client.name}</p>
-                      <p className="mt-1 text-xs text-[var(--color-text-muted)]">{formatDateTime(client.nextDelivery)}</p>
-                    </div>
-                    <Badge tone={getStatusTone(client.status)}>{CLIENT_STATUS_LABELS[client.status]}</Badge>
-                  </button>
-                ))}
-                {!deliveryQueue.length ? <p className="text-sm text-[var(--color-text-muted)]">Sem entregas proximas cadastradas.</p> : null}
-              </div>
-            </div>
-          </div>
-        }
-      />
-
-      <section className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.2fr)_320px]">
-        <div className="relative z-[1] space-y-4 xl:-mt-80">
+          <section className="space-y-4">
           <div className="rounded-[30px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-4 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
             <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_170px_170px_170px]">
               <label className="relative">
@@ -353,9 +311,51 @@ export default function Clientes() {
               }
             />
           )}
+          </section>
         </div>
 
         <aside className="space-y-4">
+          <div className="rounded-[32px] border border-[var(--color-accent-border)] bg-[var(--color-accent-soft)] p-6 shadow-[0_18px_44px_rgba(173,130,43,0.12)]">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--color-accent-icon)]">Carteira ativa</p>
+                <h2 className="mt-3 text-3xl font-light text-[var(--color-accent-strong)]">{activePortfolio}</h2>
+              </div>
+              <div className="rounded-full bg-white/70 p-3 text-[var(--color-accent-icon)]">
+                <CalendarClock className="h-5 w-5" />
+              </div>
+            </div>
+            <p className="mt-3 text-sm leading-6 text-[var(--color-accent-ink)]">
+              {deliveryQueue.length} entregas mapeadas nas proximas datas da operacao.
+            </p>
+          </div>
+
+          <div className="rounded-[32px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-6 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg font-medium text-[var(--color-ink)]">Proximas entregas</h2>
+              <span className="rounded-full bg-[var(--color-surface-soft)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">
+                {deliveryQueue.length}
+              </span>
+            </div>
+            <div className="mt-4 space-y-3">
+              {deliveryQueue.map((client) => (
+                <button
+                  key={client.id}
+                  type="button"
+                  onClick={() => navigate(`/clientes/${client.id}`)}
+                  className="flex w-full items-center justify-between rounded-[22px] bg-[var(--color-surface-soft)] px-4 py-3 text-left transition hover:bg-[var(--color-surface-soft)]"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-[var(--color-ink)]">{client.name}</p>
+                    <p className="mt-1 text-xs text-[var(--color-text-muted)]">{formatDateTime(client.nextDelivery)}</p>
+                  </div>
+                  <Badge tone={getStatusTone(client.status)}>{CLIENT_STATUS_LABELS[client.status]}</Badge>
+                </button>
+              ))}
+              {!deliveryQueue.length ? <p className="text-sm text-[var(--color-text-muted)]">Sem entregas proximas cadastradas.</p> : null}
+            </div>
+          </div>
+
           <div className="rounded-[30px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-6 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
             <h2 className="text-lg font-medium text-[var(--color-ink)]">Mix de nichos</h2>
             <div className="mt-5 space-y-4">
@@ -387,7 +387,7 @@ export default function Clientes() {
                   onClick={() => navigate(`/clientes/${client.id}`)}
                   className="flex w-full items-center gap-3 rounded-[22px] bg-[var(--color-surface-soft)] px-4 py-3 text-left transition hover:bg-[var(--color-surface-soft)]"
                 >
-                  <div className="flex h-11 w-11 items-center justify-center rounded-[16px] bg-white text-sm font-semibold text-[var(--color-text-muted)]">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[16px] bg-white text-sm font-semibold text-[var(--color-text-muted)]">
                     {getInitials(client.name)}
                   </div>
                   <div className="min-w-0">
@@ -399,7 +399,7 @@ export default function Clientes() {
             </div>
           </div>
         </aside>
-      </section>
+      </div>
 
       <Modal
         open={Boolean(selectedClient) && modalMode !== 'edit'}

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { KanbanSquare, ListTodo, Plus, Search } from 'lucide-react';
+import { KanbanSquare, ListTodo, Plus, Search, Clock } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Task } from '../types';
 import { TaskForm } from '../components/forms/TaskForm';
@@ -104,12 +104,17 @@ export default function Tarefas() {
           },
         ]}
         aside={
-          <div className="rounded-[32px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-6 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-lg font-medium text-[var(--color-ink)]">Fila de atencao</h2>
-              <ListTodo className="h-5 w-5 text-[var(--color-text-muted)]" />
+          <div className="flex h-full w-full flex-col rounded-[32px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-6 shadow-[0_14px_40px_rgba(33,33,33,0.06)] xl:absolute xl:inset-0">
+            <div className="flex items-center justify-between gap-3 border-b border-dashed border-[var(--color-border)] pb-4">
+              <div>
+                 <h2 className="text-lg font-medium text-[var(--color-ink)]">Fila de atencao</h2>
+                 <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">Prioridades e Prazos Curtos</p>
+              </div>
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[var(--color-border-soft)] bg-white shadow-sm">
+                 <ListTodo className="h-5 w-5 text-[var(--color-text-muted)]" />
+              </div>
             </div>
-            <div className="mt-4 space-y-3">
+            <div className="mt-4 flex-1 space-y-3 overflow-y-auto pr-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
               {sortByDateAsc<Task>(
                 state.tasks.filter((task) => task.status !== 'completed' && task.status !== 'canceled'),
                 (task) => task.deadline,
@@ -120,18 +125,26 @@ export default function Tarefas() {
                     key={task.id}
                     type="button"
                     onClick={() => setSearchParams({ taskId: task.id })}
-                    className="flex w-full items-center justify-between rounded-[22px] bg-[var(--color-surface)] px-4 py-3 text-left transition hover:bg-[var(--color-surface)]"
+                    className="group flex w-full flex-col gap-2 rounded-[20px] border border-[var(--color-border-soft)] bg-white p-3.5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-[var(--color-ink)] hover:shadow-md"
                   >
-                    <div>
-                      <p className="font-medium text-[var(--color-ink)]">{task.title}</p>
-                      <p className="mt-1 text-xs text-[var(--color-text-muted)]">{formatDateTime(task.deadline)}</p>
+                    <div className="flex w-full items-start justify-between gap-3">
+                       <p className="font-semibold text-[13px] leading-snug text-[var(--color-ink)] transition-colors group-hover:text-[var(--color-accent-ink)]">{task.title}</p>
+                       <div className="mt-0.5 shrink-0">
+                          <Badge tone={getStatusTone(task.status)}>{TASK_STATUS_LABELS[task.status]}</Badge>
+                       </div>
                     </div>
-                    <Badge tone={getStatusTone(task.status)}>{TASK_STATUS_LABELS[task.status]}</Badge>
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--color-text-muted)]">
+                       <Clock className={`h-3 w-3 ${task.status === 'late' || task.priority === 'urgent' ? 'text-red-500' : ''}`} />
+                       <span className={task.status === 'late' || task.priority === 'urgent' ? 'font-semibold text-red-500' : ''}>
+                          {new Date(task.deadline).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')}, {new Date(task.deadline).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                       </span>
+                    </div>
                   </button>
                 ))}
             </div>
           </div>
         }
+        asideClassName="relative self-stretch"
         sectionClassName="xl:grid-cols-[minmax(0,1.12fr)_340px]"
       />
 
@@ -241,29 +254,52 @@ export default function Tarefas() {
                 ))}
               </div>
             ) : (
-              <div className="grid gap-4 xl:grid-cols-5">
-                {kanbanColumns.map((column) => (
-                  <Card key={column} className="flex min-h-[420px] flex-col">
-                    <div className="mb-4 flex items-center justify-between">
-                      <h3 className="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">{TASK_STATUS_LABELS[column]}</h3>
-                      <Badge tone={getStatusTone(column)}>{filteredTasks.filter((task) => task.status === column).length}</Badge>
+              <div className="grid gap-4 xl:grid-cols-5 items-start">
+                {kanbanColumns.map((column) => {
+                  const columnTasks = filteredTasks.filter((task) => task.status === column);
+                  return (
+                    <div key={column} className="flex flex-col rounded-[28px] border border-[var(--color-border-soft)] bg-[var(--color-surface-soft)]/50 p-4 shadow-[inset_0_2px_10px_rgba(0,0,0,0.02)]">
+                      <div className="mb-5 flex items-center justify-between px-1">
+                        <div className="flex items-center gap-2.5">
+                          <div className={`h-2.5 w-2.5 rounded-full ${column === 'completed' ? 'bg-green-500' : column === 'late' ? 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]' : column === 'in_progress' ? 'bg-amber-400' : column === 'canceled' ? 'bg-gray-400' : 'bg-blue-400'}`} />
+                          <h3 className="text-sm font-semibold text-[var(--color-ink)]">{TASK_STATUS_LABELS[column]}</h3>
+                        </div>
+                        <div className="flex h-6 min-w-[24px] items-center justify-center rounded-full bg-white px-2 text-[11px] font-bold text-[var(--color-ink)] shadow-sm">
+                          {columnTasks.length}
+                        </div>
+                      </div>
+                      <div className="space-y-3">
+                        {columnTasks.map((task) => (
+                          <button
+                            key={task.id}
+                            type="button"
+                            onClick={() => setSearchParams({ taskId: task.id })}
+                            className="group flex w-full flex-col rounded-[20px] border border-[var(--color-border)] bg-white p-4 text-left transition-all hover:-translate-y-1 hover:border-[var(--color-ink)] hover:shadow-lg focus:outline-none"
+                          >
+                            <p className="text-[14px] font-semibold text-[var(--color-ink)] transition-colors group-hover:text-[var(--color-accent-ink)] leading-snug">{task.title}</p>
+                            
+                            <div className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--color-border-soft)] pt-3">
+                              <Badge tone={task.priority === 'urgent' ? 'red' : task.priority === 'high' ? 'amber' : 'slate'}>
+                                {PRIORITY_LABELS[task.priority]}
+                              </Badge>
+                              <div className={`flex items-center gap-1.5 text-[11px] font-medium ${task.status === 'late' || task.priority === 'urgent' ? 'text-red-500' : 'text-[var(--color-text-muted)]'}`}>
+                                <Clock className="h-3.5 w-3.5" />
+                                <span>
+                                  {new Date(task.deadline).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')}, {new Date(task.deadline).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                                </span>
+                              </div>
+                            </div>
+                          </button>
+                        ))}
+                        {!columnTasks.length && (
+                          <div className="flex h-20 items-center justify-center rounded-[20px] border border-dashed border-[var(--color-border-soft)] text-[13px] font-medium text-[var(--color-text-muted)]">
+                            Vazio
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <div className="space-y-3">
-                      {filteredTasks.filter((task) => task.status === column).map((task) => (
-                        <button
-                          key={task.id}
-                          type="button"
-                          onClick={() => setSearchParams({ taskId: task.id })}
-                          className="w-full rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-left transition hover:border-[var(--color-ink)] hover:bg-white"
-                        >
-                          <p className="font-semibold text-[var(--color-ink)]">{task.title}</p>
-                          <p className="mt-2 text-xs uppercase tracking-[0.16em] text-[var(--color-text-muted)]">{PRIORITY_LABELS[task.priority]}</p>
-                          <p className="mt-3 text-sm text-[var(--color-text-muted)]">{formatDateTime(task.deadline)}</p>
-                        </button>
-                      ))}
-                    </div>
-                  </Card>
-                ))}
+                  );
+                })}
               </div>
             )
           ) : (

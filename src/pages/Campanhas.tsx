@@ -77,83 +77,45 @@ export default function Campanhas() {
 
   return (
     <div className="space-y-4">
-      <OperationalHero
-        eyebrow="Roadmap de campanhas"
-        title="Campanhas"
-        description="Visualize janelas ativas, planejamentos futuros e ciclos encerrados em uma leitura temporal, sem cair em um layout de cards generico."
-        action={
-          <button
-            type="button"
-            onClick={() => setModalMode('create')}
-            className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-medium text-[var(--color-ink)] transition hover:bg-white/90"
-          >
-            <Plus className="h-4 w-4" />
-            Nova campanha
-          </button>
-        }
-        metrics={[
-          {
-            label: 'Ativas',
-            value: activeTotal,
-            description: 'Campanhas em janela de publicacao ou captacao de tracao.',
-          },
-          {
-            label: 'Planejamento',
-            value: planningTotal,
-            description: 'Kickoff, pauta, conceito e assets em preparacao.',
-            tone: 'accent',
-          },
-          {
-            label: 'Arquivadas',
-            value: archivedTotal,
-            description: 'Ciclos encerrados e retirados da rotina corrente.',
-          },
-        ]}
-        aside={
-          <>
-            <div className="rounded-[32px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-6 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-lg font-medium text-[var(--color-ink)]">Janelas abertas</h2>
-                <FolderKanban className="h-5 w-5 text-[var(--color-text-muted)]" />
-              </div>
-              <div className="mt-4 space-y-3">
-                {visibleCampaigns.slice(0, 4).map((campaign) => (
-                  <button
-                    key={campaign.id}
-                    type="button"
-                    onClick={() => navigate(`/campanhas/${campaign.id}`)}
-                    className="flex w-full items-center justify-between rounded-[22px] bg-[var(--color-surface-soft)] px-4 py-3 text-left transition hover:bg-[var(--color-surface-soft)]"
-                  >
-                    <div>
-                      <p className="font-medium text-[var(--color-ink)]">{campaign.name}</p>
-                      <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                        {formatDate(campaign.startDate)} - {formatDate(campaign.endDate)}
-                      </p>
-                    </div>
-                    <Badge tone={getStatusTone(campaign.status)}>{CAMPAIGN_STATUS_LABELS[campaign.status]}</Badge>
-                  </button>
-                ))}
-              </div>
-            </div>
+      <div className={selectedCampaign ? 'grid items-start gap-4 xl:grid-cols-[minmax(0,1.15fr)_380px]' : 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]'}>
+        <div className="space-y-4">
+          <OperationalHero
+            eyebrow="Roadmap de campanhas"
+            title="Campanhas"
+            description="Visualize janelas ativas, planejamentos futuros e ciclos encerrados em uma leitura temporal, sem cair em um layout de cards generico."
+            action={
+              <button
+                type="button"
+                onClick={() => setModalMode('create')}
+                className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-medium text-[var(--color-ink)] transition hover:bg-white/90"
+              >
+                <Plus className="h-4 w-4" />
+                Nova campanha
+              </button>
+            }
+            metrics={[
+              {
+                label: 'Ativas',
+                value: activeTotal,
+                description: 'Campanhas em janela de publicacao ou captacao de tracao.',
+              },
+              {
+                label: 'Planejamento',
+                value: planningTotal,
+                description: 'Kickoff, pauta, conceito e assets em preparacao.',
+                tone: 'accent',
+              },
+              {
+                label: 'Arquivadas',
+                value: archivedTotal,
+                description: 'Ciclos encerrados e retirados da rotina corrente.',
+              },
+            ]}
+            sectionClassName="gap-0 xl:grid-cols-1"
+            heroClassName="p-7"
+          />
 
-            <div className="rounded-[32px] border border-[var(--color-accent-border)] bg-[var(--color-accent-soft)] p-6 shadow-[0_18px_44px_rgba(173,130,43,0.12)]">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-lg font-medium text-[var(--color-accent-strong)]">Agenda futura</h2>
-                <CalendarDays className="h-5 w-5 text-[var(--color-accent-icon)]" />
-              </div>
-              <p className="mt-3 text-sm leading-6 text-[var(--color-accent-ink)]">
-                {planningTotal} campanhas estao na fila de kickoff ou em preparacao de pauta, conceito e assets.
-              </p>
-            </div>
-          </>
-        }
-        sectionClassName="gap-4"
-        heroClassName="p-7"
-      />
-
-
-      <div className={selectedCampaign ? 'grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_380px]' : 'grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]'}>
-        <div className="relative z-[1] space-y-5">
+          <div className="space-y-5">
           <div className="rounded-[30px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-4 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
             <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_180px_180px_180px]">
               <label className="relative">
@@ -260,9 +222,46 @@ export default function Campanhas() {
             />
           )}
         </div>
+        </div>
 
-        {selectedCampaign ? (
-          <div className="space-y-5">
+        <div className="space-y-4">
+          <div className="rounded-[32px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-6 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg font-medium text-[var(--color-ink)]">Janelas abertas</h2>
+              <FolderKanban className="h-5 w-5 text-[var(--color-text-muted)]" />
+            </div>
+            <div className="mt-4 space-y-3">
+              {visibleCampaigns.slice(0, 4).map((campaign) => (
+                <button
+                  key={campaign.id}
+                  type="button"
+                  onClick={() => navigate(`/campanhas/${campaign.id}`)}
+                  className="flex w-full items-center justify-between rounded-[22px] bg-[var(--color-surface-soft)] px-4 py-3 text-left transition hover:bg-[var(--color-surface-soft)]"
+                >
+                  <div>
+                    <p className="font-medium text-[var(--color-ink)]">{campaign.name}</p>
+                    <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                      {formatDate(campaign.startDate)} - {formatDate(campaign.endDate)}
+                    </p>
+                  </div>
+                  <Badge tone={getStatusTone(campaign.status)}>{CAMPAIGN_STATUS_LABELS[campaign.status]}</Badge>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-[32px] border border-[var(--color-accent-border)] bg-[var(--color-accent-soft)] p-6 shadow-[0_18px_44px_rgba(173,130,43,0.12)]">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg font-medium text-[var(--color-accent-strong)]">Agenda futura</h2>
+              <CalendarDays className="h-5 w-5 text-[var(--color-accent-icon)]" />
+            </div>
+            <p className="mt-3 text-sm leading-6 text-[var(--color-accent-ink)]">
+              {planningTotal} campanhas estao na fila de kickoff ou em preparacao de pauta, conceito e assets.
+            </p>
+          </div>
+
+          {selectedCampaign ? (
+            <div className="space-y-5">
             <Card className="bg-[var(--color-ink)] text-white">
               <div className="flex flex-col gap-4">
                 <Badge tone={getStatusTone(selectedCampaign.status)}>{CAMPAIGN_STATUS_LABELS[selectedCampaign.status]}</Badge>
@@ -369,9 +368,8 @@ export default function Campanhas() {
                 {!campaignActivities.length ? <p className="text-sm text-[var(--color-text-muted)]">Sem historico registrado para esta campanha.</p> : null}
               </div>
             </Card>
-          </div>
-        ) : (
-          <aside className="space-y-4">
+            </div>
+          ) : (
             <div className="rounded-[30px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-6 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
               <h2 className="text-lg font-medium text-[var(--color-ink)]">Clientes com mais campanhas</h2>
               <div className="mt-4 space-y-3">
@@ -392,8 +390,8 @@ export default function Campanhas() {
                   ))}
               </div>
             </div>
-          </aside>
-        )}
+          )}
+        </div>
       </div>
 
       <Modal

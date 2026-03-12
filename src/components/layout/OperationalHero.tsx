@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode, Ref } from 'react';
 
 type MetricTone = 'dark' | 'accent' | 'alert' | 'positive';
 
@@ -20,6 +20,8 @@ type OperationalHeroProps = {
   sectionClassName?: string;
   heroClassName?: string;
   asideClassName?: string;
+  heroRef?: Ref<HTMLDivElement>;
+  asideStyle?: CSSProperties;
 };
 
 const toneClasses: Record<MetricTone, string> = {
@@ -60,11 +62,16 @@ export function OperationalHero({
   sectionClassName,
   heroClassName,
   asideClassName,
+  heroRef,
+  asideStyle,
 }: OperationalHeroProps) {
+  const baseSectionClass = aside ? 'grid items-start gap-6 xl:grid-cols-[minmax(0,1.15fr)_320px]' : 'grid items-start gap-6';
+
   return (
-    <section className={`grid items-start gap-6 xl:grid-cols-[minmax(0,1.15fr)_320px] ${sectionClassName ?? ''}`.trim()}>
+    <section className={`${baseSectionClass} ${sectionClassName ?? ''}`.trim()}>
       <div
-        className={`relative isolate self-start overflow-hidden rounded-[36px] border border-[var(--hero-shell-border)] p-8 text-white shadow-[0_24px_80px_rgba(35,33,29,0.18)] ${heroClassName ?? ''}`.trim()}
+        ref={heroRef}
+        className={`relative isolate overflow-hidden rounded-[36px] border border-[var(--hero-shell-border)] p-8 text-white shadow-[0_24px_80px_rgba(35,33,29,0.18)] ${heroClassName ?? 'self-start'}`.trim()}
         style={{ backgroundImage: 'linear-gradient(135deg, var(--hero-shell-start), var(--hero-shell-end))' }}
       >
         <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-[var(--hero-glow-primary)] blur-3xl" />
@@ -98,7 +105,11 @@ export function OperationalHero({
         </div>
       </div>
 
-      <div className={`space-y-4 ${asideClassName ?? ''}`.trim()}>{aside}</div>
+      {aside ? (
+        <div className={`space-y-4 ${asideClassName ?? ''}`.trim()} style={asideStyle}>
+          {aside}
+        </div>
+      ) : null}
     </section>
   );
 }

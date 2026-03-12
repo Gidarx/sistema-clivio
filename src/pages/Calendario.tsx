@@ -93,20 +93,26 @@ export default function Calendario() {
         }}
         onDragEnd={() => setDraggedContentId(null)}
         onClick={() => navigate(`/conteudos/${content.id}`)}
-        className={`w-full rounded-2xl border border-[var(--color-border)] bg-white px-3 py-2 text-left transition hover:border-[var(--color-ink)] ${
-          compact ? 'text-xs' : 'text-sm'
+        className={`w-full text-left transition-all ${
+          compact
+            ? 'group/card flex flex-col rounded-[12px] border border-[var(--color-border-soft)] bg-white px-2.5 py-2 shadow-[0_2px_8px_rgba(0,0,0,0.02)] hover:border-[var(--color-accent)] hover:shadow-md'
+            : 'rounded-2xl border border-[var(--color-border)] bg-white px-3 py-2 hover:border-[var(--color-ink)] hover:shadow-md'
         }`}
       >
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="truncate font-medium text-[var(--color-ink)]">{content.title}</p>
-            <p className="mt-1 truncate text-[var(--color-text-muted)]">{clientRecord[content.clientId]?.name ?? 'Cliente'}</p>
+        <div className="flex items-start justify-between gap-1">
+          <div className="min-w-0 flex-1">
+            <p className={`truncate font-semibold text-[var(--color-ink)] ${compact ? 'text-[11px]' : 'text-sm'}`}>{content.title}</p>
+            {!compact ? <p className="mt-1 truncate text-xs text-[var(--color-text-muted)]">{clientRecord[content.clientId]?.name ?? 'Cliente'}</p> : null}
           </div>
-          <Grip className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-text-muted)]" />
+          <Grip className={`shrink-0 text-[var(--color-text-muted)] transition-opacity ${compact ? 'h-3 w-3 opacity-0 group-hover/card:opacity-100' : 'mt-0.5 h-3.5 w-3.5 opacity-100'}`} />
         </div>
-        <div className="mt-2 flex items-center justify-between gap-2 text-[11px] uppercase tracking-[0.14em] text-[var(--color-text-muted)]">
-          <span>{CHANNEL_LABELS[content.channel]}</span>
-          <span>{CONTENT_STATUS_LABELS[content.status]}</span>
+        <div className={`flex items-center justify-between gap-2 text-[var(--color-text-muted)] ${compact ? 'mt-1.5 text-[9px] font-bold uppercase tracking-wider' : 'mt-2 text-[11px] uppercase tracking-[0.14em]'}`}>
+          <span className="truncate">{CHANNEL_LABELS[content.channel]}</span>
+          {content.status === 'late' && <span className="h-2 w-2 rounded-full bg-red-500 shrink-0" />}
+          {content.status === 'ready' && <span className="h-2 w-2 rounded-full bg-green-500 shrink-0" />}
+          {content.status === 'published' && <span className="h-2 w-2 rounded-full bg-[var(--color-ink)] shrink-0" />}
+          {['idea', 'planned', 'production'].includes(content.status) && <span className="h-2 w-2 rounded-full bg-amber-400 shrink-0" />}
+          {!compact ? <span>{CONTENT_STATUS_LABELS[content.status]}</span> : null}
         </div>
       </button>
     );
@@ -231,21 +237,24 @@ export default function Calendario() {
       </Card>
 
       <Card className="overflow-hidden p-0">
-        <div className="flex flex-col gap-4 border-b border-[var(--color-border)] px-5 py-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-3">
-            <button type="button" onClick={() => handleNavigate('prev')} className="rounded-full border border-[var(--color-border)] p-2 text-[var(--color-text-muted)] transition hover:bg-white">
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button type="button" onClick={() => handleNavigate('next')} className="rounded-full border border-[var(--color-border)] p-2 text-[var(--color-text-muted)] transition hover:bg-white">
-              <ChevronRight className="h-4 w-4" />
-            </button>
+        <div className="flex flex-col gap-4 border-b border-[var(--color-border)] px-6 py-6 lg:flex-row lg:items-center lg:justify-between bg-gradient-to-r from-white/40 to-transparent">
+          <div className="flex items-center gap-5">
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => handleNavigate('prev')} className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--color-border)] bg-white/60 text-[var(--color-text-muted)] shadow-sm transition-all hover:border-[var(--color-ink)] hover:bg-[var(--color-ink)] hover:text-white">
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button type="button" onClick={() => handleNavigate('next')} className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--color-border)] bg-white/60 text-[var(--color-text-muted)] shadow-sm transition-all hover:border-[var(--color-ink)] hover:bg-[var(--color-ink)] hover:text-white">
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
             <div>
-              <h2 className="text-2xl font-medium text-[var(--color-ink)]">{formatMonthLabel(anchorDate)}</h2>
+              <h2 className="text-3xl font-medium tracking-tight text-[var(--color-ink)] capitalize">{formatMonthLabel(anchorDate)}</h2>
               <p className="mt-1 text-sm text-[var(--color-text-muted)]">{filteredContents.length} conteudos visiveis com os filtros atuais</p>
             </div>
           </div>
-          <div className="text-sm text-[var(--color-text-muted)]">
-            {view === 'month' ? 'Arraste cards entre dias para reagendar.' : 'Clique em um item para abrir os detalhes do conteudo.'}
+          <div className="flex items-center gap-2 rounded-[20px] bg-[var(--color-surface)] px-4 py-2 text-sm text-[var(--color-text-muted)] shadow-sm">
+            <Badge tone="blue">{view === 'month' ? 'Dica' : 'Dica'}</Badge> 
+            <span>{view === 'month' ? 'Arraste cards entre dias para reagendar.' : 'Clique em um item para abrir os detalhes do conteudo.'}</span>
           </div>
         </div>
 
@@ -281,38 +290,52 @@ export default function Calendario() {
         ) : null}
 
         {view === 'month' ? (
-          <div className="grid gap-px bg-[var(--color-border)] md:grid-cols-7">
-            {monthGrid.map((day) => {
-              const items = filteredContents.filter((content) => isSameDay(content.publishDate ?? content.deadline, day));
-              const isOutsideMonth = day.getMonth() !== anchorDate.getMonth();
-              return (
-                <div
-                  key={day.toISOString()}
-                  onDragOver={(event) => event.preventDefault()}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    const contentId = event.dataTransfer.getData('text/plain') || draggedContentId;
-                    const content = filteredContents.find((item) => item.id === contentId);
-                    if (content) {
-                      moveContent(content.id, applyDateToTimestamp(content.publishDate ?? content.deadline, day));
-                    }
-                    setDraggedContentId(null);
-                  }}
-                  className={`min-h-[180px] bg-[var(--color-surface)] p-3 ${isOutsideMonth ? 'opacity-55' : ''}`}
-                >
-                  <div className="mb-3 flex items-center justify-between">
-                    <p className={`text-sm font-medium ${isSameDay(day, new Date()) ? 'text-[var(--color-ink)]' : 'text-[var(--color-text-muted)]'}`}>
-                      {new Intl.DateTimeFormat('pt-BR', { day: '2-digit' }).format(day)}
-                    </p>
-                    {isSameDay(day, new Date()) ? <span className="rounded-full bg-[var(--color-ink)] px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white">Hoje</span> : null}
-                  </div>
-                  <div className="space-y-2">
-                    {items.slice(0, 3).map((content) => renderItem(content.id, true))}
-                    {items.length > 3 ? <p className="text-xs text-[var(--color-text-muted)]">+{items.length - 3} itens</p> : null}
-                  </div>
+          <div className="flex flex-col">
+            <div className="grid grid-cols-7 border-b border-[var(--color-border)] bg-[var(--color-surface)]">
+              {weekDays.slice(0, 7).map((day) => (
+                <div key={day.toISOString()} className="px-3 py-3 text-center text-[11px] font-semibold uppercase tracking-widest text-[var(--color-text-muted)]">
+                  {formatWeekdayLabel(day, 'short')}
                 </div>
-              );
-            })}
+              ))}
+            </div>
+            <div className="grid gap-px bg-[var(--color-border-soft)] md:grid-cols-7">
+              {monthGrid.map((day) => {
+                const items = filteredContents.filter((content) => isSameDay(content.publishDate ?? content.deadline, day));
+                const isOutsideMonth = day.getMonth() !== anchorDate.getMonth();
+                const isToday = isSameDay(day, new Date());
+                return (
+                  <div
+                    key={day.toISOString()}
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      const contentId = event.dataTransfer.getData('text/plain') || draggedContentId;
+                      const content = filteredContents.find((item) => item.id === contentId);
+                      if (content) {
+                        moveContent(content.id, applyDateToTimestamp(content.publishDate ?? content.deadline, day));
+                      }
+                      setDraggedContentId(null);
+                    }}
+                    className={`group min-h-[160px] p-2.5 transition-all duration-300 ${isOutsideMonth ? 'bg-[var(--color-bg-base)] text-opacity-40 blur-[2px] opacity-60 hover:opacity-100 hover:blur-none shadow-[inset_0_0_20px_rgba(23,34,48,0.02)]' : 'bg-white hover:bg-[var(--color-surface)]'} ${isToday ? 'bg-[var(--color-info-soft)]/20 shadow-[inset_0_0_0_1px_var(--color-info-border)]' : ''}`}
+                  >
+                    <div className="mb-2 flex items-center justify-between px-1">
+                      <div className={`flex h-7 w-7 items-center justify-center rounded-full text-sm font-medium ${isToday ? 'bg-[var(--color-ink)] text-white shadow-md' : isOutsideMonth ? 'text-[var(--color-text-muted)]' : 'text-[var(--color-ink)]'} transition-transform group-hover:scale-110`}>
+                        {new Intl.DateTimeFormat('pt-BR', { day: '2-digit' }).format(day)}
+                      </div>
+                      {isToday ? <span className="rounded-full bg-[var(--color-ink)]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-ink)]">Hoje</span> : null}
+                    </div>
+                    <div className="space-y-1.5 overflow-hidden">
+                      {items.slice(0, 3).map((content) => renderItem(content.id, true))}
+                      {items.length > 3 ? (
+                        <div className="px-1 py-0.5 text-xs font-medium text-[var(--color-text-muted)] hover:text-[var(--color-ink)] cursor-pointer">
+                          +{items.length - 3} itens
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         ) : null}
       </Card>

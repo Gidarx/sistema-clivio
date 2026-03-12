@@ -392,7 +392,7 @@ export default function Dashboard() {
         </div>
 
         <div className="flex flex-col gap-6">
-          <div className="flex h-full flex-col rounded-[32px] border border-white/50 bg-white/60 p-6 shadow-sm backdrop-blur-xl">
+          <div className="flex flex-1 flex-col rounded-[32px] border border-white/50 bg-white/60 p-6 shadow-sm backdrop-blur-xl">
             <div className="mb-4 flex items-center justify-between border-b border-dashed border-[var(--color-info-border)] pb-4">
               <span className="text-[15px] font-medium">Atividades Recentes</span>
               <span className="text-xs text-[var(--color-text-muted)]">Hoje</span>
@@ -416,73 +416,62 @@ export default function Dashboard() {
           </div>
 
           <div className={`relative overflow-hidden ${dashboardPanelClass}`}>
-            <div className="pointer-events-none absolute right-0 top-0 h-28 w-28 rounded-full bg-[var(--color-accent-glow)] blur-3xl" />
+            <div className="pointer-events-none absolute -right-6 -top-6 h-32 w-32 rounded-full bg-[var(--color-accent-glow)] blur-[40px]" />
 
-            <div className="relative mb-5 flex items-start justify-between gap-4">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--color-text-muted)]">Radar de campanhas</p>
-                <h3 className="mt-2 text-xl font-medium text-[var(--color-ink)]">Campanhas em Andamento</h3>
-                <p className="text-sm leading-6 text-[var(--color-text-muted)]">
-                  Janela ativa, cliente responsavel e volume de conteudos vinculados em uma leitura rapida.
-                </p>
-              </div>
-
+            <div className="relative mb-6 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="flex items-center gap-3 rounded-[22px] border border-[var(--color-success-border)] bg-[var(--color-success-soft)] px-3 py-2 shadow-sm">
-                  <div className="flex h-8 min-w-8 items-center justify-center rounded-full bg-[var(--color-success-ink)] px-2 text-sm font-semibold text-white">
-                    {summary.activeCampaigns.length}
-                  </div>
-                  <div className="pr-1">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--color-success-ink)]">Ativas</p>
-                    <p className="text-xs text-[var(--color-text-muted)]">em execucao</p>
-                  </div>
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[var(--dashboard-panel-soft-border)] bg-white/70 shadow-sm">
+                  <FolderGit2 className="h-5 w-5 text-[var(--color-text-muted)]" />
                 </div>
-                <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--dashboard-panel-soft-border)] bg-white/70 text-[var(--color-text-muted)] shadow-sm">
-                  <FolderGit2 className="h-5 w-5" />
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">Radar</p>
+                  <h3 className="text-base font-semibold text-[var(--color-ink)]">Campanhas em Andamento</h3>
                 </div>
+              </div>
+              <div className="flex h-8 min-w-[32px] items-center justify-center rounded-full bg-[var(--color-success-soft)] px-2.5 text-xs font-bold text-[var(--color-success-ink)] shadow-sm">
+                {summary.activeCampaigns.length}
               </div>
             </div>
 
-            <div className="space-y-3">
+            <div className="relative z-10 max-h-[320px] space-y-3 overflow-y-auto pr-2 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[var(--color-border-soft)]">
               {summary.activeCampaigns.map((campaign) => (
                 <Link
                   key={campaign.id}
                   to={`/campanhas/${campaign.id}`}
-                  className="group block rounded-[24px] border border-[var(--dashboard-panel-soft-border)] bg-[var(--color-surface)] p-4 transition-all hover:-translate-y-0.5 hover:border-[var(--color-success-border)] hover:shadow-[0_16px_30px_rgba(33,33,33,0.08)]"
+                  className="group block rounded-[20px] border border-[var(--dashboard-panel-soft-border)] bg-white/60 p-3.5 transition-all hover:-translate-y-1 hover:border-[var(--color-success-border)] hover:bg-white hover:shadow-lg"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <div className="h-2.5 w-2.5 rounded-full bg-[var(--color-success-ink)] shadow-[0_0_10px_rgba(156,207,190,0.7)]" />
-                        <p className="truncate font-medium text-[var(--color-ink)]">{campaign.name}</p>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-success-soft)]">
+                        <div className="h-2.5 w-2.5 rounded-full bg-[var(--color-success-ink)]" />
+                        <div className="absolute inset-0 max-h-full max-w-full animate-ping rounded-full bg-[var(--color-success-ink)] opacity-20 duration-1000" />
                       </div>
-                      <p className="mt-2 text-sm text-[var(--color-text-muted)]">{clientRecord[campaign.clientId]?.name ?? 'Cliente'}</p>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-[var(--color-ink)] transition-colors group-hover:text-[var(--color-success-ink)]">{campaign.name}</p>
+                        <p className="mt-0.5 truncate text-[11px] font-medium text-[var(--color-text-muted)]">{clientRecord[campaign.clientId]?.name ?? 'Cliente'}</p>
+                      </div>
                     </div>
-
-                    <div className="flex items-center gap-2">
-                      <Badge tone={getCampaignStatusTone()}>{CAMPAIGN_STATUS_LABELS[campaign.status]}</Badge>
-                      <ArrowUpRight className="h-4 w-4 text-[var(--color-text-muted)] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                    </div>
-                  </div>
-
-                  <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                    <div className="rounded-[18px] border border-[var(--color-border-soft)] bg-[var(--color-surface-soft)] px-3 py-2.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Ate</p>
-                      <p className="mt-1 text-sm font-medium text-[var(--color-ink)]">{formatDateTime(campaign.endDate)}</p>
-                    </div>
-                    <div className="rounded-[18px] border border-[var(--color-border-soft)] bg-[var(--color-surface-soft)] px-3 py-2.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Conteudos</p>
-                      <p className="mt-1 text-sm font-medium text-[var(--color-ink)]">{campaignContentCountRecord[campaign.id] ?? 0} vinculados</p>
+                    
+                    <div className="flex shrink-0 flex-col items-end gap-2.5">
+                       <Badge tone={getCampaignStatusTone()}>{CAMPAIGN_STATUS_LABELS[campaign.status]}</Badge>
+                       <div className="flex items-center gap-1.5 text-[10px] font-semibold text-[var(--color-text-muted)]">
+                        <span className="flex items-center gap-1 rounded-md border border-[var(--color-border-soft)] bg-white px-1.5 py-0.5 shadow-sm">
+                          <Clock className="h-3 w-3" /> {new Date(campaign.endDate).toLocaleDateString('pt-BR', {day: '2-digit', month: '2-digit'})}
+                        </span>
+                        <span className="flex items-center gap-1 rounded-md border border-[var(--color-border-soft)] bg-white px-1.5 py-0.5 shadow-sm text-[var(--color-ink)]">
+                          <FolderGit2 className="h-3 w-3 text-[var(--color-success-ink)]" /> {campaignContentCountRecord[campaign.id] ?? 0}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </Link>
               ))}
 
-              {!summary.activeCampaigns.length ? (
-                <div className="rounded-[24px] border border-dashed border-[var(--dashboard-panel-soft-border)] bg-[var(--color-surface-soft)] px-4 py-5 text-sm text-[var(--color-text-muted)]">
+              {!summary.activeCampaigns.length && (
+                <div className="flex h-24 items-center justify-center rounded-[20px] border border-dashed border-[var(--dashboard-panel-soft-border)] bg-white/40 text-[13px] font-medium text-[var(--color-text-muted)]">
                   Nenhuma campanha ativa no momento.
                 </div>
-              ) : null}
+              )}
             </div>
           </div>
         </div>
