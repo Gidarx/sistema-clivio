@@ -1,0 +1,449 @@
+import React, { useMemo, useState } from 'react';
+import { ArrowRight, BriefcaseBusiness, CalendarClock, Plus, Search, Sparkles, Users2 } from 'lucide-react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Campaign, Client, Content, Task } from '../types';
+import { ClientDetailsModalContent } from '../components/clients/ClientDetailsModalContent';
+import { ClientForm } from '../components/forms/ClientForm';
+import { OperationalHero } from '../components/layout/OperationalHero';
+import { Badge } from '../components/ui/Badge';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Modal } from '../components/ui/Modal';
+import { useAppContext } from '../context/AppContext';
+import { CLIENT_STATUS_LABELS, formatDateTime, getInitials } from '../utils/format';
+import {
+  buildRecord,
+  getActivitiesForEntity,
+  getRelatedTasks,
+  getResourcesForEntity,
+  sortByDateAsc,
+  sortByDateDesc,
+} from '../utils/workspace';
+
+function getStatusTone(status: Client['status']): 'slate' | 'amber' | 'green' {
+  if (status === 'active') return 'green';
+  if (status === 'onboarding') return 'amber';
+  return 'slate';
+}
+
+export default function Clientes() {
+  const { clientId } = useParams();
+  const navigate = useNavigate();
+  const { state, addClient, updateClient, archiveClient } = useAppContext();
+
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | Client['status']>('all');
+  const [nicheFilter, setNicheFilter] = useState('all');
+  const [sortBy, setSortBy] = useState<'name' | 'nextDelivery' | 'recent'>('name');
+  const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
+
+  const selectedClient = state.clients.find((client) => client.id === clientId);
+  const usersRecord = useMemo(() => buildRecord(state.users), [state.users]);
+
+  const niches = useMemo(
+    () => ['all', ...new Set(state.clients.map((client) => client.niche).filter(Boolean))],
+    [state.clients],
+  );
+
+  const filteredClients = useMemo(() => {
+    const normalizedQuery = query.toLowerCase();
+    const items = state.clients.filter((client) => {
+      const matchesQuery =
+        !normalizedQuery ||
+        `${client.name} ${client.niche} ${client.primaryContact} ${client.email}`.toLowerCase().includes(normalizedQuery);
+      const matchesStatus = statusFilter === 'all' || client.status === statusFilter;
+      const matchesNiche = nicheFilter === 'all' || client.niche === nicheFilter;
+      return matchesQuery && matchesStatus && matchesNiche;
+    });
+
+    if (sortBy === 'nextDelivery') {
+      return sortByDateAsc<Client>(items, (client) => client.nextDelivery);
+    }
+    if (sortBy === 'recent') {
+      return sortByDateDesc<Client>(items, (client) => client.startDate);
+    }
+    return [...items].sort((left, right) => left.name.localeCompare(right.name));
+  }, [nicheFilter, query, sortBy, state.clients, statusFilter]);
+
+  const activeClients = state.clients.filter((client) => client.status === 'active').length;
+  const onboardingClients = state.clients.filter((client) => client.status === 'onboarding').length;
+  const pausedClients = state.clients.filter((client) => client.status === 'paused').length;
+  const activePortfolio = state.clients.filter((client) => client.status !== 'archived').length;
+
+  const relatedContents = selectedClient
+    ? sortByDateAsc<Content>(
+        state.contents.filter((content) => content.clientId === selectedClient.id && content.status !== 'archived'),
+        (content) => content.publishDate ?? content.deadline,
+      )
+    : [];
+  const relatedCampaigns = selectedClient
+    ? sortByDateDesc<Campaign>(
+        state.campaigns.filter((campaign) => campaign.clientId === selectedClient.id && campaign.status !== 'archived'),
+        (campaign) => campaign.startDate,
+      )
+    : [];
+  const relatedTasks = selectedClient ? sortByDateAsc<Task>(getRelatedTasks(state.tasks, selectedClient.id, 'client'), (task) => task.deadline) : [];
+  const relatedResources = selectedClient ? getResourcesForEntity(state.resources, 'client', selectedClient.id) : [];
+  const clientActivities = selectedClient ? getActivitiesForEntity(state.activities, 'client', selectedClient.id) : [];
+
+  const deliveryQueue = useMemo(
+    () =>
+      sortByDateAsc<Client>(
+        state.clients.filter((client) => client.status !== 'archived' && client.nextDelivery),
+        (client) => client.nextDelivery,
+      ).slice(0, 5),
+    [state.clients],
+  );
+
+  const recentEntries = useMemo(
+    () => sortByDateDesc<Client>(state.clients.filter((client) => client.status !== 'archived'), (client) => client.startDate).slice(0, 4),
+    [state.clients],
+  );
+
+  const nicheBreakdown = useMemo(
+    () =>
+      Object.entries(
+        state.clients.reduce<Record<string, number>>((accumulator, client) => {
+          if (client.status === 'archived') return accumulator;
+          accumulator[client.niche] = (accumulator[client.niche] ?? 0) + 1;
+          return accumulator;
+        }, {}),
+      )
+        .sort((left, right) => Number(right[1]) - Number(left[1]))
+        .slice(0, 5),
+    [state.clients],
+  );
+
+  return (
+    <div className="space-y-8">
+      <OperationalHero
+        eyebrow="Diretorio operacional"
+        title="Clientes"
+        description="Visualize a carteira em formato de operacao: quem esta ativo, quem esta entrando, proximas entregas e distribuicao por nicho em uma leitura rapida."
+        action={
+          <button
+            type="button"
+            onClick={() => setModalMode('create')}
+            className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-medium text-[var(--color-ink)] transition hover:bg-white/90"
+          >
+            <Plus className="h-4 w-4" />
+            Novo cliente
+          </button>
+        }
+        metrics={[
+          {
+            label: 'Ativos',
+            value: activeClients,
+            description: 'Contas em producao recorrente.',
+            tone: 'positive',
+            icon: <Users2 className="h-4 w-4" />,
+          },
+          {
+            label: 'Onboarding',
+            value: onboardingClients,
+            description: 'Clientes em estruturacao inicial.',
+            tone: 'accent',
+            icon: <Sparkles className="h-4 w-4" />,
+          },
+          {
+            label: 'Pausados',
+            value: pausedClients,
+            description: 'Clientes fora da rotina ativa.',
+            tone: 'dark',
+            icon: <BriefcaseBusiness className="h-4 w-4" />,
+          },
+        ]}
+        aside={
+          <div className="space-y-4">
+            <div className="rounded-[32px] border border-[var(--color-accent-border)] bg-[var(--color-accent-soft)] p-6 shadow-[0_18px_44px_rgba(173,130,43,0.12)]">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--color-accent-icon)]">Carteira ativa</p>
+                  <h2 className="mt-3 text-3xl font-light text-[var(--color-accent-strong)]">{activePortfolio}</h2>
+                </div>
+                <div className="rounded-full bg-white/70 p-3 text-[var(--color-accent-icon)]">
+                  <CalendarClock className="h-5 w-5" />
+                </div>
+              </div>
+              <p className="mt-3 text-sm leading-6 text-[var(--color-accent-ink)]">
+                {deliveryQueue.length} entregas mapeadas nas proximas datas da operacao.
+              </p>
+            </div>
+
+            <div className="rounded-[32px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-6 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-lg font-medium text-[var(--color-ink)]">Proximas entregas</h2>
+                <span className="rounded-full bg-[var(--color-surface-soft)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">
+                  {deliveryQueue.length}
+                </span>
+              </div>
+              <div className="mt-4 space-y-3">
+                {deliveryQueue.map((client) => (
+                  <button
+                    key={client.id}
+                    type="button"
+                    onClick={() => navigate(`/clientes/${client.id}`)}
+                    className="flex w-full items-center justify-between rounded-[22px] bg-[var(--color-surface-soft)] px-4 py-3 text-left transition hover:bg-[var(--color-surface-soft)]"
+                  >
+                    <div>
+                      <p className="font-medium text-[var(--color-ink)]">{client.name}</p>
+                      <p className="mt-1 text-xs text-[var(--color-text-muted)]">{formatDateTime(client.nextDelivery)}</p>
+                    </div>
+                    <Badge tone={getStatusTone(client.status)}>{CLIENT_STATUS_LABELS[client.status]}</Badge>
+                  </button>
+                ))}
+                {!deliveryQueue.length ? <p className="text-sm text-[var(--color-text-muted)]">Sem entregas proximas cadastradas.</p> : null}
+              </div>
+            </div>
+          </div>
+        }
+      />
+
+      <section className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.2fr)_320px]">
+        <div className="relative z-[1] space-y-4 xl:-mt-80">
+          <div className="rounded-[30px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-4 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
+            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_170px_170px_170px]">
+              <label className="relative">
+                <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]" />
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Buscar por marca, nicho ou contato"
+                  className="w-full rounded-full border border-[var(--color-border)] bg-[var(--color-surface-soft)] py-3 pl-11 pr-4 text-sm outline-none transition focus:border-[var(--color-ink)]"
+                />
+              </label>
+              <select
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
+                className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface-soft)] px-4 py-3 text-sm outline-none transition focus:border-[var(--color-ink)]"
+              >
+                <option value="all">Todos os status</option>
+                <option value="active">Ativo</option>
+                <option value="onboarding">Onboarding</option>
+                <option value="paused">Pausado</option>
+                <option value="archived">Arquivado</option>
+              </select>
+              <select
+                value={nicheFilter}
+                onChange={(event) => setNicheFilter(event.target.value)}
+                className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface-soft)] px-4 py-3 text-sm outline-none transition focus:border-[var(--color-ink)]"
+              >
+                {niches.map((niche) => (
+                  <option key={niche} value={niche}>
+                    {niche === 'all' ? 'Todos os nichos' : niche}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value as typeof sortBy)}
+                className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface-soft)] px-4 py-3 text-sm outline-none transition focus:border-[var(--color-ink)]"
+              >
+                <option value="name">Ordenar por nome</option>
+                <option value="nextDelivery">Ordenar por entrega</option>
+                <option value="recent">Ordenar por entrada</option>
+              </select>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {[
+                { label: 'Ativos', value: activeClients },
+                { label: 'Onboarding', value: onboardingClients },
+                { label: 'Pausados', value: pausedClients },
+                { label: 'Filtrados', value: filteredClients.length },
+              ].map((item) => (
+                <span key={item.label} className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)]">
+                  {item.label}: <span className="font-semibold text-[var(--color-ink)]">{item.value}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {filteredClients.length ? (
+            <div className="overflow-hidden rounded-[30px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
+              <div className="grid grid-cols-[minmax(0,1.35fr)_170px_180px_160px_auto] gap-4 border-b border-[var(--color-border)] px-6 py-4 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">
+                <span>Marca</span>
+                <span>Contato</span>
+                <span>Operacao</span>
+                <span>Responsavel</span>
+                <span>Acoes</span>
+              </div>
+
+              <div className="divide-y divide-[var(--color-border)]">
+                {filteredClients.map((client) => {
+                  const owner = usersRecord[client.ownerId ?? ''];
+                  return (
+                    <div key={client.id} className="grid gap-4 px-6 py-5 transition hover:bg-[var(--color-surface-soft)] lg:grid-cols-[minmax(0,1.35fr)_170px_180px_160px_auto]">
+                      <div className="min-w-0">
+                        <div className="flex items-start gap-4">
+                          {client.avatarUrl ? (
+                            <img src={client.avatarUrl} alt={client.name} className="h-14 w-14 rounded-[18px] border border-[var(--color-border)] object-cover" />
+                          ) : (
+                            <div className="flex h-14 w-14 items-center justify-center rounded-[18px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] text-sm font-semibold text-[var(--color-text-muted)]">
+                              {getInitials(client.name)}
+                            </div>
+                          )}
+
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="truncate text-lg font-medium text-[var(--color-ink)]">{client.name}</h3>
+                              <Badge tone={getStatusTone(client.status)}>{CLIENT_STATUS_LABELS[client.status]}</Badge>
+                            </div>
+                            <p className="mt-1 text-sm text-[var(--color-text-muted)]">{client.niche}</p>
+                            <p className="mt-2 line-clamp-2 text-sm leading-6 text-[var(--color-accent-ink)]">
+                              {client.description || 'Sem descricao interna cadastrada.'}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1 text-sm text-[var(--color-text-muted)]">
+                        <p className="font-medium text-[var(--color-ink)]">{client.primaryContact}</p>
+                        <p>{client.email}</p>
+                        <p>{client.phone}</p>
+                      </div>
+
+                      <div className="space-y-1 text-sm text-[var(--color-text-muted)]">
+                        <p className="font-medium text-[var(--color-ink)]">{formatDateTime(client.nextDelivery)}</p>
+                        <p>{client.monthlyContentQuota} pecas / mes</p>
+                        <p>{client.plan}</p>
+                      </div>
+
+                      <div className="space-y-1 text-sm text-[var(--color-text-muted)]">
+                        <p className="font-medium text-[var(--color-ink)]">{owner?.name ?? 'Sem responsavel'}</p>
+                        <p>{owner?.role ?? 'Operacao'}</p>
+                      </div>
+
+                      <div className="flex flex-wrap items-start gap-2">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/clientes/${client.id}`)}
+                          className="inline-flex items-center gap-2 rounded-full bg-[var(--color-ink)] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-black"
+                        >
+                          Abrir
+                          <ArrowRight className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigate(`/clientes/${client.id}`);
+                            setModalMode('edit');
+                          }}
+                          className="rounded-full border border-[var(--color-border)] px-4 py-2.5 text-sm font-medium text-[var(--color-text-muted)] transition hover:bg-white"
+                        >
+                          Editar
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <EmptyState
+              title="Nenhum cliente encontrado"
+              description="Ajuste os filtros ou crie um novo cliente para iniciar a operacao."
+              action={
+                <button
+                  type="button"
+                  onClick={() => setModalMode('create')}
+                  className="rounded-full bg-[var(--color-ink)] px-5 py-3 text-sm font-medium text-white transition hover:bg-black"
+                >
+                  Criar cliente
+                </button>
+              }
+            />
+          )}
+        </div>
+
+        <aside className="space-y-4">
+          <div className="rounded-[30px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-6 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
+            <h2 className="text-lg font-medium text-[var(--color-ink)]">Mix de nichos</h2>
+            <div className="mt-5 space-y-4">
+              {nicheBreakdown.map(([niche, total]) => (
+                <div key={niche}>
+                  <div className="mb-2 flex items-center justify-between gap-3 text-sm">
+                    <span className="font-medium text-[var(--color-ink)]">{niche}</span>
+                    <span className="text-[var(--color-text-muted)]">{total}</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-[var(--color-surface-soft)]">
+                    <div
+                      className="h-full rounded-full bg-[var(--color-ink)]"
+                      style={{ width: `${Math.max((total / Math.max(activePortfolio, 1)) * 100, 12)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+              {!nicheBreakdown.length ? <p className="text-sm text-[var(--color-text-muted)]">Nenhum nicho ativo no momento.</p> : null}
+            </div>
+          </div>
+
+          <div className="rounded-[30px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-6 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
+            <h2 className="text-lg font-medium text-[var(--color-ink)]">Entradas recentes</h2>
+            <div className="mt-4 space-y-3">
+              {recentEntries.map((client) => (
+                <button
+                  key={client.id}
+                  type="button"
+                  onClick={() => navigate(`/clientes/${client.id}`)}
+                  className="flex w-full items-center gap-3 rounded-[22px] bg-[var(--color-surface-soft)] px-4 py-3 text-left transition hover:bg-[var(--color-surface-soft)]"
+                >
+                  <div className="flex h-11 w-11 items-center justify-center rounded-[16px] bg-white text-sm font-semibold text-[var(--color-text-muted)]">
+                    {getInitials(client.name)}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-[var(--color-ink)]">{client.name}</p>
+                    <p className="mt-1 text-xs text-[var(--color-text-muted)]">{formatDateTime(client.startDate)}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <Modal
+        open={Boolean(selectedClient) && modalMode !== 'edit'}
+        title={selectedClient?.name ?? 'Detalhes do cliente'}
+        description="Acompanhe resumo operacional, entregas, campanhas, tarefas, materiais e historico do cliente em um unico contexto."
+        onClose={() => navigate('/clientes')}
+        size="xl"
+      >
+        {selectedClient ? (
+          <ClientDetailsModalContent
+            client={selectedClient}
+            usersRecord={usersRecord}
+            relatedContents={relatedContents}
+            relatedCampaigns={relatedCampaigns}
+            relatedTasks={relatedTasks}
+            relatedResources={relatedResources}
+            clientActivities={clientActivities}
+            onEdit={() => setModalMode('edit')}
+            onArchive={() => archiveClient(selectedClient.id)}
+          />
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={modalMode !== null}
+        title={modalMode === 'create' ? 'Novo cliente' : `Editar ${selectedClient?.name ?? 'cliente'}`}
+        description="Cadastre marcas e mantenha todas as informacoes operacionais centralizadas no workspace."
+        onClose={() => setModalMode(null)}
+      >
+        <ClientForm
+          initialValues={modalMode === 'edit' ? selectedClient : undefined}
+          users={state.users}
+          onCancel={() => setModalMode(null)}
+          onSubmit={async (values) => {
+            if (modalMode === 'edit' && selectedClient) {
+              updateClient(selectedClient.id, values);
+            } else {
+              const nextId = addClient(values);
+              navigate(`/clientes/${nextId}`);
+            }
+            setModalMode(null);
+          }}
+        />
+      </Modal>
+    </div>
+  );
+}

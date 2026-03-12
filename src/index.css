@@ -1,0 +1,123 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  --color-ink: #172230;
+  --color-text-muted: #6b7787;
+  --color-border: #d5dee8;
+  --color-border-soft: rgba(213, 222, 232, 0.8);
+  --color-surface-soft: #ebf1f7;
+  --color-surface: #f8fbff;
+  --color-bg-base: #eef4fa;
+  --color-bg-warm: #f7f3ee;
+  --color-bg-tint: #f6e2db;
+  --color-bg-glow: #e3ecf8;
+  --color-overlay: rgba(23, 34, 48, 0.45);
+  --color-ink-faint: rgba(23, 34, 48, 0.2);
+  --color-accent: #ff9e7a;
+  --color-accent-soft: #ffe2d8;
+  --color-accent-border: #f5baa4;
+  --color-accent-border-soft: rgba(245, 186, 164, 0.32);
+  --color-accent-ink: #a95b44;
+  --color-accent-strong: #8d4735;
+  --color-accent-icon: #b4634c;
+  --color-accent-glow: rgba(255, 158, 122, 0.2);
+  --color-success-soft: #def1ea;
+  --color-success-border: #9ccfbe;
+  --color-success-ink: #2d6c58;
+  --color-danger-soft: #ffe1e0;
+  --color-danger-border: #f1a8ab;
+  --color-danger-ink: #b44e58;
+  --color-danger-muted: #c16b73;
+  --color-info-soft: #dfe9ff;
+  --color-info-border: #a9bfe9;
+  --color-info-ink: #43649b;
+  --dashboard-panel-bg: rgba(255, 255, 255, 0.82);
+  --dashboard-panel-border: rgba(213, 222, 232, 0.78);
+  --dashboard-panel-soft: #eef4fb;
+  --dashboard-panel-soft-border: #c8d8ed;
+  --dashboard-chart-track: #e7eef8;
+  --dashboard-chart-fill: #9db6e3;
+  --dashboard-chart-fill-strong: #172230;
+  --dashboard-ring-track: #dfe9ff;
+  --dashboard-ring-stroke: #8eaee2;
+  --dashboard-accent-glow: rgba(255, 158, 122, 0.16);
+  --dashboard-status-idea-soft: #e5eaf1;
+  --dashboard-status-idea-strong: #8d9aa9;
+  --dashboard-status-planned-soft: #d7e3fb;
+  --dashboard-status-planned-strong: #6f95d4;
+  --dashboard-status-production-soft: #ffdcca;
+  --dashboard-status-production-strong: #d27a5c;
+  --dashboard-status-ready-soft: #fbe8c4;
+  --dashboard-status-ready-strong: #b98627;
+  --dashboard-status-late-soft: #ffd9dc;
+  --dashboard-status-late-strong: #b44e58;
+  --dashboard-status-published-soft: #d9efe7;
+  --dashboard-status-published-strong: #2d6c58;
+  --dashboard-publication-track: #e3f2eb;
+  --dashboard-publication-stroke: #3e8872;
+  --dashboard-publication-stroke-soft: #9ccfbe;
+  --dashboard-publication-glow: rgba(156, 207, 190, 0.24);
+  --dashboard-publication-panel: #edf8f3;
+  --dashboard-publication-panel-border: #b9ddd1;
+  --hero-shell-start: #172230;
+  --hero-shell-end: #243547;
+  --hero-shell-border: rgba(255, 255, 255, 0.08);
+  --hero-glow-primary: rgba(255, 158, 122, 0.18);
+  --hero-glow-secondary: rgba(169, 191, 233, 0.16);
+  --hero-eyebrow: rgba(255, 255, 255, 0.52);
+  --hero-description: rgba(255, 255, 255, 0.76);
+  --hero-metric-neutral-bg: rgba(248, 251, 255, 0.08);
+  --hero-metric-neutral-border: rgba(255, 255, 255, 0.12);
+  --hero-metric-neutral-label: rgba(255, 255, 255, 0.74);
+  --hero-metric-neutral-description: rgba(255, 255, 255, 0.62);
+  --hero-metric-accent-bg: #fbe6dc;
+  --hero-metric-accent-border: #efc1b0;
+  --hero-metric-accent-text: #9a5a46;
+  --hero-metric-accent-label: #b56f59;
+  --hero-metric-accent-description: #8a5747;
+  --hero-metric-alert-bg: #ffe6e8;
+  --hero-metric-alert-border: #f2b1b8;
+  --hero-metric-alert-text: #ae5560;
+  --hero-metric-alert-label: #c16670;
+  --hero-metric-alert-description: #99545c;
+  --hero-metric-positive-bg: #e4f2ec;
+  --hero-metric-positive-border: #acd5c7;
+  --hero-metric-positive-text: #2f6d59;
+  --hero-metric-positive-label: #4d8b77;
+  --hero-metric-positive-description: #466e61;
+  --header-shell-bg: rgba(248, 251, 255, 0.88);
+  --header-shell-border: rgba(201, 214, 229, 0.94);
+  --header-item-text: #5f6d7c;
+  --header-item-hover-bg: rgba(255, 255, 255, 0.96);
+  --header-item-active-bg: #172230;
+  --header-item-active-text: #ffffff;
+  --header-control-bg: rgba(255, 255, 255, 0.72);
+  --header-control-hover-bg: rgba(255, 255, 255, 0.96);
+}
+
+body {
+  margin: 0;
+  font-family: "Outfit", sans-serif;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+}
+
+a:not([class]) {
+  color: inherit;
+}
+
+a {
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}

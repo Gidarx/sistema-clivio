@@ -1,0 +1,424 @@
+import React, { useMemo, useState } from 'react';
+import { Archive, CalendarDays, FolderKanban, Plus, Search } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Activity, Campaign, Content, Task } from '../types';
+import { CampaignForm } from '../components/forms/CampaignForm';
+import { OperationalHero } from '../components/layout/OperationalHero';
+import { Badge } from '../components/ui/Badge';
+import { Card } from '../components/ui/Card';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Modal } from '../components/ui/Modal';
+import { useAppContext } from '../context/AppContext';
+import { CAMPAIGN_STATUS_LABELS, CONTENT_STATUS_LABELS, formatDate, formatDateTime } from '../utils/format';
+import { buildRecord, getActivitiesForEntity, getRelatedTasks, sortByDateAsc, sortByDateDesc } from '../utils/workspace';
+
+function getStatusTone(status: Campaign['status']): 'slate' | 'amber' | 'green' {
+  if (status === 'active' || status === 'completed') return 'green';
+  if (status === 'planning') return 'amber';
+  return 'slate';
+}
+
+export default function Campanhas() {
+  const { campaignId } = useParams();
+  const navigate = useNavigate();
+  const { state, addCampaign, updateCampaign, archiveCampaign } = useAppContext();
+
+  const [query, setQuery] = useState('');
+  const [clientFilter, setClientFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | Campaign['status']>('all');
+  const [periodFilter, setPeriodFilter] = useState<'all' | 'current' | 'future' | 'completed'>('all');
+  const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
+
+  const selectedCampaign = state.campaigns.find((campaign) => campaign.id === campaignId);
+  const clientRecord = useMemo(() => buildRecord(state.clients), [state.clients]);
+  const userRecord = useMemo(() => buildRecord(state.users), [state.users]);
+
+  const filteredCampaigns = useMemo(() => {
+    const now = new Date();
+    return sortByDateAsc<Campaign>(
+      state.campaigns.filter((campaign) => {
+        const matchesQuery =
+          !query.trim() ||
+          `${campaign.name} ${campaign.description} ${campaign.objective}`.toLowerCase().includes(query.toLowerCase());
+        const matchesClient = clientFilter === 'all' || campaign.clientId === clientFilter;
+        const matchesStatus = statusFilter === 'all' || campaign.status === statusFilter;
+        const startDate = new Date(campaign.startDate);
+        const endDate = new Date(campaign.endDate);
+        const matchesPeriod =
+          periodFilter === 'all' ||
+          (periodFilter === 'current' && startDate <= now && endDate >= now) ||
+          (periodFilter === 'future' && startDate > now) ||
+          (periodFilter === 'completed' && campaign.status === 'completed');
+        return matchesQuery && matchesClient && matchesStatus && matchesPeriod;
+      }),
+      (campaign) => campaign.startDate,
+    );
+  }, [clientFilter, periodFilter, query, state.campaigns, statusFilter]);
+
+  const activeTotal = state.campaigns.filter((campaign) => campaign.status === 'active').length;
+  const planningTotal = state.campaigns.filter((campaign) => campaign.status === 'planning').length;
+  const archivedTotal = state.campaigns.filter((campaign) => campaign.status === 'archived').length;
+
+  const campaignContents = selectedCampaign
+    ? sortByDateAsc<Content>(
+        state.contents.filter((content) => content.campaignId === selectedCampaign.id && content.status !== 'archived'),
+        (content) => content.publishDate ?? content.deadline,
+      )
+    : [];
+  const campaignTasks = selectedCampaign ? sortByDateAsc<Task>(getRelatedTasks(state.tasks, selectedCampaign.id, 'campaign'), (task) => task.deadline) : [];
+  const campaignActivities = selectedCampaign
+    ? sortByDateDesc<Activity>(getActivitiesForEntity(state.activities, 'campaign', selectedCampaign.id), (activity) => activity.createdAt)
+    : [];
+
+  const visibleCampaigns = useMemo(
+    () => sortByDateAsc<Campaign>(state.campaigns.filter((campaign) => campaign.status !== 'archived'), (campaign) => campaign.startDate),
+    [state.campaigns],
+  );
+
+  return (
+    <div className="space-y-4">
+      <OperationalHero
+        eyebrow="Roadmap de campanhas"
+        title="Campanhas"
+        description="Visualize janelas ativas, planejamentos futuros e ciclos encerrados em uma leitura temporal, sem cair em um layout de cards generico."
+        action={
+          <button
+            type="button"
+            onClick={() => setModalMode('create')}
+            className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-medium text-[var(--color-ink)] transition hover:bg-white/90"
+          >
+            <Plus className="h-4 w-4" />
+            Nova campanha
+          </button>
+        }
+        metrics={[
+          {
+            label: 'Ativas',
+            value: activeTotal,
+            description: 'Campanhas em janela de publicacao ou captacao de tracao.',
+          },
+          {
+            label: 'Planejamento',
+            value: planningTotal,
+            description: 'Kickoff, pauta, conceito e assets em preparacao.',
+            tone: 'accent',
+          },
+          {
+            label: 'Arquivadas',
+            value: archivedTotal,
+            description: 'Ciclos encerrados e retirados da rotina corrente.',
+          },
+        ]}
+        aside={
+          <>
+            <div className="rounded-[32px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-6 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-lg font-medium text-[var(--color-ink)]">Janelas abertas</h2>
+                <FolderKanban className="h-5 w-5 text-[var(--color-text-muted)]" />
+              </div>
+              <div className="mt-4 space-y-3">
+                {visibleCampaigns.slice(0, 4).map((campaign) => (
+                  <button
+                    key={campaign.id}
+                    type="button"
+                    onClick={() => navigate(`/campanhas/${campaign.id}`)}
+                    className="flex w-full items-center justify-between rounded-[22px] bg-[var(--color-surface-soft)] px-4 py-3 text-left transition hover:bg-[var(--color-surface-soft)]"
+                  >
+                    <div>
+                      <p className="font-medium text-[var(--color-ink)]">{campaign.name}</p>
+                      <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                        {formatDate(campaign.startDate)} - {formatDate(campaign.endDate)}
+                      </p>
+                    </div>
+                    <Badge tone={getStatusTone(campaign.status)}>{CAMPAIGN_STATUS_LABELS[campaign.status]}</Badge>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-[32px] border border-[var(--color-accent-border)] bg-[var(--color-accent-soft)] p-6 shadow-[0_18px_44px_rgba(173,130,43,0.12)]">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-lg font-medium text-[var(--color-accent-strong)]">Agenda futura</h2>
+                <CalendarDays className="h-5 w-5 text-[var(--color-accent-icon)]" />
+              </div>
+              <p className="mt-3 text-sm leading-6 text-[var(--color-accent-ink)]">
+                {planningTotal} campanhas estao na fila de kickoff ou em preparacao de pauta, conceito e assets.
+              </p>
+            </div>
+          </>
+        }
+        sectionClassName="gap-4"
+        heroClassName="p-7"
+      />
+
+
+      <div className={selectedCampaign ? 'grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_380px]' : 'grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]'}>
+        <div className="relative z-[1] space-y-5">
+          <div className="rounded-[30px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-4 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
+            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_180px_180px_180px]">
+              <label className="relative">
+                <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]" />
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Buscar por nome, descricao ou objetivo"
+                  className="w-full rounded-full border border-[var(--color-border)] bg-[var(--color-surface-soft)] py-3 pl-11 pr-4 text-sm outline-none transition focus:border-[var(--color-ink)]"
+                />
+              </label>
+              <select value={clientFilter} onChange={(event) => setClientFilter(event.target.value)} className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface-soft)] px-4 py-3 text-sm outline-none transition focus:border-[var(--color-ink)]">
+                <option value="all">Todos os clientes</option>
+                {state.clients.map((client) => (
+                  <option key={client.id} value={client.id}>
+                    {client.name}
+                  </option>
+                ))}
+              </select>
+              <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)} className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface-soft)] px-4 py-3 text-sm outline-none transition focus:border-[var(--color-ink)]">
+                <option value="all">Todos os status</option>
+                {Object.entries(CAMPAIGN_STATUS_LABELS).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <select value={periodFilter} onChange={(event) => setPeriodFilter(event.target.value as typeof periodFilter)} className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface-soft)] px-4 py-3 text-sm outline-none transition focus:border-[var(--color-ink)]">
+                <option value="all">Todos os periodos</option>
+                <option value="current">Em andamento</option>
+                <option value="future">Futuras</option>
+                <option value="completed">Concluidas</option>
+              </select>
+            </div>
+          </div>
+
+          {filteredCampaigns.length ? (
+            <div className="relative pl-6">
+              <div className="absolute left-[11px] top-0 h-full w-px bg-[var(--color-border)]" />
+              <div className="space-y-4">
+                {filteredCampaigns.map((campaign) => {
+                  const linkedContents = state.contents.filter((content) => content.campaignId === campaign.id && content.status !== 'archived');
+                  return (
+                    <div key={campaign.id} className="relative rounded-[30px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-5 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
+                      <div className="absolute -left-6 top-8 h-3 w-3 rounded-full bg-[var(--color-ink)]" />
+                      <div className="grid gap-5 lg:grid-cols-[140px_minmax(0,1fr)_210px_auto]">
+                        <div className="rounded-[22px] bg-[var(--color-surface-soft)] p-4 text-sm text-[var(--color-text-muted)]">
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Periodo</p>
+                          <p className="mt-2 font-medium text-[var(--color-ink)]">{formatDate(campaign.startDate)}</p>
+                          <p className="mt-1">{formatDate(campaign.endDate)}</p>
+                        </div>
+
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-xl font-medium text-[var(--color-ink)]">{campaign.name}</h3>
+                            <Badge tone={getStatusTone(campaign.status)}>{CAMPAIGN_STATUS_LABELS[campaign.status]}</Badge>
+                          </div>
+                          <p className="mt-2 text-sm text-[var(--color-text-muted)]">{clientRecord[campaign.clientId]?.name ?? 'Cliente removido'}</p>
+                          <p className="mt-3 line-clamp-3 text-sm leading-6 text-[var(--color-text-muted)]">{campaign.description || 'Sem descricao cadastrada.'}</p>
+                        </div>
+
+                        <div className="space-y-2 text-sm text-[var(--color-text-muted)]">
+                          <div>
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Objetivo</p>
+                            <p className="mt-1 line-clamp-2 text-[var(--color-ink)]">{campaign.objective || 'Nao definido'}</p>
+                          </div>
+                          <div>
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Responsavel</p>
+                            <p className="mt-1">{userRecord[campaign.assigneeId ?? '']?.name ?? 'Sem responsavel'}</p>
+                          </div>
+                          <p className="text-[var(--color-text-muted)]">{linkedContents.length} conteudos vinculados</p>
+                        </div>
+
+                        <div className="flex flex-wrap items-start gap-2">
+                          <button type="button" onClick={() => navigate(`/campanhas/${campaign.id}`)} className="rounded-full bg-[var(--color-ink)] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-black">
+                            Abrir
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigate(`/campanhas/${campaign.id}`);
+                              setModalMode('edit');
+                            }}
+                            className="rounded-full border border-[var(--color-border)] px-4 py-2.5 text-sm font-medium text-[var(--color-text-muted)] transition hover:bg-white"
+                          >
+                            Editar
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <EmptyState
+              title="Nenhuma campanha encontrada"
+              description="Crie campanhas para agrupar conteudos por tema, periodo ou objetivo operacional."
+              action={
+                <button type="button" onClick={() => setModalMode('create')} className="rounded-full bg-[var(--color-ink)] px-5 py-3 text-sm font-medium text-white transition hover:bg-black">
+                  Criar campanha
+                </button>
+              }
+            />
+          )}
+        </div>
+
+        {selectedCampaign ? (
+          <div className="space-y-5">
+            <Card className="bg-[var(--color-ink)] text-white">
+              <div className="flex flex-col gap-4">
+                <Badge tone={getStatusTone(selectedCampaign.status)}>{CAMPAIGN_STATUS_LABELS[selectedCampaign.status]}</Badge>
+                <div>
+                  <h2 className="text-3xl font-medium">{selectedCampaign.name}</h2>
+                  <p className="mt-2 text-sm text-white/70">{clientRecord[selectedCampaign.clientId]?.name ?? 'Cliente removido'}</p>
+                </div>
+                <p className="text-sm leading-6 text-white/72">{selectedCampaign.description || 'Sem descricao interna.'}</p>
+                <div className="grid gap-3 md:grid-cols-2">
+                  <div className="rounded-[22px] bg-white/6 p-4">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">Objetivo</p>
+                    <p className="mt-2 text-sm leading-6 text-white/75">{selectedCampaign.objective || 'Nao definido'}</p>
+                  </div>
+                  <div className="rounded-[22px] bg-white/6 p-4">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">Periodo</p>
+                    <p className="mt-2 text-sm text-white/75">{formatDateTime(selectedCampaign.startDate)} - {formatDateTime(selectedCampaign.endDate)}</p>
+                    <p className="mt-1 text-sm text-white/75">Responsavel: {userRecord[selectedCampaign.assigneeId ?? '']?.name ?? 'Sem responsavel'}</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-3">
+                  <button type="button" onClick={() => setModalMode('edit')} className="rounded-full bg-white px-4 py-2.5 text-sm font-medium text-[var(--color-ink)] transition hover:bg-white/90">
+                    Editar campanha
+                  </button>
+                  {selectedCampaign.status !== 'archived' ? (
+                    <button type="button" onClick={() => archiveCampaign(selectedCampaign.id)} className="rounded-full border border-white/10 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-white/10">
+                      Arquivar
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            </Card>
+
+            <Card>
+              <h3 className="text-xl font-medium text-[var(--color-ink)]">Resumo da campanha</h3>
+              <div className="mt-5 grid gap-3 md:grid-cols-3">
+                <div className="rounded-[22px] bg-[var(--color-surface-soft)] p-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Conteudos</p>
+                  <p className="mt-2 text-3xl font-light text-[var(--color-ink)]">{campaignContents.length}</p>
+                </div>
+                <div className="rounded-[22px] bg-[var(--color-surface-soft)] p-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Tarefas</p>
+                  <p className="mt-2 text-3xl font-light text-[var(--color-ink)]">{campaignTasks.length}</p>
+                </div>
+                <div className="rounded-[22px] bg-[var(--color-surface-soft)] p-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Publicados</p>
+                  <p className="mt-2 text-3xl font-light text-[var(--color-ink)]">{campaignContents.filter((content) => content.status === 'published').length}</p>
+                </div>
+              </div>
+            </Card>
+
+            <Card>
+              <h3 className="text-xl font-medium text-[var(--color-ink)]">Conteudos da campanha</h3>
+              <div className="mt-4 space-y-3">
+                {campaignContents.map((content) => (
+                  <Link key={content.id} to={`/conteudos/${content.id}`} className="block rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4 transition hover:border-[var(--color-ink)] hover:bg-white">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <p className="font-semibold text-[var(--color-ink)]">{content.title}</p>
+                        <p className="mt-1 text-sm text-[var(--color-text-muted)]">{formatDateTime(content.publishDate ?? content.deadline)}</p>
+                      </div>
+                      <Badge tone={content.status === 'late' ? 'red' : content.status === 'ready' || content.status === 'published' ? 'green' : 'amber'}>
+                        {CONTENT_STATUS_LABELS[content.status]}
+                      </Badge>
+                    </div>
+                  </Link>
+                ))}
+                {!campaignContents.length ? <p className="text-sm text-[var(--color-text-muted)]">Nenhum conteudo vinculado a esta campanha.</p> : null}
+              </div>
+            </Card>
+
+            <Card>
+              <h3 className="text-xl font-medium text-[var(--color-ink)]">Calendario relacionado</h3>
+              <div className="mt-4 space-y-3">
+                {campaignContents.slice(0, 5).map((content) => (
+                  <div key={content.id} className="rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <p className="font-semibold text-[var(--color-ink)]">{content.title}</p>
+                        <p className="mt-1 text-sm text-[var(--color-text-muted)]">Publicacao {formatDateTime(content.publishDate)}</p>
+                      </div>
+                      <span className="text-xs text-[var(--color-text-muted)]">{clientRecord[selectedCampaign.clientId]?.name ?? '--'}</span>
+                    </div>
+                  </div>
+                ))}
+                {!campaignContents.length ? <p className="text-sm text-[var(--color-text-muted)]">Sem itens para mostrar no calendario da campanha.</p> : null}
+              </div>
+            </Card>
+
+            <Card>
+              <h3 className="text-xl font-medium text-[var(--color-ink)]">Historico e observacoes</h3>
+              <p className="mt-2 text-sm leading-6 text-[var(--color-text-muted)]">{selectedCampaign.notes || 'Sem observacoes internas.'}</p>
+              <div className="mt-4 space-y-3">
+                {campaignActivities.map((activity) => (
+                  <div key={activity.id} className="rounded-[22px] border border-dashed border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <p className="font-semibold text-[var(--color-ink)]">{activity.title}</p>
+                        <p className="mt-1 text-sm text-[var(--color-text-muted)]">{activity.description}</p>
+                      </div>
+                      <span className="text-xs text-[var(--color-text-muted)]">{formatDateTime(activity.createdAt)}</span>
+                    </div>
+                  </div>
+                ))}
+                {!campaignActivities.length ? <p className="text-sm text-[var(--color-text-muted)]">Sem historico registrado para esta campanha.</p> : null}
+              </div>
+            </Card>
+          </div>
+        ) : (
+          <aside className="space-y-4">
+            <div className="rounded-[30px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-6 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
+              <h2 className="text-lg font-medium text-[var(--color-ink)]">Clientes com mais campanhas</h2>
+              <div className="mt-4 space-y-3">
+                {Object.entries(
+                  state.campaigns.reduce<Record<string, number>>((accumulator, campaign) => {
+                    if (campaign.status === 'archived') return accumulator;
+                    accumulator[campaign.clientId] = (accumulator[campaign.clientId] ?? 0) + 1;
+                    return accumulator;
+                  }, {}),
+                )
+                  .sort((left, right) => Number(right[1]) - Number(left[1]))
+                  .slice(0, 4)
+                  .map(([clientId, total]) => (
+                    <div key={clientId} className="flex items-center justify-between rounded-[22px] bg-[var(--color-surface-soft)] px-4 py-3 text-sm">
+                      <span className="font-medium text-[var(--color-ink)]">{clientRecord[clientId]?.name ?? 'Cliente removido'}</span>
+                      <span className="text-[var(--color-text-muted)]">{total}</span>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          </aside>
+        )}
+      </div>
+
+      <Modal
+        open={modalMode !== null}
+        title={modalMode === 'create' ? 'Nova campanha' : `Editar ${selectedCampaign?.name ?? 'campanha'}`}
+        description="Agrupe entregas relacionadas por cliente, objetivo e periodo para ganhar previsibilidade no planejamento."
+        onClose={() => setModalMode(null)}
+      >
+        <CampaignForm
+          initialValues={modalMode === 'edit' ? selectedCampaign : undefined}
+          clients={state.clients.filter((client) => client.status !== 'archived')}
+          users={state.users}
+          onCancel={() => setModalMode(null)}
+          onSubmit={async (values) => {
+            if (modalMode === 'edit' && selectedCampaign) {
+              updateCampaign(selectedCampaign.id, values);
+            } else {
+              const nextId = addCampaign(values);
+              navigate(`/campanhas/${nextId}`);
+            }
+            setModalMode(null);
+          }}
+        />
+      </Modal>
+    </div>
+  );
+}
+
