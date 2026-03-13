@@ -25,10 +25,10 @@ type OperationalHeroProps = {
 };
 
 const toneClasses: Record<MetricTone, string> = {
-  dark: 'border border-[var(--hero-metric-neutral-border)] bg-[var(--hero-metric-neutral-bg)] text-white',
-  accent: 'border border-[var(--hero-metric-accent-border)] bg-[var(--hero-metric-accent-bg)] text-[var(--hero-metric-accent-text)]',
-  alert: 'border border-[var(--hero-metric-alert-border)] bg-[var(--hero-metric-alert-bg)] text-[var(--hero-metric-alert-text)]',
-  positive: 'border border-[var(--hero-metric-positive-border)] bg-[var(--hero-metric-positive-bg)] text-[var(--hero-metric-positive-text)]',
+  dark: 'border border-[var(--hero-metric-neutral-border)] bg-[var(--hero-metric-neutral-bg)] text-white shadow-[0_4px_20px_rgba(0,0,0,0.1)] backdrop-blur-md',
+  accent: 'border border-[var(--hero-metric-accent-border)] bg-[var(--hero-metric-accent-bg)] text-[var(--hero-metric-accent-text)] shadow-[0_4px_20px_rgba(255,158,122,0.15)] backdrop-blur-md',
+  alert: 'border border-[var(--hero-metric-alert-border)] bg-[var(--hero-metric-alert-bg)] text-[var(--hero-metric-alert-text)] shadow-[0_4px_20px_rgba(255,100,100,0.15)] backdrop-blur-md',
+  positive: 'border border-[var(--hero-metric-positive-border)] bg-[var(--hero-metric-positive-bg)] text-[var(--hero-metric-positive-text)] shadow-[0_4px_20px_rgba(45,108,88,0.15)] backdrop-blur-md',
 };
 
 function getLabelClass(tone: MetricTone) {
@@ -88,17 +88,26 @@ export function OperationalHero({
           {action ? <div className="flex flex-wrap items-center gap-3">{action}</div> : null}
         </div>
 
-        <div className="relative mt-8 grid gap-3 md:grid-cols-3">
+        <div className="relative mt-10 grid gap-4 md:grid-cols-3">
           {metrics.map((metric) => {
             const tone = metric.tone ?? 'dark';
             return (
-              <div key={metric.label} className={`rounded-[26px] p-5 backdrop-blur-sm ${toneClasses[tone]}`}>
-                <div className="flex items-center gap-3">
-                  {metric.icon ? <div className={`flex h-8 w-8 items-center justify-center rounded-full ${getIconShellClass(tone)}`}>{metric.icon}</div> : null}
-                  <p className={`text-[11px] font-semibold uppercase tracking-[0.2em] ${getLabelClass(tone)}`}>{metric.label}</p>
+              <div key={metric.label} className={`group relative overflow-hidden rounded-[24px] p-5 transition-all hover:-translate-y-1 hover:shadow-xl ${toneClasses[tone]}`}>
+                <div className="pointer-events-none absolute inset-0 bg-white/5 opacity-0 transition-opacity group-hover:opacity-100" />
+                <div className="relative flex items-center justify-between">
+                  {metric.icon ? (
+                    <div className={`flex h-10 w-10 items-center justify-center rounded-2xl ${getIconShellClass(tone)} shadow-sm transition-transform group-hover:scale-110`}>
+                      {metric.icon}
+                    </div>
+                  ) : (
+                    <div className="h-2 w-2 rounded-full bg-current opacity-40 ml-1" />
+                  )}
+                  <p className={`text-[10px] font-bold uppercase tracking-widest ${getLabelClass(tone)}`}>{metric.label}</p>
                 </div>
-                <div className="mt-4 text-4xl font-light">{metric.value}</div>
-                <p className={`mt-2 text-sm ${getDescriptionClass(tone)}`}>{metric.description}</p>
+                <div className="relative mt-4">
+                  <div className="text-[40px] font-semibold tracking-tight leading-none">{metric.value}</div>
+                </div>
+                <p className={`relative mt-3 text-xs font-medium leading-relaxed opacity-90 ${getDescriptionClass(tone)}`}>{metric.description}</p>
               </div>
             );
           })}

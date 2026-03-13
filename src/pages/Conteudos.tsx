@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarDays, Clock3, Copy, LayoutGrid, List, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { CalendarDays, Clock3, Copy, LayoutGrid, List, PencilLine, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Content, Task } from '../types';
 import { ContentDetailsSidebar } from '../components/content/ContentDetailsSidebar';
@@ -92,54 +92,72 @@ type ContentQueueRowProps = {
   onOpen: () => void;
   onEdit: () => void;
   onDuplicate: () => void;
+  onArchive: () => void;
 };
 
-function ContentQueueRow({ content, clientName, assigneeName, campaignName, onOpen, onEdit, onDuplicate }: ContentQueueRowProps) {
+function ContentQueueRow({ content, clientName, assigneeName, campaignName, onOpen, onEdit, onDuplicate, onArchive }: ContentQueueRowProps) {
   const shellClass =
     content.status === 'late'
-      ? 'border-[var(--color-border)] bg-[var(--color-surface)]'
-      : content.status === 'ready'
-        ? 'border-[var(--color-border)] bg-[var(--color-surface)]'
-        : 'border-[var(--color-border)] bg-white';
+      ? 'border-red-500/15 bg-red-500/5'
+      : content.status === 'ready' || content.status === 'published'
+        ? 'border-[var(--color-border-soft)] bg-[var(--color-surface-soft)]/50'
+        : 'border-[var(--color-border-soft)] bg-white';
 
   return (
-    <article className={`rounded-[26px] border p-4 shadow-[0_10px_28px_rgba(33,33,33,0.05)] transition hover:border-[var(--color-ink)] ${shellClass}`}>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.45fr)_170px_190px_auto]">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
+    <article className={`group relative overflow-hidden rounded-[28px] border p-5 transition-all hover:-translate-y-1 hover:border-[var(--color-ink)] hover:shadow-lg ${shellClass}`}>
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:gap-8">
+        <div className="flex-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Badge tone={getStatusTone(content.status)}>{CONTENT_STATUS_LABELS[content.status]}</Badge>
             <Badge tone={getPriorityTone(content.priority)}>{PRIORITY_LABELS[content.priority]}</Badge>
             <Badge tone="slate">{CHANNEL_LABELS[content.channel]}</Badge>
           </div>
-          <button type="button" onClick={onOpen} className="mt-3 block text-left">
-            <h3 className="text-lg font-medium text-[var(--color-ink)]">{content.title}</h3>
+          <button type="button" onClick={onOpen} className="mt-3 block w-full text-left outline-none">
+            <h3 className="truncate text-xl font-semibold tracking-tight text-[var(--color-ink)] transition-colors group-hover:text-[var(--color-accent-ink)]">{content.title}</h3>
           </button>
-          <p className="mt-2 text-sm text-[var(--color-text-muted)]">{clientName ?? 'Cliente removido'}</p>
-          <p className="mt-3 line-clamp-2 text-sm leading-6 text-[var(--color-text-muted)]">{content.briefing}</p>
+          <p className="mt-1.5 text-[13px] font-medium text-[var(--color-ink)] opacity-70">{clientName ?? 'Cliente removido'}</p>
+          <p className="mt-3.5 line-clamp-2 text-[13px] leading-relaxed text-[var(--color-text-muted)]">{content.briefing}</p>
         </div>
 
-        <div className="space-y-1 text-sm text-[var(--color-text-muted)]">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Janela</p>
-          <p className="font-medium text-[var(--color-ink)]">{formatDateTime(content.publishDate ?? content.deadline)}</p>
-          <p>{formatRelativeDeadline(content.publishDate ?? content.deadline)}</p>
+        <div className="flex w-full shrink-0 flex-col gap-4 border-t border-dashed border-[var(--color-border)] pt-5 lg:w-[260px] lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+          <div className="grid grid-cols-2 gap-4">
+             <div>
+               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--color-text-muted)] opacity-70">Janela</p>
+               <p className="mt-1 text-[13px] font-semibold text-[var(--color-ink)]">
+                 {formatDateTime(content.publishDate ?? content.deadline)}
+               </p>
+               <p className={`mt-0.5 text-[11px] font-medium ${content.status === 'late' ? 'text-red-500' : 'text-[var(--color-text-muted)]'}`}>
+                 {formatRelativeDeadline(content.publishDate ?? content.deadline)}
+               </p>
+             </div>
+             <div>
+               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--color-text-muted)] opacity-70">Ownership</p>
+               <p className="mt-1 text-[13px] font-semibold text-[var(--color-ink)]">{assigneeName ?? 'Sem responsavel'}</p>
+               <p className="mt-0.5 line-clamp-1 text-[11px] font-medium text-[var(--color-text-muted)]">{campaignName ?? 'Sem campanha'}</p>
+             </div>
+          </div>
         </div>
 
-        <div className="space-y-1 text-sm text-[var(--color-text-muted)]">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Ownership</p>
-          <p className="font-medium text-[var(--color-ink)]">{assigneeName ?? 'Sem responsavel'}</p>
-          <p>{campaignName ?? 'Sem campanha'}</p>
-        </div>
-
-        <div className="flex flex-wrap items-start gap-2">
-          <button type="button" onClick={onOpen} className="rounded-full bg-[var(--color-ink)] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-black">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[var(--color-border-soft)] pt-4 border-dashed lg:flex-col lg:border-t-0 lg:pt-0">
+          <button type="button" onClick={onOpen} className="flex h-10 w-full lg:w-36 items-center justify-center rounded-full bg-[var(--color-ink)] px-5 text-[13px] font-semibold text-white transition hover:bg-black">
             Abrir
           </button>
-          <button type="button" onClick={onEdit} className="rounded-full border border-[var(--color-border)] px-4 py-2.5 text-sm font-medium text-[var(--color-text-muted)] transition hover:bg-white">
-            Editar
-          </button>
-          <button type="button" onClick={onDuplicate} className="rounded-full border border-[var(--color-border)] px-3 py-2.5 text-sm font-medium text-[var(--color-text-muted)] transition hover:bg-white">
-            <Copy className="h-4 w-4" />
-          </button>
+          <div className="flex w-full gap-2 lg:w-auto">
+            <button
+              type="button"
+              onClick={onEdit}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] bg-transparent text-[var(--color-text-muted)] transition hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+              title="Editar"
+            >
+              <PencilLine className="h-4 w-4" />
+            </button>
+            <button type="button" onClick={onDuplicate} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] bg-transparent text-[var(--color-text-muted)] transition hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]" title="Duplicar">
+              <Copy className="h-4 w-4" />
+            </button>
+            <button type="button" onClick={onArchive} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] bg-transparent text-[var(--color-text-muted)] transition hover:bg-red-500/10 hover:border-red-500/30 hover:text-red-500" title="Excluir">
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </div>
     </article>
@@ -298,7 +316,7 @@ export default function Conteudos() {
       title: 'Foco imediato',
       description: 'Atrasados, para hoje ou com urgencia alta.',
       items: focusNow,
-      accent: 'border-[var(--color-border)] bg-[var(--color-surface)]',
+      accent: 'bg-white',
       badge: 'red' as const,
     },
     {
@@ -306,7 +324,7 @@ export default function Conteudos() {
       title: 'Janela da semana',
       description: 'Publicacoes e prazos nos proximos 7 dias.',
       items: weekWindow,
-      accent: 'border-[var(--color-border)] bg-[var(--color-surface)]',
+      accent: 'bg-white',
       badge: 'amber' as const,
     },
     {
@@ -314,7 +332,7 @@ export default function Conteudos() {
       title: 'Backlog criativo',
       description: 'Ideias e planejados para lapidar.',
       items: backlog,
-      accent: 'border-[var(--color-border)] bg-white',
+      accent: 'bg-white',
       badge: 'slate' as const,
     },
     {
@@ -322,7 +340,7 @@ export default function Conteudos() {
       title: 'Publicados recentes',
       description: 'Historico recente de itens concluidos.',
       items: recentPublished,
-      accent: 'border-[var(--color-border)] bg-[var(--color-surface)]',
+      accent: 'bg-white',
       badge: 'green' as const,
     },
   ];
@@ -608,17 +626,17 @@ export default function Conteudos() {
           {filteredContents.length ? (
             viewMode === 'agenda' ? (
               <>
-                <section className="rounded-[32px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[0_14px_40px_rgba(173,130,43,0.12)]">
-                  <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+                <section className="rounded-[32px] border border-[var(--color-border-soft)] bg-white p-6 shadow-sm">
+                  <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-dashed border-[var(--color-border)] pb-5">
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Dia em destaque</p>
-                      <h2 className="mt-2 text-2xl font-light text-[var(--color-ink)]">{formatSpotlightHeading(spotlightDate)}</h2>
-                      <p className="mt-1 text-sm text-[var(--color-text-muted)]">Leitura rapida do dia selecionado na linha semanal, com foco em horario, ownership e campanha.</p>
+                      <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-text-muted)] opacity-80">Dia em destaque</p>
+                      <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[var(--color-ink)] capitalize">{formatSpotlightHeading(spotlightDate)}</h2>
+                      <p className="mt-1.5 text-[13px] font-medium text-[var(--color-text-muted)]">Leitura rapida do dia selecionado na linha semanal, com foco em horario, ownership e campanha.</p>
                     </div>
                     <Badge tone="amber">{spotlightContents.length}</Badge>
                   </div>
 
-                  <div className="space-y-3">
+                  <div className="space-y-4">
                     {spotlightContents.map((content) => (
                       <React.Fragment key={content.id}>
                         <ContentQueueRow
@@ -635,11 +653,12 @@ export default function Conteudos() {
                             const nextId = duplicateContent(content.id);
                             if (nextId) navigate(`/conteudos/${nextId}`);
                           }}
+                          onArchive={() => archiveContent(content.id)}
                         />
                       </React.Fragment>
                     ))}
                     {!spotlightContents.length ? (
-                      <div className="rounded-[24px] border border-dashed border-[var(--color-border)] bg-white/70 p-5 text-sm text-[var(--color-text-muted)]">
+                      <div className="rounded-[24px] border border-dashed border-[var(--color-border-soft)] bg-[var(--color-surface-soft)] p-8 text-center text-sm font-medium text-[var(--color-text-muted)]">
                         Nenhum conteudo previsto para este dia. Troque o dia na linha semanal ou cadastre um novo slot para a agenda.
                       </div>
                     ) : null}
@@ -647,16 +666,16 @@ export default function Conteudos() {
                 </section>
 
                 {agendaSections.map((section) => (
-                  <section key={section.id} className={`rounded-[32px] border p-5 shadow-[0_14px_40px_rgba(33,33,33,0.06)] ${section.accent}`}>
-                    <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+                  <section key={section.id} className={`rounded-[32px] border border-[var(--color-border-soft)] p-6 shadow-sm ${section.accent}`}>
+                    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-dashed border-[var(--color-border)] pb-5">
                       <div>
-                        <h2 className="text-2xl font-light text-[var(--color-ink)]">{section.title}</h2>
-                        <p className="mt-1 text-sm text-[var(--color-text-muted)]">{section.description}</p>
+                        <h2 className="text-2xl font-semibold tracking-tight text-[var(--color-ink)]">{section.title}</h2>
+                        <p className="mt-1.5 text-[13px] font-medium text-[var(--color-text-muted)]">{section.description}</p>
                       </div>
                       <Badge tone={section.badge}>{section.items.length}</Badge>
                     </div>
 
-                    <div className="space-y-3">
+                    <div className="space-y-4">
                       {section.items.map((content) => (
                         <React.Fragment key={content.id}>
                           <ContentQueueRow
@@ -673,11 +692,12 @@ export default function Conteudos() {
                               const nextId = duplicateContent(content.id);
                               if (nextId) navigate(`/conteudos/${nextId}`);
                             }}
+                            onArchive={() => archiveContent(content.id)}
                           />
                         </React.Fragment>
                       ))}
                       {!section.items.length ? (
-                        <div className="rounded-[24px] border border-dashed border-[var(--color-border)] bg-white/60 p-5 text-sm text-[var(--color-text-muted)]">
+                        <div className="rounded-[24px] border border-dashed border-[var(--color-border-soft)] bg-[var(--color-surface-soft)] p-8 text-center text-sm font-medium text-[var(--color-text-muted)]">
                           Nenhum item neste recorte.
                         </div>
                       ) : null}

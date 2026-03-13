@@ -153,62 +153,67 @@ export default function Campanhas() {
           </div>
 
           {filteredCampaigns.length ? (
-            <div className="relative pl-6">
-              <div className="absolute left-[11px] top-0 h-full w-px bg-[var(--color-border)]" />
-              <div className="space-y-4">
-                {filteredCampaigns.map((campaign) => {
-                  const linkedContents = state.contents.filter((content) => content.campaignId === campaign.id && content.status !== 'archived');
-                  return (
-                    <div key={campaign.id} className="relative rounded-[30px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-5 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
-                      <div className="absolute -left-6 top-8 h-3 w-3 rounded-full bg-[var(--color-ink)]" />
-                      <div className="grid gap-5 lg:grid-cols-[140px_minmax(0,1fr)_210px_auto]">
-                        <div className="rounded-[22px] bg-[var(--color-surface-soft)] p-4 text-sm text-[var(--color-text-muted)]">
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Periodo</p>
-                          <p className="mt-2 font-medium text-[var(--color-ink)]">{formatDate(campaign.startDate)}</p>
-                          <p className="mt-1">{formatDate(campaign.endDate)}</p>
+            <div className="space-y-4">
+              {filteredCampaigns.map((campaign) => {
+                const linkedContents = state.contents.filter((content) => content.campaignId === campaign.id && content.status !== 'archived');
+                return (
+                  <div key={campaign.id} className="group relative overflow-hidden rounded-[28px] border border-[var(--color-border-soft)] bg-white p-6 shadow-sm transition-all hover:-translate-y-1 hover:border-[var(--color-ink)] hover:shadow-lg">
+                    <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:gap-8">
+                      <div className="flex w-full min-w-[140px] shrink-0 flex-col justify-center rounded-[20px] bg-[var(--color-surface-soft)]/50 p-4 text-center border border-[var(--color-border-soft)]/50 lg:w-[150px]">
+                        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-text-muted)] opacity-80">Periodo</p>
+                        <p className="mt-2.5 font-semibold text-[13px] text-[var(--color-ink)]">{formatDate(campaign.startDate)}</p>
+                        <div className="my-1.5 flex justify-center">
+                           <div className="h-4 w-px bg-[var(--color-border-soft)]" />
                         </div>
+                        <p className="font-semibold text-[13px] text-[var(--color-ink)]">{formatDate(campaign.endDate)}</p>
+                      </div>
 
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <h3 className="text-xl font-semibold tracking-tight text-[var(--color-ink)] transition-colors group-hover:text-[var(--color-accent-ink)]">{campaign.name}</h3>
+                          <Badge tone={getStatusTone(campaign.status)}>{CAMPAIGN_STATUS_LABELS[campaign.status]}</Badge>
+                        </div>
+                        <p className="mt-2 text-[13px] font-medium text-[var(--color-ink)] opacity-70">{clientRecord[campaign.clientId]?.name ?? 'Cliente removido'}</p>
+                        <p className="mt-3.5 line-clamp-2 text-sm leading-relaxed text-[var(--color-text-muted)]">{campaign.description || 'Sem descricao cadastrada.'}</p>
+                      </div>
+
+                      <div className="flex w-full shrink-0 flex-col gap-4 border-t border-dashed border-[var(--color-border)] pt-5 lg:w-[240px] lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
                         <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-xl font-medium text-[var(--color-ink)]">{campaign.name}</h3>
-                            <Badge tone={getStatusTone(campaign.status)}>{CAMPAIGN_STATUS_LABELS[campaign.status]}</Badge>
-                          </div>
-                          <p className="mt-2 text-sm text-[var(--color-text-muted)]">{clientRecord[campaign.clientId]?.name ?? 'Cliente removido'}</p>
-                          <p className="mt-3 line-clamp-3 text-sm leading-6 text-[var(--color-text-muted)]">{campaign.description || 'Sem descricao cadastrada.'}</p>
+                          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--color-text-muted)] opacity-70">Objetivo</p>
+                          <p className="mt-1 line-clamp-2 text-[13px] font-medium text-[var(--color-ink)] leading-snug">{campaign.objective || 'Nao definido'}</p>
                         </div>
-
-                        <div className="space-y-2 text-sm text-[var(--color-text-muted)]">
-                          <div>
-                            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Objetivo</p>
-                            <p className="mt-1 line-clamp-2 text-[var(--color-ink)]">{campaign.objective || 'Nao definido'}</p>
-                          </div>
-                          <div>
-                            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Responsavel</p>
-                            <p className="mt-1">{userRecord[campaign.assigneeId ?? '']?.name ?? 'Sem responsavel'}</p>
-                          </div>
-                          <p className="text-[var(--color-text-muted)]">{linkedContents.length} conteudos vinculados</p>
-                        </div>
-
-                        <div className="flex flex-wrap items-start gap-2">
-                          <button type="button" onClick={() => navigate(`/campanhas/${campaign.id}`)} className="rounded-full bg-[var(--color-ink)] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-black">
-                            Abrir
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              navigate(`/campanhas/${campaign.id}`);
-                              setModalMode('edit');
-                            }}
-                            className="rounded-full border border-[var(--color-border)] px-4 py-2.5 text-sm font-medium text-[var(--color-text-muted)] transition hover:bg-white"
-                          >
-                            Editar
-                          </button>
+                        <div className="flex items-end justify-between gap-4">
+                           <div>
+                             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--color-text-muted)] opacity-70">Responsavel</p>
+                             <p className="mt-1 text-[13px] font-medium text-[var(--color-ink)]">{userRecord[campaign.assigneeId ?? '']?.name ?? 'Sem responsavel'}</p>
+                           </div>
+                           <div className="text-right">
+                             <span className="inline-flex h-6 items-center rounded-full bg-[var(--color-surface-soft)] px-2.5 text-[11px] font-bold text-[var(--color-text-muted)]">
+                               {linkedContents.length} conteudos
+                             </span>
+                           </div>
                         </div>
                       </div>
+
+                      <div className="flex shrink-0 items-center gap-2 lg:flex-col lg:items-end">
+                        <button type="button" onClick={() => navigate(`/campanhas/${campaign.id}`)} className="w-full rounded-full bg-[var(--color-ink)] px-5 py-2.5 text-[13px] font-semibold text-white transition hover:bg-black lg:w-auto">
+                          Abrir
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigate(`/campanhas/${campaign.id}`);
+                            setModalMode('edit');
+                          }}
+                          className="w-full rounded-full border border-[var(--color-border)] bg-transparent px-5 py-2.5 text-[13px] font-medium text-[var(--color-text-muted)] transition hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)] lg:w-auto"
+                        >
+                          Editar
+                        </button>
+                      </div>
                     </div>
-                  );
-                })}
-              </div>
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <EmptyState

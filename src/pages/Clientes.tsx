@@ -158,7 +158,7 @@ export default function Clientes() {
           />
 
           <section className="space-y-4">
-          <div className="rounded-[30px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-4 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
+          <div className="rounded-[30px] border border-[var(--color-border-soft)] bg-white p-4 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
             <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_170px_170px_170px]">
               <label className="relative">
                 <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]" />
@@ -166,13 +166,13 @@ export default function Clientes() {
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Buscar por marca, nicho ou contato"
-                  className="w-full rounded-full border border-[var(--color-border)] bg-[var(--color-surface-soft)] py-3 pl-11 pr-4 text-sm outline-none transition focus:border-[var(--color-ink)]"
+                  className="w-full rounded-full border border-[var(--color-border)] bg-white py-3 pl-11 pr-4 text-sm outline-none transition focus:border-[var(--color-ink)]"
                 />
               </label>
               <select
                 value={statusFilter}
                 onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
-                className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface-soft)] px-4 py-3 text-sm outline-none transition focus:border-[var(--color-ink)]"
+                className="rounded-full border border-[var(--color-border)] bg-white px-4 py-3 text-sm outline-none transition focus:border-[var(--color-ink)]"
               >
                 <option value="all">Todos os status</option>
                 <option value="active">Ativo</option>
@@ -183,7 +183,7 @@ export default function Clientes() {
               <select
                 value={nicheFilter}
                 onChange={(event) => setNicheFilter(event.target.value)}
-                className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface-soft)] px-4 py-3 text-sm outline-none transition focus:border-[var(--color-ink)]"
+                className="rounded-full border border-[var(--color-border)] bg-white px-4 py-3 text-sm outline-none transition focus:border-[var(--color-ink)]"
               >
                 {niches.map((niche) => (
                   <option key={niche} value={niche}>
@@ -194,7 +194,7 @@ export default function Clientes() {
               <select
                 value={sortBy}
                 onChange={(event) => setSortBy(event.target.value as typeof sortBy)}
-                className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface-soft)] px-4 py-3 text-sm outline-none transition focus:border-[var(--color-ink)]"
+                className="rounded-full border border-[var(--color-border)] bg-white px-4 py-3 text-sm outline-none transition focus:border-[var(--color-ink)]"
               >
                 <option value="name">Ordenar por nome</option>
                 <option value="nextDelivery">Ordenar por entrega</option>
@@ -209,7 +209,7 @@ export default function Clientes() {
                 { label: 'Pausados', value: pausedClients },
                 { label: 'Filtrados', value: filteredClients.length },
               ].map((item) => (
-                <span key={item.label} className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)]">
+                <span key={item.label} className="rounded-full border border-[var(--color-border)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)]">
                   {item.label}: <span className="font-semibold text-[var(--color-ink)]">{item.value}</span>
                 </span>
               ))}
@@ -217,68 +217,67 @@ export default function Clientes() {
           </div>
 
           {filteredClients.length ? (
-            <div className="overflow-hidden rounded-[30px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
-              <div className="grid grid-cols-[minmax(0,1.35fr)_170px_180px_160px_auto] gap-4 border-b border-[var(--color-border)] px-6 py-4 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">
+            <div className="space-y-2 lg:space-y-4">
+              <div className="hidden grid-cols-[minmax(0,1.35fr)_170px_180px_160px_auto] gap-4 px-6 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-text-muted)] opacity-80 lg:grid">
                 <span>Marca</span>
                 <span>Contato</span>
                 <span>Operacao</span>
                 <span>Responsavel</span>
-                <span>Acoes</span>
+                <span className="text-right">Acoes</span>
               </div>
 
-              <div className="divide-y divide-[var(--color-border)]">
+              <div className="space-y-3">
                 {filteredClients.map((client) => {
                   const owner = usersRecord[client.ownerId ?? ''];
                   return (
-                    <div key={client.id} className="grid gap-4 px-6 py-5 transition hover:bg-[var(--color-surface-soft)] lg:grid-cols-[minmax(0,1.35fr)_170px_180px_160px_auto]">
+                    <div key={client.id} className="group grid items-center gap-5 lg:gap-6 rounded-[28px] border border-[var(--color-border-soft)] bg-white p-5 shadow-sm transition-all hover:-translate-y-1 hover:border-[var(--color-ink)] hover:shadow-lg lg:grid-cols-[minmax(0,1.35fr)_170px_180px_160px_auto]">
                       <div className="min-w-0">
-                        <div className="flex items-start gap-4">
+                        <div className="flex items-center gap-4">
                           {client.avatarUrl ? (
-                            <img src={client.avatarUrl} alt={client.name} className="h-14 w-14 rounded-[18px] border border-[var(--color-border)] object-cover" />
+                            <img src={client.avatarUrl} alt={client.name} className="h-14 w-14 shrink-0 rounded-[18px] border border-[var(--color-border-soft)] object-cover shadow-sm transition-transform group-hover:scale-105" />
                           ) : (
-                            <div className="flex h-14 w-14 items-center justify-center rounded-[18px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] text-sm font-semibold text-[var(--color-text-muted)]">
+                            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[18px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] text-sm font-bold text-[var(--color-text-muted)] shadow-sm transition-transform group-hover:scale-105">
                               {getInitials(client.name)}
                             </div>
                           )}
 
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="truncate text-lg font-medium text-[var(--color-ink)]">{client.name}</h3>
+                            <div className="flex flex-wrap items-center gap-2.5">
+                              <h3 className="truncate text-lg font-semibold tracking-tight text-[var(--color-ink)] transition-colors group-hover:text-[var(--color-accent-ink)]">{client.name}</h3>
                               <Badge tone={getStatusTone(client.status)}>{CLIENT_STATUS_LABELS[client.status]}</Badge>
                             </div>
-                            <p className="mt-1 text-sm text-[var(--color-text-muted)]">{client.niche}</p>
-                            <p className="mt-2 line-clamp-2 text-sm leading-6 text-[var(--color-accent-ink)]">
+                            <p className="mt-1 text-[13px] font-medium text-[var(--color-text-muted)]">{client.niche}</p>
+                            <p className="mt-1.5 line-clamp-1 text-[13px] leading-relaxed text-[var(--color-ink)] opacity-70">
                               {client.description || 'Sem descricao interna cadastrada.'}
                             </p>
                           </div>
                         </div>
                       </div>
 
-                      <div className="space-y-1 text-sm text-[var(--color-text-muted)]">
-                        <p className="font-medium text-[var(--color-ink)]">{client.primaryContact}</p>
-                        <p>{client.email}</p>
-                        <p>{client.phone}</p>
+                      <div className="space-y-1.5 text-[13px] text-[var(--color-text-muted)]">
+                        <p className="font-semibold text-[var(--color-ink)]">{client.primaryContact}</p>
+                        <p className="opacity-80">{client.email}</p>
+                        <p className="opacity-80">{client.phone}</p>
                       </div>
 
-                      <div className="space-y-1 text-sm text-[var(--color-text-muted)]">
-                        <p className="font-medium text-[var(--color-ink)]">{formatDateTime(client.nextDelivery)}</p>
-                        <p>{client.monthlyContentQuota} pecas / mes</p>
-                        <p>{client.plan}</p>
+                      <div className="space-y-1.5 text-[13px] text-[var(--color-text-muted)]">
+                        <p className="font-semibold text-[var(--color-ink)]">{formatDateTime(client.nextDelivery)}</p>
+                        <p className="font-medium text-[var(--color-ink)] opacity-70">{client.monthlyContentQuota} pecas / mes</p>
+                        <p className="opacity-80">{client.plan}</p>
                       </div>
 
-                      <div className="space-y-1 text-sm text-[var(--color-text-muted)]">
-                        <p className="font-medium text-[var(--color-ink)]">{owner?.name ?? 'Sem responsavel'}</p>
-                        <p>{owner?.role ?? 'Operacao'}</p>
+                      <div className="space-y-1.5 text-[13px] text-[var(--color-text-muted)]">
+                        <p className="font-semibold text-[var(--color-ink)]">{owner?.name ?? 'Sem responsavel'}</p>
+                        <p className="opacity-80">{owner?.role ?? 'Operacao'}</p>
                       </div>
 
-                      <div className="flex flex-wrap items-start gap-2">
+                      <div className="flex flex-wrap items-center justify-start lg:justify-end gap-2 border-t border-[var(--color-border-soft)] pt-4 lg:border-t-0 lg:pt-0">
                         <button
                           type="button"
                           onClick={() => navigate(`/clientes/${client.id}`)}
-                          className="inline-flex items-center gap-2 rounded-full bg-[var(--color-ink)] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-black"
+                          className="flex h-[42px] w-[calc(50%-4px)] lg:w-auto items-center justify-center gap-2 rounded-full bg-[var(--color-ink)] px-5 text-[13px] font-semibold text-white transition hover:bg-black"
                         >
                           Abrir
-                          <ArrowRight className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
@@ -286,7 +285,7 @@ export default function Clientes() {
                             navigate(`/clientes/${client.id}`);
                             setModalMode('edit');
                           }}
-                          className="rounded-full border border-[var(--color-border)] px-4 py-2.5 text-sm font-medium text-[var(--color-text-muted)] transition hover:bg-white"
+                          className="flex h-[42px] w-[calc(50%-4px)] lg:w-auto items-center justify-center rounded-full border border-[var(--color-border)] bg-transparent px-5 text-[13px] font-medium text-[var(--color-text-muted)] transition hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
                         >
                           Editar
                         </button>

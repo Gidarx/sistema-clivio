@@ -74,6 +74,41 @@ export default function Dashboard() {
   const readyPercent = Math.round((summary.readyContents / totalForBar) * 100);
   const productionPercent = Math.round((summary.contentsInProgress / totalForBar) * 100);
   const latePercent = Math.round((summary.lateContents / totalForBar) * 100);
+  const deliveryHealthSegments = [
+    {
+      label: 'No prazo',
+      value: onTimePercent,
+      description: 'Janela controlada',
+      dotClassName: 'bg-[var(--color-ink)]',
+      shellClassName: 'border-[var(--color-ink-faint)] bg-[var(--dashboard-panel-bg)]',
+      valueClassName: 'text-[var(--color-ink)]',
+    },
+    {
+      label: 'Prontos',
+      value: readyPercent,
+      description: 'Liberados para publicar',
+      dotClassName: 'bg-[var(--color-accent)]',
+      shellClassName: 'border-[var(--color-accent-border)] bg-[var(--color-accent-soft)]',
+      valueClassName: 'text-[var(--color-accent-strong)]',
+    },
+    {
+      label: 'Produção',
+      value: productionPercent,
+      description: 'Em execução no time',
+      dotClassName: 'bg-[var(--dashboard-status-production-strong)]',
+      shellClassName: 'border-[var(--dashboard-status-production-soft)] bg-white/50',
+      valueClassName: 'text-[var(--dashboard-status-production-strong)]',
+    },
+    {
+      label: 'Atrasados',
+      value: latePercent,
+      description: 'Pedem ação imediata',
+      dotClassName: 'bg-[var(--dashboard-status-late-strong)]',
+      shellClassName: 'border-[var(--dashboard-status-late-soft)] bg-red-500/5',
+      valueClassName: 'text-[var(--dashboard-status-late-strong)]',
+    },
+  ];
+  const deliveryHealthTotal = Math.max(deliveryHealthSegments.reduce((total, item) => total + item.value, 0), 1);
 
   const upcomingItems = useMemo(
     () =>
@@ -116,13 +151,42 @@ export default function Dashboard() {
 
   return (
     <>
-      <section className="flex flex-col gap-8 pt-4 xl:flex-row xl:items-end xl:justify-between">
+      <section className="flex flex-col gap-8 pt-4 xl:flex-row xl:items-start xl:justify-between">
         <div className="flex-1 space-y-6">
           <h1 className="text-5xl font-light tracking-tight">
             Bem-vindo, <span className="font-normal">{state.settings.profileName.split(' ')[0]}</span>
           </h1>
 
-          <div className="flex max-w-3xl flex-col space-y-2">
+          <div className="max-w-3xl rounded-[28px] border border-white/50 bg-white/35 p-4 shadow-sm backdrop-blur-xl">
+            <div className="flex h-3 overflow-hidden rounded-full bg-white/55">
+              {deliveryHealthSegments.map((segment) => (
+                <div
+                  key={segment.label}
+                  className={segment.dotClassName}
+                  style={{ width: `${(segment.value / deliveryHealthTotal) * 100}%` }}
+                />
+              ))}
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {deliveryHealthSegments.map((segment) => (
+                <div
+                  key={segment.label}
+                  className={`rounded-[20px] border px-4 py-3 shadow-sm backdrop-blur-sm ${segment.shellClassName}`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${segment.dotClassName}`} />
+                      <span className="text-sm font-medium text-[var(--color-ink)]">{segment.label}</span>
+                    </div>
+                    <span className={`text-lg font-semibold ${segment.valueClassName}`}>{segment.value}%</span>
+                  </div>
+                  <p className="mt-2 text-xs text-[var(--color-text-muted)]">{segment.description}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="hidden">
             <div className="flex px-2 text-sm font-medium text-[var(--color-text-muted)]">
               <div style={{ width: '15%' }}>No prazo</div>
               <div style={{ width: '15%' }}>Prontos</div>
@@ -150,7 +214,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="flex items-center gap-8 pb-2">
+        <div className="flex items-center gap-8 xl:pt-[5.75rem]">
           <div className="flex items-center gap-3">
             <div className="rounded-full bg-white/40 p-2">
               <Users className="h-5 w-5 text-[var(--color-text-muted)]" />

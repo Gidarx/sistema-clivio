@@ -1,6 +1,7 @@
 import React from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { Bell, Settings, User } from 'lucide-react';
+import { HeaderWeatherCard } from './HeaderWeatherCard';
 import { useAppContext } from '../../context/AppContext';
 import { getInitials } from '../../utils/format';
 import { ToastViewport } from '../ui/ToastViewport';
@@ -53,13 +54,14 @@ export function Layout() {
             ))}
           </nav>
 
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <HeaderWeatherCard />
             <NavLink
               to="/configuracoes"
-              className={`flex items-center space-x-2 rounded-full px-4 py-2.5 text-sm font-medium ${headerControlClass}`}
+              className={`flex h-10 w-10 items-center justify-center rounded-full ${headerControlClass}`}
+              aria-label="Ajustes"
             >
               <Settings className="h-4 w-4" />
-              <span className="hidden md:inline">Ajustes</span>
             </NavLink>
             <button className={`relative rounded-full p-2.5 ${headerControlClass}`}>
               <Bell className="h-4 w-4" />
