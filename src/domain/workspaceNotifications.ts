@@ -4,6 +4,9 @@ import {
   NotificationItem,
   NotificationPreferences,
   NotificationRead,
+  Project,
+  ProjectDeliverable,
+  ProjectStage,
   Task,
   WorkspaceInvitation,
   WorkspaceRole,
@@ -95,12 +98,14 @@ function isManagerScope(role: WorkspaceRole | null) {
 
 function getEntityHref(entityType: NotificationItem['entityType'], entityId?: string) {
   if (!entityId && entityType !== 'workspace') return undefined;
-  if (entityType === 'client') return '/clientes';
-  if (entityType === 'content') return entityId ? `/conteudos/${entityId}` : '/conteudos';
-  if (entityType === 'campaign') return entityId ? `/campanhas/${entityId}` : '/campanhas';
-  if (entityType === 'task') return '/tarefas';
-  if (entityType === 'resource') return '/arquivos';
-  if (entityType === 'workspace') return '/configuracoes';
+  if (entityType === 'client') return '/app/clientes';
+  if (entityType === 'content') return entityId ? `/app/conteudos/${entityId}` : '/app/conteudos';
+  if (entityType === 'campaign') return entityId ? `/app/campanhas/${entityId}` : '/app/campanhas';
+  if (entityType === 'project') return entityId ? `/app/projetos/${entityId}` : '/app/projetos';
+  if (entityType === 'project_stage' || entityType === 'project_deliverable') return '/app/producao';
+  if (entityType === 'task') return '/app/tarefas';
+  if (entityType === 'resource') return '/app/arquivos';
+  if (entityType === 'workspace') return '/app/configuracoes';
   return undefined;
 }
 
@@ -122,9 +127,9 @@ function buildIncomingInvitationNotifications(incomingInvitations: WorkspaceInvi
       source: 'invitation' as const,
       priority: 'high' as const,
       title: `Convite para ${invitation.workspaceName ?? 'workspace'}`,
-      description: `${invitation.invitedByName ?? 'Alguém do time'} convidou você como ${invitation.role}.`,
+      description: `${invitation.invitedByName ?? 'Alguem do time'} convidou voce como ${invitation.role}.`,
       createdAt: invitation.invitedAt,
-      href: '/configuracoes',
+      href: '/app/configuracoes',
       entityType: 'workspace' as const,
       entityId: invitation.workspaceId,
     }));
@@ -142,6 +147,31 @@ function shouldIncludeContent(content: Content, currentUserId: string, currentWo
   if (content.status === 'published') return false;
   if (isManagerScope(currentWorkspaceRole)) return true;
   return content.assigneeId === currentUserId;
+}
+
+function shouldIncludeProjectStage(
+  stage: ProjectStage,
+  projectsById: Record<string, Project>,
+  currentUserId: string,
+  currentWorkspaceRole: WorkspaceRole | null,
+) {
+  if (stage.archivedAt) return false;
+  if (stage.status === 'completed' || stage.status === 'paused') return false;
+  if (isManagerScope(currentWorkspaceRole)) return true;
+  const project = projectsById[stage.projectId];
+  return stage.assigneeId === currentUserId || project?.assigneeId === currentUserId;
+}
+
+function shouldIncludeProjectDeliverable(
+  deliverable: ProjectDeliverable,
+  projectsById: Record<string, Project>,
+  currentUserId: string,
+  currentWorkspaceRole: WorkspaceRole | null,
+) {
+  if (deliverable.archivedAt) return false;
+  if (deliverable.status === 'delivered') return false;
+  if (isManagerScope(currentWorkspaceRole)) return true;
+  return projectsById[deliverable.projectId]?.assigneeId === currentUserId;
 }
 
 function buildTaskDeadlineNotifications(
@@ -163,9 +193,9 @@ function buildTaskDeadlineNotifications(
           source: 'deadline' as const,
           priority: 'high' as const,
           title: 'Tarefa atrasada',
-          description: `${task.title} passou do prazo e precisa de atenção.`,
+          description: `${task.title} passou do prazo e precisa de atencao.`,
           createdAt: task.deadline,
-          href: '/tarefas',
+          href: '/app/tarefas',
           entityType: 'task' as const,
           entityId: task.id,
         },
@@ -181,7 +211,7 @@ function buildTaskDeadlineNotifications(
           title: 'Tarefa perto do prazo',
           description: `${task.title} vence em breve.`,
           createdAt: task.deadline,
-          href: '/tarefas',
+          href: '/app/tarefas',
           entityType: 'task' as const,
           entityId: task.id,
         },
@@ -211,10 +241,10 @@ function buildContentDeadlineNotifications(
           key: `content-overdue:${content.id}`,
           source: 'deadline' as const,
           priority: 'high' as const,
-          title: 'Conteúdo fora do prazo',
-          description: `${content.title} precisa ser revisado para não travar a publicação.`,
+          title: 'Conteudo fora do prazo',
+          description: `${content.title} precisa ser revisado para nao travar a publicacao.`,
           createdAt: referenceDate,
-          href: `/conteudos/${content.id}`,
+          href: `/app/conteudos/${content.id}`,
           entityType: 'content' as const,
           entityId: content.id,
         },
@@ -227,12 +257,112 @@ function buildContentDeadlineNotifications(
           key: `content-due-soon:${content.id}:${referenceDate}`,
           source: 'deadline' as const,
           priority: content.priority === 'urgent' || content.priority === 'high' ? 'high' : 'medium',
-          title: content.publishDate ? 'Publicação chegando' : 'Entrega perto do prazo',
-          description: `${content.title} entra na janela crítica nas próximas horas.`,
+          title: content.publishDate ? 'Publicacao chegando' : 'Entrega perto do prazo',
+          description: `${content.title} entra na janela critica nas proximas horas.`,
           createdAt: referenceDate,
-          href: `/conteudos/${content.id}`,
+          href: `/app/conteudos/${content.id}`,
           entityType: 'content' as const,
           entityId: content.id,
+        },
+      ];
+    }
+
+    return [];
+  });
+}
+
+function buildProjectStageDeadlineNotifications(
+  projectStages: ProjectStage[],
+  projectsById: Record<string, Project>,
+  now: Date,
+  currentUserId: string,
+  currentWorkspaceRole: WorkspaceRole | null,
+): NotificationItem[] {
+  return projectStages.flatMap<NotificationItem>((stage) => {
+    if (!shouldIncludeProjectStage(stage, projectsById, currentUserId, currentWorkspaceRole)) return [];
+
+    const project = projectsById[stage.projectId];
+    const referenceDate = stage.endDate ?? stage.updatedAt ?? stage.createdAt;
+    const delta = new Date(referenceDate).getTime() - now.getTime();
+
+    if (stage.status === 'late' || delta < 0) {
+      return [
+        {
+          key: `project-stage-overdue:${stage.id}:${referenceDate}`,
+          source: 'deadline' as const,
+          priority: 'high' as const,
+          title: 'Etapa atrasada',
+          description: `${stage.name} do projeto ${project?.name ?? 'projeto'} passou do prazo.`,
+          createdAt: referenceDate,
+          href: '/app/producao',
+          entityType: 'project_stage' as const,
+          entityId: stage.id,
+        },
+      ];
+    }
+
+    if (stage.endDate && delta <= DUE_SOON_WINDOW_MS) {
+      return [
+        {
+          key: `project-stage-due-soon:${stage.id}:${stage.endDate}`,
+          source: 'deadline' as const,
+          priority: 'medium' as const,
+          title: 'Etapa perto do prazo',
+          description: `${stage.name} entra na janela critica nas proximas horas.`,
+          createdAt: stage.endDate,
+          href: '/app/producao',
+          entityType: 'project_stage' as const,
+          entityId: stage.id,
+        },
+      ];
+    }
+
+    return [];
+  });
+}
+
+function buildProjectDeliverableDeadlineNotifications(
+  projectDeliverables: ProjectDeliverable[],
+  projectsById: Record<string, Project>,
+  now: Date,
+  currentUserId: string,
+  currentWorkspaceRole: WorkspaceRole | null,
+): NotificationItem[] {
+  return projectDeliverables.flatMap<NotificationItem>((deliverable) => {
+    if (!shouldIncludeProjectDeliverable(deliverable, projectsById, currentUserId, currentWorkspaceRole)) return [];
+    if (!deliverable.deliveryDate) return [];
+
+    const project = projectsById[deliverable.projectId];
+    const delta = new Date(deliverable.deliveryDate).getTime() - now.getTime();
+
+    if (delta < 0 && deliverable.status !== 'approved') {
+      return [
+        {
+          key: `project-deliverable-overdue:${deliverable.id}:${deliverable.deliveryDate}`,
+          source: 'deadline' as const,
+          priority: 'high' as const,
+          title: 'Entregavel atrasado',
+          description: `${deliverable.name} do projeto ${project?.name ?? 'projeto'} perdeu a data planejada.`,
+          createdAt: deliverable.deliveryDate,
+          href: '/app/producao',
+          entityType: 'project_deliverable' as const,
+          entityId: deliverable.id,
+        },
+      ];
+    }
+
+    if (delta <= DUE_SOON_WINDOW_MS) {
+      return [
+        {
+          key: `project-deliverable-due-soon:${deliverable.id}:${deliverable.deliveryDate}`,
+          source: 'deadline' as const,
+          priority: deliverable.status === 'in_review' ? 'high' : 'medium',
+          title: 'Entregavel perto da entrega',
+          description: `${deliverable.name} do projeto ${project?.name ?? 'projeto'} vence em breve.`,
+          createdAt: deliverable.deliveryDate,
+          href: '/app/producao',
+          entityType: 'project_deliverable' as const,
+          entityId: deliverable.id,
         },
       ];
     }
@@ -265,22 +395,43 @@ function buildDigestNotification(
   currentUserId: string,
   currentWorkspaceRole: WorkspaceRole | null,
   incomingInvitations: WorkspaceInvitation[],
-): NotificationItem | undefined {
+) {
   const digestTimestamp = buildDigestTimestamp(now, state.settings.timezone, state.settings.notificationDigest);
   if (!digestTimestamp) return undefined;
 
+  const projectsById = Object.fromEntries(state.projects.map((project) => [project.id, project]));
   const overdueTasks = buildTaskDeadlineNotifications(state.tasks, now, currentUserId, currentWorkspaceRole).filter(
     (item) => item.key.startsWith('task-overdue:'),
   ).length;
   const overdueContents = buildContentDeadlineNotifications(state.contents, now, currentUserId, currentWorkspaceRole).filter(
     (item) => item.key.startsWith('content-overdue:'),
   ).length;
+  const overdueStages = buildProjectStageDeadlineNotifications(
+    state.projectStages,
+    projectsById,
+    now,
+    currentUserId,
+    currentWorkspaceRole,
+  ).filter((item) => item.key.startsWith('project-stage-overdue:')).length;
+  const overdueDeliverables = buildProjectDeliverableDeadlineNotifications(
+    state.projectDeliverables,
+    projectsById,
+    now,
+    currentUserId,
+    currentWorkspaceRole,
+  ).filter((item) => item.key.startsWith('project-deliverable-overdue:')).length;
   const incomingInvitesCount = incomingInvitations.filter((item) => item.status === 'pending').length;
 
   const summaryParts = [
     overdueTasks ? `${overdueTasks} tarefa${overdueTasks > 1 ? 's' : ''} atrasada${overdueTasks > 1 ? 's' : ''}` : null,
-    overdueContents ? `${overdueContents} conteúdo${overdueContents > 1 ? 's' : ''} fora do prazo` : null,
-    incomingInvitesCount ? `${incomingInvitesCount} convite${incomingInvitesCount > 1 ? 's' : ''} pendente${incomingInvitesCount > 1 ? 's' : ''}` : null,
+    overdueContents ? `${overdueContents} conteudo${overdueContents > 1 ? 's' : ''} fora do prazo` : null,
+    overdueStages ? `${overdueStages} etapa${overdueStages > 1 ? 's' : ''} atrasada${overdueStages > 1 ? 's' : ''}` : null,
+    overdueDeliverables
+      ? `${overdueDeliverables} entregavel${overdueDeliverables > 1 ? 'is' : ''} atrasado${overdueDeliverables > 1 ? 's' : ''}`
+      : null,
+    incomingInvitesCount
+      ? `${incomingInvitesCount} convite${incomingInvitesCount > 1 ? 's' : ''} pendente${incomingInvitesCount > 1 ? 's' : ''}`
+      : null,
   ].filter(Boolean);
 
   if (!summaryParts.length) {
@@ -291,7 +442,7 @@ function buildDigestNotification(
     key: `digest:${state.workspace?.id ?? 'workspace'}:${digestTimestamp.keyDate}`,
     source: 'digest' as const,
     priority: 'medium' as const,
-    title: 'Resumo diário do workspace',
+    title: 'Resumo diario do workspace',
     description: summaryParts.join(' | '),
     createdAt: digestTimestamp.createdAt,
     href: '/',
@@ -309,6 +460,7 @@ export function buildWorkspaceNotifications({
 }: BuildWorkspaceNotificationsInput): NotificationItem[] {
   const preferences = normalizeNotificationPreferences(state.settings.notificationPreferences);
   const items: NotificationItem[] = [];
+  const projectsById = Object.fromEntries(state.projects.map((project) => [project.id, project]));
 
   if (preferences.invitationAlertsEnabled) {
     items.push(...buildIncomingInvitationNotifications(incomingInvitations));
@@ -317,6 +469,24 @@ export function buildWorkspaceNotifications({
   if (preferences.deadlineAlertsEnabled) {
     items.push(...buildTaskDeadlineNotifications(state.tasks, now, currentUserId, currentWorkspaceRole));
     items.push(...buildContentDeadlineNotifications(state.contents, now, currentUserId, currentWorkspaceRole));
+    items.push(
+      ...buildProjectStageDeadlineNotifications(
+        state.projectStages,
+        projectsById,
+        now,
+        currentUserId,
+        currentWorkspaceRole,
+      ),
+    );
+    items.push(
+      ...buildProjectDeliverableDeadlineNotifications(
+        state.projectDeliverables,
+        projectsById,
+        now,
+        currentUserId,
+        currentWorkspaceRole,
+      ),
+    );
   }
 
   if (preferences.activityAlertsEnabled) {

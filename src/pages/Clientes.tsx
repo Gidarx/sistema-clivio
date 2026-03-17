@@ -277,7 +277,7 @@ export default function Clientes() {
                       <div className="flex flex-wrap items-center justify-start lg:justify-end gap-2 border-t border-[var(--color-border-soft)] pt-4 lg:border-t-0 lg:pt-0">
                         <button
                           type="button"
-                          onClick={() => navigate(`/clientes/${client.id}`)}
+                          onClick={() => navigate(`/app/clientes/${client.id}`)}
                           className="flex h-[42px] w-[calc(50%-4px)] lg:w-auto items-center justify-center gap-2 rounded-full bg-[var(--color-ink)] px-5 text-[13px] font-semibold text-white transition hover:bg-black"
                         >
                           Abrir
@@ -285,7 +285,7 @@ export default function Clientes() {
                         <button
                           type="button"
                           onClick={() => {
-                            navigate(`/clientes/${client.id}`);
+                            navigate(`/app/clientes/${client.id}`);
                             setModalMode('edit');
                           }}
                           className="flex h-[42px] w-[calc(50%-4px)] lg:w-auto items-center justify-center rounded-full border border-[var(--color-border)] bg-transparent px-5 text-[13px] font-medium text-[var(--color-text-muted)] transition hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
@@ -344,7 +344,7 @@ export default function Clientes() {
                 <button
                   key={client.id}
                   type="button"
-                  onClick={() => navigate(`/clientes/${client.id}`)}
+                  onClick={() => navigate(`/app/clientes/${client.id}`)}
                   className="flex w-full items-center justify-between rounded-[22px] bg-[var(--color-surface-soft)] px-4 py-3 text-left transition hover:bg-[var(--color-surface-soft)]"
                 >
                   <div className="min-w-0">
@@ -386,7 +386,7 @@ export default function Clientes() {
                 <button
                   key={client.id}
                   type="button"
-                  onClick={() => navigate(`/clientes/${client.id}`)}
+                  onClick={() => navigate(`/app/clientes/${client.id}`)}
                   className="flex w-full items-center gap-3 rounded-[22px] bg-[var(--color-surface-soft)] px-4 py-3 text-left transition hover:bg-[var(--color-surface-soft)]"
                 >
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[16px] bg-white text-sm font-semibold text-[var(--color-text-muted)]">
@@ -407,7 +407,7 @@ export default function Clientes() {
         open={Boolean(selectedClient) && modalMode !== 'edit'}
         title={selectedClient?.name ?? 'Detalhes do cliente'}
         description="Acompanhe resumo operacional, entregas, campanhas, tarefas, materiais e histórico do cliente em um único contexto."
-        onClose={() => navigate('/clientes')}
+        onClose={() => navigate('/app/clientes')}
         size="xl"
       >
         {selectedClient ? (
@@ -440,7 +440,7 @@ export default function Clientes() {
               updateClient(selectedClient.id, values);
             } else {
               const nextId = addClient(values);
-              navigate(`/clientes/${nextId}`);
+              navigate(`/app/clientes/${nextId}`);
             }
             setModalMode(null);
           }}

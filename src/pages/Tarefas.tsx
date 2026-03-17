@@ -41,12 +41,17 @@ export default function Tarefas() {
   const userRecord = useMemo(() => buildRecord(state.users), [state.users]);
   const contentRecord = useMemo(() => buildRecord(state.contents), [state.contents]);
   const campaignRecord = useMemo(() => buildRecord(state.campaigns), [state.campaigns]);
+  const projectRecord = useMemo(() => buildRecord(state.projects), [state.projects]);
+  const projectStageRecord = useMemo(() => buildRecord(state.projectStages), [state.projectStages]);
+  const projectDeliverableRecord = useMemo(() => buildRecord(state.projectDeliverables), [state.projectDeliverables]);
 
   const filteredTasks = useMemo(() => {
     const filtered = state.tasks.filter((task) => {
       const matchesQuery =
         !query.trim() ||
-        `${task.title} ${task.description} ${task.notes}`.toLowerCase().includes(query.toLowerCase());
+        `${task.title} ${task.description} ${task.notes} ${projectRecord[task.projectId ?? '']?.name ?? ''} ${projectStageRecord[task.projectStageId ?? '']?.name ?? ''} ${projectDeliverableRecord[task.projectDeliverableId ?? '']?.name ?? ''}`
+          .toLowerCase()
+          .includes(query.toLowerCase());
       const matchesClient = clientFilter === 'all' || task.clientId === clientFilter;
       const matchesAssignee = assigneeFilter === 'all' || task.assigneeId === assigneeFilter;
       const matchesStatus = statusFilter === 'all' || task.status === statusFilter;
@@ -62,7 +67,18 @@ export default function Tarefas() {
       return [...filtered].sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
     }
     return sortByDateAsc<Task>(filtered, (task) => task.deadline);
-  }, [assigneeFilter, clientFilter, priorityFilter, query, sortBy, state.tasks, statusFilter]);
+  }, [
+    assigneeFilter,
+    clientFilter,
+    priorityFilter,
+    projectDeliverableRecord,
+    projectRecord,
+    projectStageRecord,
+    query,
+    sortBy,
+    state.tasks,
+    statusFilter,
+  ]);
 
   const pending = state.tasks.filter((task) => task.status === 'pending').length;
   const inProgress = state.tasks.filter((task) => task.status === 'in_progress').length;
@@ -272,6 +288,7 @@ export default function Tarefas() {
                         <p className="mt-2 text-sm text-[var(--color-text-muted)]">{task.description || 'Sem descrição detalhada.'}</p>
                       </div>
                       <div className="min-w-[220px] rounded-[22px] bg-[var(--color-surface)] p-4 text-sm text-[var(--color-text-muted)]">
+                        <p>Projeto: {projectRecord[task.projectId ?? '']?.name ?? 'Nao vinculado'}</p>
                         <p>Cliente: {clientRecord[task.clientId ?? '']?.name ?? 'Não vinculado'}</p>
                         <p className="mt-1">Prazo: {formatDateTime(task.deadline)}</p>
                         <p className="mt-1">Responsável: {userRecord[task.assigneeId ?? '']?.name ?? 'Sem responsável'}</p>
@@ -400,6 +417,9 @@ export default function Tarefas() {
                   </div>
                   <div className="rounded-[22px] bg-white/6 p-4">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">Vinculos</p>
+                    <p className="mt-1 text-sm text-white/70">Projeto: {projectRecord[selectedTask.projectId ?? '']?.name ?? 'Nao vinculado'}</p>
+                    <p className="mt-1 text-sm text-white/70">Etapa: {projectStageRecord[selectedTask.projectStageId ?? '']?.name ?? 'Nao vinculada'}</p>
+                    <p className="mt-1 text-sm text-white/70">Entregavel: {projectDeliverableRecord[selectedTask.projectDeliverableId ?? '']?.name ?? 'Nao vinculado'}</p>
                     <p className="mt-2 text-sm text-white/70">Cliente: {clientRecord[selectedTask.clientId ?? '']?.name ?? 'Não vinculado'}</p>
                     <p className="mt-1 text-sm text-white/70">Conteúdo: {contentRecord[selectedTask.contentId ?? '']?.title ?? 'Não vinculado'}</p>
                     <p className="mt-1 text-sm text-white/70">Campanha: {campaignRecord[selectedTask.campaignId ?? '']?.name ?? 'Não vinculada'}</p>
@@ -434,21 +454,39 @@ export default function Tarefas() {
               <h3 className="text-xl font-medium text-[var(--color-ink)]">Contexto relacionado</h3>
               <div className="mt-4 space-y-3">
                 {selectedTask.clientId ? (
-                  <button type="button" onClick={() => navigate(`/clientes/${selectedTask.clientId}`)} className="flex w-full items-center justify-between rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-left transition hover:border-[var(--color-ink)] hover:bg-white">
+                  <button type="button" onClick={() => navigate(`/app/clientes/${selectedTask.clientId}`)} className="flex w-full items-center justify-between rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-left transition hover:border-[var(--color-ink)] hover:bg-white">
                     <span className="font-semibold text-[var(--color-ink)]">{clientRecord[selectedTask.clientId]?.name}</span>
                     <span className="text-sm text-[var(--color-text-muted)]">Abrir cliente</span>
                   </button>
                 ) : null}
                 {selectedTask.contentId ? (
-                  <button type="button" onClick={() => navigate(`/conteudos/${selectedTask.contentId}`)} className="flex w-full items-center justify-between rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-left transition hover:border-[var(--color-ink)] hover:bg-white">
+                  <button type="button" onClick={() => navigate(`/app/conteudos/${selectedTask.contentId}`)} className="flex w-full items-center justify-between rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-left transition hover:border-[var(--color-ink)] hover:bg-white">
                     <span className="font-semibold text-[var(--color-ink)]">{contentRecord[selectedTask.contentId]?.title}</span>
                     <span className="text-sm text-[var(--color-text-muted)]">Abrir conteúdo</span>
                   </button>
                 ) : null}
                 {selectedTask.campaignId ? (
-                  <button type="button" onClick={() => navigate(`/campanhas/${selectedTask.campaignId}`)} className="flex w-full items-center justify-between rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-left transition hover:border-[var(--color-ink)] hover:bg-white">
+                  <button type="button" onClick={() => navigate(`/app/campanhas/${selectedTask.campaignId}`)} className="flex w-full items-center justify-between rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-left transition hover:border-[var(--color-ink)] hover:bg-white">
                     <span className="font-semibold text-[var(--color-ink)]">{campaignRecord[selectedTask.campaignId]?.name}</span>
                     <span className="text-sm text-[var(--color-text-muted)]">Abrir campanha</span>
+                  </button>
+                ) : null}
+                {selectedTask.projectId ? (
+                  <button type="button" onClick={() => navigate(`/app/projetos/${selectedTask.projectId}`)} className="flex w-full items-center justify-between rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-left transition hover:border-[var(--color-ink)] hover:bg-white">
+                    <span className="font-semibold text-[var(--color-ink)]">{projectRecord[selectedTask.projectId]?.name}</span>
+                    <span className="text-sm text-[var(--color-text-muted)]">Abrir projeto</span>
+                  </button>
+                ) : null}
+                {selectedTask.projectStageId ? (
+                  <button type="button" onClick={() => navigate('/app/producao')} className="flex w-full items-center justify-between rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-left transition hover:border-[var(--color-ink)] hover:bg-white">
+                    <span className="font-semibold text-[var(--color-ink)]">{projectStageRecord[selectedTask.projectStageId]?.name}</span>
+                    <span className="text-sm text-[var(--color-text-muted)]">Abrir producao</span>
+                  </button>
+                ) : null}
+                {selectedTask.projectDeliverableId ? (
+                  <button type="button" onClick={() => navigate('/app/producao')} className="flex w-full items-center justify-between rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-left transition hover:border-[var(--color-ink)] hover:bg-white">
+                    <span className="font-semibold text-[var(--color-ink)]">{projectDeliverableRecord[selectedTask.projectDeliverableId]?.name}</span>
+                    <span className="text-sm text-[var(--color-text-muted)]">Abrir producao</span>
                   </button>
                 ) : null}
               </div>
@@ -469,6 +507,9 @@ export default function Tarefas() {
           clients={state.clients.filter((client) => client.status !== 'archived')}
           campaigns={state.campaigns.filter((campaign) => campaign.status !== 'archived')}
           contents={state.contents.filter((content) => content.status !== 'archived')}
+          projects={state.projects.filter((project) => project.status !== 'archived')}
+          projectStages={state.projectStages.filter((stage) => !stage.archivedAt)}
+          projectDeliverables={state.projectDeliverables.filter((deliverable) => !deliverable.archivedAt)}
           onCancel={() => setModalMode(null)}
           onSubmit={async (values) => {
             if (modalMode === 'edit' && selectedTask) {

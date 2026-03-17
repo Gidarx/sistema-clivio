@@ -10,13 +10,14 @@ import {
   MessageSquare,
   Ruler,
   FolderGit2,
+  Clapperboard,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
 import { Badge } from '../components/ui/Badge';
 import { CAMPAIGN_STATUS_LABELS, CONTENT_STATUS_LABELS, formatDateTime, getInitials, startOfWeek, addDays } from '../utils/format';
 import { buildRecord, getDashboardSummary, sortByDateAsc, sortByDateDesc } from '../utils/workspace';
-import { Activity, Content } from '../types';
+import { Activity, Content, User, WorkspaceState } from '../types';
 
 const statusOrder: Content['status'][] = ['idea', 'planned', 'production', 'ready', 'late', 'published'];
 
@@ -53,11 +54,111 @@ function getCampaignStatusTone() {
   return 'green' as const;
 }
 
+type DashboardShellProps = {
+  state: WorkspaceState;
+  currentUser: User | null;
+  currentDisplayName: string;
+  currentDisplayRole: string;
+};
+
+function FilmmakerDashboard({ state, currentDisplayName, currentDisplayRole }: DashboardShellProps) {
+  const activeClients = state.clients.filter((client) => client.status === 'active').length;
+  const openTasks = state.tasks.filter((task) => !['completed', 'canceled'].includes(task.status));
+  const lateTasks = openTasks.filter((task) => task.status === 'late').length;
+
+  return (
+    <div className="space-y-8">
+      <section className="grid gap-6 rounded-[34px] border border-[var(--color-border-soft)] bg-[radial-gradient(circle_at_top_right,rgba(217,187,114,0.18),transparent_22%),linear-gradient(135deg,#122235_0%,#203753_58%,#35455A_100%)] p-7 text-white shadow-[0_24px_60px_rgba(18,34,53,0.16)] xl:grid-cols-[minmax(0,1.15fr)_340px]">
+        <div className="space-y-6">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/62">Modo filmmaker</p>
+          <h1 className="text-5xl font-light tracking-tight">
+            Bem-vindo, <span className="font-normal">{currentDisplayName.split(' ')[0]}</span>
+          </h1>
+          <p className="max-w-3xl text-sm leading-7 text-white/78">
+            O workspace já está operando com a fundação de filmmaker. Nesta fase, a navegação, os módulos habilitados e
+            o perfil operacional já mudam por workspace enquanto o domínio de projetos e produção entra na próxima etapa.
+          </p>
+
+          <div className="grid gap-4 md:grid-cols-3">
+            <div className="rounded-[24px] border border-white/10 bg-white/10 p-5 backdrop-blur-sm">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/62">Clientes ativos</p>
+              <p className="mt-3 text-3xl font-semibold text-white">{activeClients}</p>
+              <p className="mt-2 text-sm text-white/72">Base compartilhada pronta para futuros projetos audiovisuais.</p>
+            </div>
+            <div className="rounded-[24px] border border-white/10 bg-white/10 p-5 backdrop-blur-sm">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/62">Demandas abertas</p>
+              <p className="mt-3 text-3xl font-semibold text-white">{openTasks.length}</p>
+              <p className="mt-2 text-sm text-white/72">Tarefas e operações que depois serão conectadas às etapas.</p>
+            </div>
+            <div className="rounded-[24px] border border-white/10 bg-white/10 p-5 backdrop-blur-sm">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/62">Arquivos</p>
+              <p className="mt-3 text-3xl font-semibold text-white">{state.resources.length}</p>
+              <p className="mt-2 text-sm text-white/72">Biblioteca pronta para assets, referências e entregas.</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-[30px] border border-white/10 bg-white/10 p-6 backdrop-blur-sm">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/62">Perfil atual</p>
+              <h2 className="mt-3 text-2xl font-light text-white">{currentDisplayRole}</h2>
+            </div>
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10">
+              <Clapperboard className="h-6 w-6 text-white" />
+            </div>
+          </div>
+          <div className="mt-6 space-y-3">
+            <Link to="/app/projetos" className="flex items-center justify-between rounded-[20px] border border-white/10 bg-white/8 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/12">
+              Projetos
+              <ArrowUpRight className="h-4 w-4" />
+            </Link>
+            <Link to="/app/producao" className="flex items-center justify-between rounded-[20px] border border-white/10 bg-white/8 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/12">
+              Produção
+              <ArrowUpRight className="h-4 w-4" />
+            </Link>
+            <Link to="/app/configuracoes" className="flex items-center justify-between rounded-[20px] border border-white/10 bg-white/8 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/12">
+              Configurações do workspace
+              <ArrowUpRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <div className="mt-6 rounded-[20px] border border-white/10 bg-black/10 p-4 text-sm text-white/75">
+            {lateTasks ? `${lateTasks} tarefa(s) atrasada(s) merecem triagem imediata.` : 'Nenhuma tarefa atrasada no recorte atual.'}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const { state, currentUser } = useAppContext();
-  const [selectedDayIndex, setSelectedDayIndex] = useState(1);
   const currentDisplayName = currentUser?.name || state.settings.profileName || 'Workspace User';
   const currentDisplayRole = currentUser?.role || state.settings.role || 'Equipe';
+
+  if (state.settings.workspaceMode !== 'social_media') {
+    return (
+      <FilmmakerDashboard
+        state={state}
+        currentUser={currentUser}
+        currentDisplayName={currentDisplayName}
+        currentDisplayRole={currentDisplayRole}
+      />
+    );
+  }
+
+  return (
+    <SocialMediaDashboard
+      state={state}
+      currentUser={currentUser}
+      currentDisplayName={currentDisplayName}
+      currentDisplayRole={currentDisplayRole}
+    />
+  );
+}
+
+function SocialMediaDashboard({ state, currentUser, currentDisplayName, currentDisplayRole }: DashboardShellProps) {
+  const [selectedDayIndex, setSelectedDayIndex] = useState(1);
   const dashboardLead = {
     name: currentDisplayName,
     role: currentDisplayRole,
@@ -283,7 +384,7 @@ export default function Dashboard() {
                 const icons = [Monitor, Zap, MessageSquare, Ruler];
                 const Icon = icons[index % icons.length];
                 return (
-                  <Link key={item.id} to={`/conteudos/${item.id}`} className="group flex items-center justify-between">
+                  <Link key={item.id} to={`/app/conteudos/${item.id}`} className="group flex items-center justify-between">
                     <div className="flex items-center gap-4">
                       <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors group-hover:bg-white/20">
                         <Icon className="h-5 w-5 text-white/80" />
@@ -311,7 +412,7 @@ export default function Dashboard() {
               <div>
                 <div className="mb-6 flex items-start justify-between">
                   <h3 className="text-xl font-medium">Conteúdos por Status</h3>
-                  <Link to="/conteudos" className={dashboardActionClass}>
+                  <Link to="/app/conteudos" className={dashboardActionClass}>
                     <ArrowUpRight className="h-4 w-4" />
                   </Link>
                 </div>
@@ -355,7 +456,7 @@ export default function Dashboard() {
                   <h3 className="text-xl font-medium">Publicação</h3>
                   <p className="mt-1 text-sm text-[var(--color-text-muted)]">Taxa atual de itens concluídos</p>
                 </div>
-                <Link to="/conteudos" className={`${dashboardActionClass} shadow-sm`}>
+                <Link to="/app/conteudos" className={`${dashboardActionClass} shadow-sm`}>
                   <ArrowUpRight className="h-4 w-4" />
                 </Link>
               </div>
@@ -431,7 +532,7 @@ export default function Dashboard() {
                   selectedDay.items.map((item, index) => (
                     <Link
                       key={item.id}
-                      to={`/conteudos/${item.id}`}
+                      to={`/app/conteudos/${item.id}`}
                       className={`group relative flex items-start gap-3 overflow-hidden rounded-2xl p-4 transition-all ${
                         index === 1
                           ? 'bg-[var(--color-ink)] text-white shadow-xl hover:scale-[1.02]'
@@ -508,7 +609,7 @@ export default function Dashboard() {
               {summary.activeCampaigns.map((campaign) => (
                 <Link
                   key={campaign.id}
-                  to={`/campanhas/${campaign.id}`}
+                  to={`/app/campanhas/${campaign.id}`}
                   className="group block rounded-[20px] border border-[var(--dashboard-panel-soft-border)] bg-white/60 p-3.5 transition-all hover:-translate-y-1 hover:border-[var(--color-success-border)] hover:bg-white hover:shadow-lg"
                 >
                   <div className="flex items-center justify-between gap-3">

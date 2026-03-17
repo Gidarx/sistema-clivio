@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { mockWorkspace } from '../mockData';
 import { normalizeWorkspaceState } from '../data/workspaceRepository';
-import { createClientMutation, createResourceMutation } from './workspaceMutations';
+import {
+  createClientMutation,
+  createProjectDeliverableMutation,
+  createProjectMutation,
+  createProjectStageMutation,
+  createResourceMutation,
+} from './workspaceMutations';
 
 describe('workspaceMutations', () => {
   it('creates clients scoped to the current workspace', () => {
@@ -62,5 +68,109 @@ describe('workspaceMutations', () => {
     expect(result.result).toBe(resourceId);
     expect(result.nextState.resources[0]?.workspaceId).toBe(state.workspace?.id);
     expect('uploadFile' in (result.nextState.resources[0] as object)).toBe(false);
+  });
+
+  it('creates projects scoped to the current workspace', () => {
+    const state = normalizeWorkspaceState(mockWorkspace, 'user-1');
+    const result = createProjectMutation(
+      state,
+      {
+        name: 'Filme manifesto TechWave',
+        clientId: 'client-1',
+        type: 'brand_film',
+        description: 'Vídeo principal da nova fase da marca.',
+        objective: 'Lançar posicionamento e abrir a campanha audiovisual.',
+        status: 'pre_production',
+        startDate: '2026-03-18T10:00:00.000Z',
+        deliveryDate: '2026-03-28T16:00:00.000Z',
+        assigneeId: 'user-1',
+        notes: '',
+      },
+      'user-1',
+    );
+
+    expect(result.nextState.projects[0]?.workspaceId).toBe(state.workspace?.id);
+    expect(result.activity?.entityType).toBe('project');
+    expect(result.result).toMatch(/^project-/);
+  });
+
+  it('creates project stages scoped to the current workspace', () => {
+    const state = normalizeWorkspaceState(mockWorkspace, 'user-1');
+    const projectResult = createProjectMutation(
+      state,
+      {
+        name: 'TechWave manifesto',
+        clientId: 'client-1',
+        type: 'brand_film',
+        description: 'Filme principal da campanha.',
+        objective: 'Abrir o lancamento audiovisual.',
+        status: 'pre_production',
+        startDate: '2026-03-18T10:00:00.000Z',
+        deliveryDate: '2026-03-28T16:00:00.000Z',
+        assigneeId: 'user-1',
+        notes: '',
+      },
+      'user-1',
+    );
+    const nextState = projectResult.nextState;
+    const projectId = projectResult.result as string;
+
+    const result = createProjectStageMutation(
+      nextState,
+      {
+        projectId,
+        name: 'Captação principal',
+        stageType: 'captacao',
+        status: 'pending',
+        startDate: '2026-03-20T08:00:00.000Z',
+        endDate: '2026-03-20T18:00:00.000Z',
+        assigneeId: 'user-4',
+        notes: '',
+      },
+      'user-1',
+    );
+
+    expect(result.nextState.projectStages[0]?.workspaceId).toBe(state.workspace?.id);
+    expect(result.activity?.entityType).toBe('project_stage');
+    expect(result.result).toMatch(/^project-stage-/);
+  });
+
+  it('creates project deliverables scoped to the current workspace', () => {
+    const state = normalizeWorkspaceState(mockWorkspace, 'user-1');
+    const projectResult = createProjectMutation(
+      state,
+      {
+        name: 'Bella hero film',
+        clientId: 'client-2',
+        type: 'hero_film',
+        description: 'Peca principal do reposicionamento.',
+        objective: 'Entregar master e cortes verticais.',
+        status: 'production',
+        startDate: '2026-03-18T10:00:00.000Z',
+        deliveryDate: '2026-03-28T16:00:00.000Z',
+        assigneeId: 'user-4',
+        notes: '',
+      },
+      'user-1',
+    );
+    const nextState = projectResult.nextState;
+    const projectId = projectResult.result as string;
+
+    const result = createProjectDeliverableMutation(
+      nextState,
+      {
+        projectId,
+        name: 'Master final',
+        format: '4K ProRes',
+        version: 1,
+        status: 'in_review',
+        deliveryDate: '2026-03-28T16:00:00.000Z',
+      },
+      'user-1',
+    );
+
+    expect(result.nextState.projectDeliverables[0]?.workspaceId).toBe(state.workspace?.id);
+    expect(result.activity?.entityType).toBe('project_deliverable');
+    expect(result.result).toMatch(/^project-deliverable-/);
   });
 });

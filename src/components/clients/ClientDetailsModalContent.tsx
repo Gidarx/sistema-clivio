@@ -130,13 +130,13 @@ export function ClientDetailsModalContent({
       <Card>
         <div className="mb-4 flex items-center justify-between gap-4">
           <h3 className="text-xl font-medium text-[var(--color-ink)]">Conteúdos vinculados</h3>
-          <Link to="/conteudos" className="text-sm font-medium text-[var(--color-text-muted)] transition hover:text-[var(--color-ink)]">
+          <Link to="/app/conteudos" className="text-sm font-medium text-[var(--color-text-muted)] transition hover:text-[var(--color-ink)]">
             Ver todos
           </Link>
         </div>
         <div className="space-y-3">
           {relatedContents.slice(0, 4).map((content) => (
-            <Link key={content.id} to={`/conteudos/${content.id}`} className="block rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4 transition hover:border-[var(--color-ink)] hover:bg-white">
+            <Link key={content.id} to={`/app/conteudos/${content.id}`} className="block rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4 transition hover:border-[var(--color-ink)] hover:bg-white">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <p className="font-semibold text-[var(--color-ink)]">{content.title}</p>
@@ -156,7 +156,7 @@ export function ClientDetailsModalContent({
         <h3 className="text-xl font-medium text-[var(--color-ink)]">Campanhas vinculadas</h3>
         <div className="mt-4 space-y-3">
           {relatedCampaigns.map((campaign) => (
-            <Link key={campaign.id} to={`/campanhas/${campaign.id}`} className="block rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4 transition hover:border-[var(--color-ink)] hover:bg-white">
+            <Link key={campaign.id} to={`/app/campanhas/${campaign.id}`} className="block rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4 transition hover:border-[var(--color-ink)] hover:bg-white">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <p className="font-semibold text-[var(--color-ink)]">{campaign.name}</p>

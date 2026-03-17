@@ -5,6 +5,12 @@ import {
   ClientFormValues,
   Content,
   ContentFormValues,
+  Project,
+  ProjectDeliverable,
+  ProjectDeliverableFormValues,
+  ProjectFormValues,
+  ProjectStage,
+  ProjectStageFormValues,
   Resource,
   ResourceFormValues,
   Task,
@@ -19,6 +25,9 @@ import {
   validateCampaignInput,
   validateClientInput,
   validateContentInput,
+  validateProjectDeliverableInput,
+  validateProjectInput,
+  validateProjectStageInput,
   validateResourceInput,
   validateTaskInput,
 } from './workspaceValidation';
@@ -36,12 +45,18 @@ export type ActivityInput = {
     | 'campaign_created'
     | 'campaign_updated'
     | 'campaign_archived'
+    | 'project_created'
+    | 'project_updated'
+    | 'project_archived'
+    | 'project_stage_updated'
+    | 'project_deliverable_ready'
+    | 'project_deliverable_approved'
     | 'task_created'
     | 'task_updated'
     | 'task_completed'
     | 'resource_added'
     | 'settings_updated';
-  entityType: 'client' | 'content' | 'campaign' | 'task' | 'resource';
+  entityType: 'client' | 'content' | 'campaign' | 'project' | 'project_stage' | 'project_deliverable' | 'task' | 'resource';
   entityId: string;
   title: string;
   description: string;
@@ -400,6 +415,266 @@ export function archiveCampaignMutation(state: WorkspaceState, campaignId: strin
       userId: actorId,
     },
     notification: { title: 'Campanha arquivada', tone: 'info' },
+  };
+}
+
+export function createProjectMutation(state: WorkspaceState, values: ProjectFormValues, actorId: string): MutationResult<string> {
+  validateProjectInput(state, values);
+  const projectId = createId('project');
+  const nextProject: Project = {
+    workspaceId: state.workspace?.id ?? DEFAULT_WORKSPACE_ID,
+    id: projectId,
+    ...values,
+    ...getCreateMeta(actorId),
+  };
+
+  return {
+    nextState: {
+      ...state,
+      projects: [nextProject, ...state.projects],
+    },
+    activity: {
+      type: 'project_created',
+      entityType: 'project',
+      entityId: projectId,
+      title: 'Projeto criado',
+      description: `${values.name} entrou no pipeline audiovisual.`,
+      userId: actorId,
+    },
+    notification: { title: 'Projeto criado' },
+    result: projectId,
+  };
+}
+
+export function updateProjectMutation(state: WorkspaceState, projectId: string, values: ProjectFormValues, actorId: string): MutationResult {
+  validateProjectInput(state, values);
+  const currentProject = state.projects.find((item) => item.id === projectId);
+  if (!currentProject) return { nextState: state };
+
+  return {
+    nextState: {
+      ...state,
+      projects: replaceItem(state.projects, projectId, {
+        ...currentProject,
+        ...values,
+        ...getUpdateMeta(currentProject.version, actorId),
+      }),
+    },
+    activity: {
+      type: 'project_updated',
+      entityType: 'project',
+      entityId: projectId,
+      title: 'Projeto atualizado',
+      description: `${values.name} teve briefing, prazo ou status revisado.`,
+      userId: actorId,
+    },
+    notification: { title: 'Projeto atualizado' },
+  };
+}
+
+export function archiveProjectMutation(state: WorkspaceState, projectId: string, actorId: string): MutationResult {
+  const currentProject = state.projects.find((item) => item.id === projectId);
+  if (!currentProject) return { nextState: state };
+
+  return {
+    nextState: {
+      ...state,
+      projects: replaceItem(state.projects, projectId, {
+        ...currentProject,
+        status: 'archived',
+        ...getArchiveMeta(currentProject.version, actorId),
+      }),
+    },
+    activity: {
+      type: 'project_archived',
+      entityType: 'project',
+      entityId: projectId,
+      title: 'Projeto arquivado',
+      description: `${currentProject.name} saiu da operação ativa.`,
+      userId: actorId,
+    },
+    notification: { title: 'Projeto arquivado', tone: 'info' },
+  };
+}
+
+export function createProjectStageMutation(
+  state: WorkspaceState,
+  values: ProjectStageFormValues,
+  actorId: string,
+): MutationResult<string> {
+  validateProjectStageInput(state, values);
+  const stageId = createId('project-stage');
+  const nextStage: ProjectStage = {
+    workspaceId: state.workspace?.id ?? DEFAULT_WORKSPACE_ID,
+    id: stageId,
+    ...values,
+    ...getCreateMeta(actorId),
+  };
+
+  return {
+    nextState: {
+      ...state,
+      projectStages: [nextStage, ...state.projectStages],
+    },
+    activity: {
+      type: 'project_stage_updated',
+      entityType: 'project_stage',
+      entityId: stageId,
+      title: 'Etapa registrada',
+      description: `${values.name} foi adicionada ao pipeline do projeto.`,
+      userId: actorId,
+    },
+    notification: { title: 'Etapa criada' },
+    result: stageId,
+  };
+}
+
+export function updateProjectStageMutation(
+  state: WorkspaceState,
+  stageId: string,
+  values: ProjectStageFormValues,
+  actorId: string,
+): MutationResult {
+  validateProjectStageInput(state, values);
+  const currentStage = state.projectStages.find((item) => item.id === stageId);
+  if (!currentStage) return { nextState: state };
+
+  return {
+    nextState: {
+      ...state,
+      projectStages: replaceItem(state.projectStages, stageId, {
+        ...currentStage,
+        ...values,
+        ...getUpdateMeta(currentStage.version, actorId),
+      }),
+    },
+    activity: {
+      type: 'project_stage_updated',
+      entityType: 'project_stage',
+      entityId: stageId,
+      title: 'Etapa atualizada',
+      description: `${values.name} teve status, prazo ou responsável revisado.`,
+      userId: actorId,
+    },
+    notification: { title: 'Etapa atualizada' },
+  };
+}
+
+export function archiveProjectStageMutation(state: WorkspaceState, stageId: string, actorId: string): MutationResult {
+  const currentStage = state.projectStages.find((item) => item.id === stageId);
+  if (!currentStage) return { nextState: state };
+
+  return {
+    nextState: {
+      ...state,
+      projectStages: replaceItem(state.projectStages, stageId, {
+        ...currentStage,
+        ...getArchiveMeta(currentStage.version, actorId),
+      }),
+    },
+    activity: {
+      type: 'project_stage_updated',
+      entityType: 'project_stage',
+      entityId: stageId,
+      title: 'Etapa arquivada',
+      description: `${currentStage.name} saiu do fluxo ativo do projeto.`,
+      userId: actorId,
+    },
+    notification: { title: 'Etapa arquivada', tone: 'info' },
+  };
+}
+
+export function createProjectDeliverableMutation(
+  state: WorkspaceState,
+  values: ProjectDeliverableFormValues,
+  actorId: string,
+): MutationResult<string> {
+  validateProjectDeliverableInput(state, values);
+  const deliverableId = createId('project-deliverable');
+  const nextDeliverable: ProjectDeliverable = {
+    workspaceId: state.workspace?.id ?? DEFAULT_WORKSPACE_ID,
+    id: deliverableId,
+    ...values,
+    ...getCreateMeta(actorId),
+  };
+
+  return {
+    nextState: {
+      ...state,
+      projectDeliverables: [nextDeliverable, ...state.projectDeliverables],
+    },
+    activity: {
+      type: values.status === 'approved' ? 'project_deliverable_approved' : 'project_deliverable_ready',
+      entityType: 'project_deliverable',
+      entityId: deliverableId,
+      title: values.status === 'approved' ? 'Entregável aprovado' : 'Entregável registrado',
+      description: `${values.name} entrou na fila de revisão e entrega.`,
+      userId: actorId,
+    },
+    notification: { title: 'Entregável criado' },
+    result: deliverableId,
+  };
+}
+
+export function updateProjectDeliverableMutation(
+  state: WorkspaceState,
+  deliverableId: string,
+  values: ProjectDeliverableFormValues,
+  actorId: string,
+): MutationResult {
+  validateProjectDeliverableInput(state, values);
+  const currentDeliverable = state.projectDeliverables.find((item) => item.id === deliverableId);
+  if (!currentDeliverable) return { nextState: state };
+
+  const nextActivityType = values.status === 'approved' ? 'project_deliverable_approved' : 'project_deliverable_ready';
+  const nextTitle = values.status === 'approved' ? 'Entregável aprovado' : 'Entregável atualizado';
+
+  return {
+    nextState: {
+      ...state,
+      projectDeliverables: replaceItem(state.projectDeliverables, deliverableId, {
+        ...currentDeliverable,
+        ...values,
+        ...getUpdateMeta(currentDeliverable.version, actorId),
+      }),
+    },
+    activity: {
+      type: nextActivityType,
+      entityType: 'project_deliverable',
+      entityId: deliverableId,
+      title: nextTitle,
+      description: `${values.name} teve versão, prazo ou status revisado.`,
+      userId: actorId,
+    },
+    notification: { title: nextTitle },
+  };
+}
+
+export function archiveProjectDeliverableMutation(
+  state: WorkspaceState,
+  deliverableId: string,
+  actorId: string,
+): MutationResult {
+  const currentDeliverable = state.projectDeliverables.find((item) => item.id === deliverableId);
+  if (!currentDeliverable) return { nextState: state };
+
+  return {
+    nextState: {
+      ...state,
+      projectDeliverables: replaceItem(state.projectDeliverables, deliverableId, {
+        ...currentDeliverable,
+        ...getArchiveMeta(currentDeliverable.version, actorId),
+      }),
+    },
+    activity: {
+      type: 'project_deliverable_ready',
+      entityType: 'project_deliverable',
+      entityId: deliverableId,
+      title: 'Entregável arquivado',
+      description: `${currentDeliverable.name} saiu da fila ativa de entregas.`,
+      userId: actorId,
+    },
+    notification: { title: 'Entregável arquivado', tone: 'info' },
   };
 }
 

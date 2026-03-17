@@ -7,7 +7,7 @@ import { DatePicker } from '../components/forms/DatePicker';
 import { EmptyState } from '../components/ui/EmptyState';
 import { useAppContext } from '../context/AppContext';
 import { useAuthContext } from '../context/AuthContext';
-import { WorkspaceRole, WorkspaceSettings } from '../types';
+import { WorkspaceMode, WorkspaceRole, WorkspaceSettings } from '../types';
 import {
   WORKSPACE_INVITATION_STATUS_LABELS,
   WORKSPACE_ROLE_LABELS,
@@ -21,6 +21,12 @@ import {
   canRemoveWorkspaceMember,
   canViewWorkspaceInvites,
 } from '../utils/workspaceAccess';
+import {
+  getDefaultEnabledModules,
+  WORKSPACE_MODE_DESCRIPTIONS,
+  WORKSPACE_MODE_LABELS,
+  WORKSPACE_MODULE_LABELS,
+} from '../utils/workspaceMode';
 
 type SettingsSection = 'workspace' | 'profile' | 'preferences' | 'catalog' | 'team';
 type ProfileDraft = {
@@ -100,6 +106,7 @@ export default function Configuracoes() {
   const [isSaving, setIsSaving] = useState(false);
   const [activeSection, setActiveSection] = useState<SettingsSection>('workspace');
   const [workspaceName, setWorkspaceName] = useState('');
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('social_media');
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<WorkspaceRole>('editor');
   const [isCreatingWorkspace, setIsCreatingWorkspace] = useState(false);
@@ -119,6 +126,10 @@ export default function Configuracoes() {
   useEffect(() => {
     setProfileDraft(buildProfileDraft(currentUser, state.settings));
   }, [currentUser, state.settings]);
+
+  useEffect(() => {
+    setWorkspaceMode(state.settings.workspaceMode);
+  }, [state.settings.workspaceMode]);
 
   const currentWorkspace = availableWorkspaces.find((item) => item.workspace.id === currentWorkspaceId)?.workspace ?? state.workspace;
   const activeMembers = useMemo(
@@ -187,7 +198,7 @@ export default function Configuracoes() {
     {
       id: 'profile',
       title: 'Perfil',
-      description: 'Dados do usuário e ownership principal',
+      description: 'Dados do usuário e responsável principal',
       icon: <UserRound className="h-4 w-4" />,
     },
     {
@@ -203,6 +214,14 @@ export default function Configuracoes() {
       icon: <FolderKanban className="h-4 w-4" />,
     },
   ];
+
+  const applyWorkspaceModeToDraft = (nextMode: WorkspaceMode) => {
+    setDraft((current) => ({
+      ...current,
+      workspaceMode: nextMode,
+      enabledModules: getDefaultEnabledModules(nextMode),
+    }));
+  };
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -246,9 +265,10 @@ export default function Configuracoes() {
     if (!workspaceName.trim()) return;
     setIsCreatingWorkspace(true);
     try {
-      const nextId = await createWorkspace({ name: workspaceName.trim() });
+      const nextId = await createWorkspace({ name: workspaceName.trim(), mode: workspaceMode });
       if (nextId) {
         setWorkspaceName('');
+        setWorkspaceMode(state.settings.workspaceMode);
         setActiveSection('workspace');
       }
     } finally {
@@ -323,6 +343,8 @@ export default function Configuracoes() {
 
   const activeChannels = draft.channels.filter((channel) => channel.enabled).length;
   const activeContentTypes = draft.contentTypes.filter((type) => type.enabled).length;
+  const enabledModuleLabels = draft.enabledModules.map((moduleId) => WORKSPACE_MODULE_LABELS[moduleId]);
+  const showContentCatalog = draft.enabledModules.includes('contents');
 
   return (
     <div className="space-y-8">
@@ -337,7 +359,7 @@ export default function Configuracoes() {
             disabled={isSaving || (!hasProfileChanges && !hasSettingsChanges)}
             className="rounded-full bg-white px-6 py-3 text-sm font-medium text-[var(--color-ink)] transition hover:bg-white/90 disabled:cursor-wait disabled:opacity-70"
           >
-            {isSaving ? 'Salvando...' : 'Salvar alteracoes'}
+            {isSaving ? 'Salvando...' : 'Salvar alterações'}
           </button>
         }
         metrics={[
@@ -426,7 +448,7 @@ export default function Configuracoes() {
                   </div>
                   <div>
                     <h2 className="text-xl font-medium text-[var(--color-ink)]">Troca e criação de workspaces</h2>
-                    <p className="mt-1 text-sm text-[var(--color-text-muted)]">Selecione outro ambiente sem misturar dados, ou abra um workspace novo com ownership próprio.</p>
+                    <p className="mt-1 text-sm text-[var(--color-text-muted)]">Selecione outro ambiente sem misturar dados, ou abra um workspace novo com administração própria.</p>
                   </div>
                 </div>
 
@@ -475,6 +497,23 @@ export default function Configuracoes() {
                       Cria um ambiente isolado no banco, com membership de admin para o usuário atual e configurações iniciais próprias.
                     </p>
                     <label className="mt-5 block space-y-2 text-sm font-medium text-[var(--color-ink)]">
+                      <span>Perfil operacional</span>
+                      <select
+                        value={workspaceMode}
+                        onChange={(event) => setWorkspaceMode(event.target.value as WorkspaceMode)}
+                        className="w-full rounded-2xl border border-[var(--color-border)] bg-white px-4 py-3 outline-none transition focus:border-[var(--color-ink)]"
+                      >
+                        {(['social_media', 'filmmaker', 'hybrid'] as WorkspaceMode[]).map((mode) => (
+                          <option key={mode} value={mode}>
+                            {WORKSPACE_MODE_LABELS[mode]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <p className="mt-3 text-sm leading-6 text-[var(--color-text-muted)]">
+                      {WORKSPACE_MODE_DESCRIPTIONS[workspaceMode]}
+                    </p>
+                    <label className="mt-5 block space-y-2 text-sm font-medium text-[var(--color-ink)]">
                       <span>Nome do workspace</span>
                       <input
                         value={workspaceName}
@@ -491,6 +530,40 @@ export default function Configuracoes() {
                     >
                       {isCreatingWorkspace ? 'Criando...' : 'Criar workspace'}
                     </button>
+                  </div>
+                </div>
+                <div className="mt-6 rounded-[26px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Modo do workspace atual</p>
+                      <h3 className="mt-3 text-lg font-semibold text-[var(--color-ink)]">{WORKSPACE_MODE_LABELS[draft.workspaceMode]}</h3>
+                      <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--color-text-muted)]">
+                        {WORKSPACE_MODE_DESCRIPTIONS[draft.workspaceMode]}
+                      </p>
+                    </div>
+                    <label className="min-w-[220px] space-y-2 text-sm font-medium text-[var(--color-ink)]">
+                      <span>Trocar perfil</span>
+                      <select
+                        value={draft.workspaceMode}
+                        disabled={!canEditWorkspaceSettings}
+                        onChange={(event) => applyWorkspaceModeToDraft(event.target.value as WorkspaceMode)}
+                        className="w-full rounded-2xl border border-[var(--color-border)] bg-white px-4 py-3 outline-none transition focus:border-[var(--color-ink)] disabled:cursor-not-allowed disabled:bg-[var(--color-surface)]"
+                      >
+                        {(['social_media', 'filmmaker', 'hybrid'] as WorkspaceMode[]).map((mode) => (
+                          <option key={mode} value={mode}>
+                            {WORKSPACE_MODE_LABELS[mode]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    {enabledModuleLabels.map((label) => (
+                      <React.Fragment key={label}>
+                        <Badge tone="blue">{label}</Badge>
+                      </React.Fragment>
+                    ))}
                   </div>
                 </div>
               </Card>
@@ -572,10 +645,10 @@ export default function Configuracoes() {
                             <div className="flex flex-wrap items-center gap-2">
                               <p className="font-semibold text-[var(--color-ink)]">{user?.name ?? membership.userId}</p>
                               <Badge tone={getRoleTone(membership.role)}>{WORKSPACE_ROLE_LABELS[membership.role]}</Badge>
-                              {isSelf ? <Badge tone="amber">Voce</Badge> : null}
+                              {isSelf ? <Badge tone="amber">Você</Badge> : null}
                             </div>
                             <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-                              {user?.email ?? 'Email indisponivel'} • entrou em {formatDateTime(membership.joinedAt)}
+                              {user?.email ?? 'Email indisponível'} • entrou em {formatDateTime(membership.joinedAt)}
                             </p>
                           </div>
                         </div>
@@ -1099,7 +1172,7 @@ export default function Configuracoes() {
                     <MessageSquare className="h-5 w-5 text-[var(--color-info-ink)]" />
                   </div>
                   <div>
-                    <p className="text-sm font-bold text-[var(--color-ink)]">Estrutura Escalonável</p>
+                    <p className="text-sm font-bold text-[var(--color-ink)]">Estrutura escalonável</p>
                     <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">O catálogo foi desenhado para aceitar novos identificadores diretamente no banco sem quebras de layout ou regra de negócio.</p>
                   </div>
                 </div>
@@ -1111,4 +1184,3 @@ export default function Configuracoes() {
     </div>
   );
 }
-

@@ -4,24 +4,16 @@ import { Bell, LogOut, Settings } from 'lucide-react';
 import { HeaderWeatherCard } from './HeaderWeatherCard';
 import { NotificationsCenter } from './NotificationsCenter';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
+import { getWorkspaceNavigation } from '../../config/workspaceNavigation';
 import { useAppContext } from '../../context/AppContext';
 import { useAuthContext } from '../../context/AuthContext';
 import { ToastViewport } from '../ui/ToastViewport';
 import { RouteLoadingState } from '../ui/RouteLoadingState';
 import { NotificationItem } from '../../types';
 
-const navItems = [
-  { name: 'Dashboard', path: '/' },
-  { name: 'Clientes', path: '/clientes' },
-  { name: 'Conteúdos', path: '/conteudos' },
-  { name: 'Campanhas', path: '/campanhas' },
-  { name: 'Tarefas', path: '/tarefas' },
-  { name: 'Calendário', path: '/calendario' },
-  { name: 'Arquivos', path: '/arquivos' },
-];
-
 export function Layout() {
   const {
+    state,
     toasts,
     dismissToast,
     notify,
@@ -38,6 +30,10 @@ export function Layout() {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const headerControlClass =
     'border border-[var(--header-shell-border)] bg-[var(--header-control-bg)] text-[var(--color-ink)] shadow-sm backdrop-blur-sm transition-colors hover:bg-[var(--header-control-hover-bg)]';
+  const navItems = getWorkspaceNavigation(state.settings).map((item) => ({
+    ...item,
+    path: item.path === '/' ? '/app' : `/app${item.path}`,
+  }));
 
   const handleSignOut = async () => {
     try {
@@ -61,7 +57,7 @@ export function Layout() {
       <div className="mx-auto max-w-[1600px] space-y-8">
         <header className="flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex items-center">
-            <NavLink to="/" className="shrink-0 transition-transform hover:scale-105 active:scale-95">
+            <NavLink to="/app" className="shrink-0 transition-transform hover:scale-105 active:scale-95">
               <img src="/logo.png" alt="Logo" className="h-10 w-auto object-contain xl:h-12" />
             </NavLink>
           </div>
@@ -71,7 +67,7 @@ export function Layout() {
               <NavLink
                 key={item.path}
                 to={item.path}
-                end={item.path === '/'}
+                end={item.path === '/app'}
                 className={({ isActive }) =>
                   `flex h-[46px] items-center justify-center rounded-full px-5 text-[13px] font-bold tracking-tight transition-all duration-300 ${
                     isActive
@@ -87,11 +83,11 @@ export function Layout() {
 
           <div className="flex flex-wrap items-center justify-end gap-3 lg:flex-nowrap">
             <HeaderWeatherCard />
-            
+
             <div className="flex items-center gap-2 border-l border-[var(--color-border)] pl-3">
               <WorkspaceSwitcher />
               <NavLink
-                to="/configuracoes"
+                to="/app/configuracoes"
                 className={`flex h-[46px] w-[46px] items-center justify-center rounded-full ${headerControlClass}`}
                 aria-label="Ajustes"
               >
@@ -114,7 +110,7 @@ export function Layout() {
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className={`flex h-[46px] w-[46px] items-center justify-center rounded-full border border-[var(--color-danger-border)] bg-white text-[var(--color-danger-ink)] shadow-sm transition-all hover:bg-[var(--color-danger-soft)] active:scale-95`}
+                  className="flex h-[46px] w-[46px] items-center justify-center rounded-full border border-[var(--color-danger-border)] bg-white text-[var(--color-danger-ink)] shadow-sm transition-all hover:bg-[var(--color-danger-soft)] active:scale-95"
                   aria-label="Sair"
                 >
                   <LogOut className="h-[18px] w-[18px]" />
@@ -147,4 +143,3 @@ export function Layout() {
     </div>
   );
 }
-

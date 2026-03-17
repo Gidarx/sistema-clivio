@@ -31,6 +31,31 @@ begin
 end;
 $$;
 
+create or replace function public.normalize_workspace_mode(input_value text)
+returns text
+language sql
+immutable
+set search_path = public
+as $$
+  select case
+    when coalesce(trim(input_value), '') in ('social_media', 'filmmaker', 'hybrid') then trim(input_value)
+    else 'social_media'
+  end;
+$$;
+
+create or replace function public.default_workspace_modules(requested_mode text)
+returns jsonb
+language sql
+immutable
+set search_path = public
+as $$
+  select case public.normalize_workspace_mode(requested_mode)
+    when 'filmmaker' then '["dashboard","clients","tasks","files","settings","projects","production"]'::jsonb
+    when 'hybrid' then '["dashboard","clients","tasks","files","settings","campaigns","contents","projects","production"]'::jsonb
+    else '["dashboard","clients","tasks","files","settings","campaigns","contents","calendar"]'::jsonb
+  end;
+$$;
+
 create table if not exists public.workspaces (
   id text primary key,
   name text not null,
@@ -114,7 +139,23 @@ alter table public.tasks
 alter table public.settings alter column id drop default;
 alter table public.settings drop constraint if exists settings_workspace_unique;
 alter table public.settings add constraint settings_workspace_unique unique (workspace_id);
+alter table public.settings add column if not exists workspace_mode text;
+alter table public.settings add column if not exists enabled_modules_json jsonb;
 alter table public.settings add column if not exists notification_preferences_json jsonb;
+update public.settings
+set workspace_mode = public.normalize_workspace_mode(workspace_mode)
+where workspace_mode is null
+   or workspace_mode not in ('social_media', 'filmmaker', 'hybrid');
+update public.settings
+set enabled_modules_json = public.default_workspace_modules(workspace_mode)
+where enabled_modules_json is null;
+alter table public.settings alter column workspace_mode set default 'social_media';
+alter table public.settings alter column enabled_modules_json set default public.default_workspace_modules('social_media');
+alter table public.settings alter column workspace_mode set not null;
+alter table public.settings alter column enabled_modules_json set not null;
+alter table public.settings drop constraint if exists settings_workspace_mode_check;
+alter table public.settings
+  add constraint settings_workspace_mode_check check (workspace_mode in ('social_media', 'filmmaker', 'hybrid'));
 update public.settings
 set notification_preferences_json = coalesce(
   notification_preferences_json,
@@ -179,6 +220,120 @@ alter table public.tasks
   add constraint tasks_campaign_workspace_fkey
   foreign key (workspace_id, campaign_id) references public.campaigns(workspace_id, id) on delete set null;
 
+create table if not exists public.projects (
+  id text primary key,
+  workspace_id text not null references public.workspaces(id) on delete cascade,
+  client_id text not null,
+  name text not null,
+  type text not null,
+  description text not null default '',
+  objective text not null default '',
+  status text not null check (status in ('planning', 'pre_production', 'production', 'post_production', 'delivered', 'archived')),
+  start_date timestamptz not null,
+  end_date timestamptz,
+  delivery_date timestamptz,
+  assignee_id text references public.users(id) on delete set null,
+  notes text not null default '',
+  version integer not null default 1,
+  created_at timestamptz not null default timezone('utc', now()),
+  created_by_id text references public.users(id) on delete set null,
+  updated_at timestamptz not null default timezone('utc', now()),
+  updated_by_id text references public.users(id) on delete set null,
+  archived_at timestamptz,
+  archived_by_id text references public.users(id) on delete set null
+);
+
+alter table public.projects drop constraint if exists projects_workspace_id_fkey;
+alter table public.projects
+  add constraint projects_workspace_id_fkey foreign key (workspace_id) references public.workspaces(id) on delete cascade;
+alter table public.projects drop constraint if exists projects_workspace_id_id_unique;
+alter table public.projects
+  add constraint projects_workspace_id_id_unique unique (workspace_id, id);
+alter table public.projects drop constraint if exists projects_client_workspace_fkey;
+alter table public.projects
+  add constraint projects_client_workspace_fkey
+  foreign key (workspace_id, client_id) references public.clients(workspace_id, id) on delete cascade;
+
+create table if not exists public.project_stages (
+  id text primary key,
+  workspace_id text not null references public.workspaces(id) on delete cascade,
+  project_id text not null,
+  name text not null,
+  stage_type text not null,
+  status text not null check (status in ('pending', 'in_progress', 'completed', 'late', 'paused')),
+  start_date timestamptz,
+  end_date timestamptz,
+  assignee_id text references public.users(id) on delete set null,
+  notes text,
+  version integer not null default 1,
+  created_at timestamptz not null default timezone('utc', now()),
+  created_by_id text references public.users(id) on delete set null,
+  updated_at timestamptz not null default timezone('utc', now()),
+  updated_by_id text references public.users(id) on delete set null,
+  archived_at timestamptz,
+  archived_by_id text references public.users(id) on delete set null
+);
+
+alter table public.project_stages drop constraint if exists project_stages_workspace_id_fkey;
+alter table public.project_stages
+  add constraint project_stages_workspace_id_fkey foreign key (workspace_id) references public.workspaces(id) on delete cascade;
+alter table public.project_stages drop constraint if exists project_stages_workspace_id_id_unique;
+alter table public.project_stages
+  add constraint project_stages_workspace_id_id_unique unique (workspace_id, id);
+alter table public.project_stages drop constraint if exists project_stages_project_workspace_fkey;
+alter table public.project_stages
+  add constraint project_stages_project_workspace_fkey
+  foreign key (workspace_id, project_id) references public.projects(workspace_id, id) on delete cascade;
+
+create table if not exists public.project_deliverables (
+  id text primary key,
+  workspace_id text not null references public.workspaces(id) on delete cascade,
+  project_id text not null,
+  name text not null,
+  format text not null,
+  version integer not null default 1,
+  status text not null check (status in ('pending', 'in_review', 'approved', 'delivered', 'rejected')),
+  delivery_date timestamptz,
+  approved_at timestamptz,
+  created_at timestamptz not null default timezone('utc', now()),
+  created_by_id text references public.users(id) on delete set null,
+  updated_at timestamptz not null default timezone('utc', now()),
+  updated_by_id text references public.users(id) on delete set null,
+  archived_at timestamptz,
+  archived_by_id text references public.users(id) on delete set null
+);
+
+alter table public.project_deliverables drop constraint if exists project_deliverables_workspace_id_fkey;
+alter table public.project_deliverables
+  add constraint project_deliverables_workspace_id_fkey foreign key (workspace_id) references public.workspaces(id) on delete cascade;
+alter table public.project_deliverables drop constraint if exists project_deliverables_workspace_id_id_unique;
+alter table public.project_deliverables
+  add constraint project_deliverables_workspace_id_id_unique unique (workspace_id, id);
+alter table public.project_deliverables drop constraint if exists project_deliverables_project_workspace_fkey;
+alter table public.project_deliverables
+  add constraint project_deliverables_project_workspace_fkey
+  foreign key (workspace_id, project_id) references public.projects(workspace_id, id) on delete cascade;
+
+alter table public.tasks add column if not exists project_id text;
+alter table public.tasks add column if not exists project_stage_id text;
+alter table public.tasks add column if not exists project_deliverable_id text;
+
+alter table public.tasks drop constraint if exists tasks_project_workspace_fkey;
+alter table public.tasks drop constraint if exists tasks_project_stage_workspace_fkey;
+alter table public.tasks drop constraint if exists tasks_project_deliverable_workspace_fkey;
+
+alter table public.tasks
+  add constraint tasks_project_workspace_fkey
+  foreign key (workspace_id, project_id) references public.projects(workspace_id, id) on delete set null;
+
+alter table public.tasks
+  add constraint tasks_project_stage_workspace_fkey
+  foreign key (workspace_id, project_stage_id) references public.project_stages(workspace_id, id) on delete set null;
+
+alter table public.tasks
+  add constraint tasks_project_deliverable_workspace_fkey
+  foreign key (workspace_id, project_deliverable_id) references public.project_deliverables(workspace_id, id) on delete set null;
+
 create table if not exists public.notification_reads (
   id text primary key,
   workspace_id text not null references public.workspaces(id) on delete cascade,
@@ -196,12 +351,29 @@ create index if not exists idx_clients_workspace_status on public.clients(worksp
 create index if not exists idx_campaigns_workspace_client_status on public.campaigns(workspace_id, client_id, status);
 create index if not exists idx_contents_workspace_client_status_deadline on public.contents(workspace_id, client_id, status, deadline);
 create index if not exists idx_contents_workspace_campaign on public.contents(workspace_id, campaign_id);
+create index if not exists idx_projects_workspace_client_status on public.projects(workspace_id, client_id, status);
+create index if not exists idx_projects_workspace_delivery on public.projects(workspace_id, delivery_date);
+create index if not exists idx_project_stages_workspace_project_status on public.project_stages(workspace_id, project_id, status);
+create index if not exists idx_project_deliverables_workspace_project_status on public.project_deliverables(workspace_id, project_id, status);
 create index if not exists idx_tasks_workspace_status_deadline on public.tasks(workspace_id, status, deadline);
 create index if not exists idx_tasks_workspace_assignee_status on public.tasks(workspace_id, assignee_id, status);
+create index if not exists idx_tasks_workspace_project on public.tasks(workspace_id, project_id);
+create index if not exists idx_tasks_workspace_project_stage on public.tasks(workspace_id, project_stage_id);
+create index if not exists idx_tasks_workspace_project_deliverable on public.tasks(workspace_id, project_deliverable_id);
 create index if not exists idx_resources_workspace_entity on public.resources(workspace_id, entity_type, entity_id);
 create index if not exists idx_activities_workspace_entity on public.activities(workspace_id, entity_type, entity_id, created_at desc);
 create index if not exists idx_settings_workspace on public.settings(workspace_id);
 create index if not exists idx_notification_reads_workspace_user on public.notification_reads(workspace_id, user_id, updated_at desc);
+
+alter table public.resources drop constraint if exists resources_entity_type_check;
+alter table public.resources
+  add constraint resources_entity_type_check
+  check (entity_type in ('client', 'content', 'campaign', 'project', 'project_stage', 'project_deliverable'));
+
+alter table public.activities drop constraint if exists activities_entity_type_check;
+alter table public.activities
+  add constraint activities_entity_type_check
+  check (entity_type in ('client', 'content', 'campaign', 'task', 'resource', 'project', 'project_stage', 'project_deliverable'));
 
 drop trigger if exists trg_workspaces_set_updated_at on public.workspaces;
 create trigger trg_workspaces_set_updated_at
@@ -212,6 +384,24 @@ execute function public.set_row_updated_at();
 drop trigger if exists trg_workspace_members_set_updated_at on public.workspace_members;
 create trigger trg_workspace_members_set_updated_at
 before update on public.workspace_members
+for each row
+execute function public.set_row_updated_at();
+
+drop trigger if exists trg_projects_set_updated_at on public.projects;
+create trigger trg_projects_set_updated_at
+before update on public.projects
+for each row
+execute function public.set_row_updated_at();
+
+drop trigger if exists trg_project_stages_set_updated_at on public.project_stages;
+create trigger trg_project_stages_set_updated_at
+before update on public.project_stages
+for each row
+execute function public.set_row_updated_at();
+
+drop trigger if exists trg_project_deliverables_set_updated_at on public.project_deliverables;
+create trigger trg_project_deliverables_set_updated_at
+before update on public.project_deliverables
 for each row
 execute function public.set_row_updated_at();
 
@@ -291,7 +481,10 @@ as $$
   select nullif((storage.foldername(object_name))[1], '');
 $$;
 
-create or replace function public.bootstrap_workspace(requested_name text default null)
+create or replace function public.bootstrap_workspace(
+  requested_name text default null,
+  requested_mode text default null
+)
 returns table(workspace_id text)
 language plpgsql
 security definer
@@ -303,6 +496,7 @@ declare
   next_workspace_id text;
   next_workspace_name text;
   next_workspace_slug text;
+  next_workspace_mode text := public.normalize_workspace_mode(requested_mode);
   current_profile public.users%rowtype;
 begin
   if auth_user_id is null then
@@ -379,6 +573,8 @@ begin
     profile_name,
     profile_email,
     role,
+    workspace_mode,
+    enabled_modules_json,
     timezone,
     week_starts_on,
     notification_digest,
@@ -390,6 +586,8 @@ begin
     coalesce(nullif(trim(current_profile.name), ''), split_part(current_profile.email, '@', 1)),
     current_profile.email,
     coalesce(nullif(trim(current_profile.role), ''), 'Coordenacao'),
+    next_workspace_mode,
+    public.default_workspace_modules(next_workspace_mode),
     'America/Sao_Paulo',
     'monday',
     '09:00',
@@ -422,6 +620,9 @@ alter table public.workspace_members enable row level security;
 alter table public.clients enable row level security;
 alter table public.campaigns enable row level security;
 alter table public.contents enable row level security;
+alter table public.projects enable row level security;
+alter table public.project_stages enable row level security;
+alter table public.project_deliverables enable row level security;
 alter table public.tasks enable row level security;
 alter table public.resources enable row level security;
 alter table public.activities enable row level security;
@@ -432,6 +633,9 @@ drop policy if exists authenticated_workspace_access_users on public.users;
 drop policy if exists authenticated_workspace_access_clients on public.clients;
 drop policy if exists authenticated_workspace_access_campaigns on public.campaigns;
 drop policy if exists authenticated_workspace_access_contents on public.contents;
+drop policy if exists authenticated_workspace_access_projects on public.projects;
+drop policy if exists authenticated_workspace_access_project_stages on public.project_stages;
+drop policy if exists authenticated_workspace_access_project_deliverables on public.project_deliverables;
 drop policy if exists authenticated_workspace_access_tasks on public.tasks;
 drop policy if exists authenticated_workspace_access_resources on public.resources;
 drop policy if exists authenticated_workspace_access_activities on public.activities;
@@ -552,6 +756,54 @@ using (public.is_workspace_member(workspace_id));
 
 create policy workspace_collaborators_can_manage_contents
 on public.contents
+for all
+to authenticated
+using (public.can_edit_workspace_data(workspace_id))
+with check (public.can_edit_workspace_data(workspace_id));
+
+drop policy if exists workspace_members_can_access_projects on public.projects;
+drop policy if exists workspace_members_can_view_projects on public.projects;
+drop policy if exists workspace_collaborators_can_manage_projects on public.projects;
+create policy workspace_members_can_view_projects
+on public.projects
+for select
+to authenticated
+using (public.is_workspace_member(workspace_id));
+
+create policy workspace_collaborators_can_manage_projects
+on public.projects
+for all
+to authenticated
+using (public.can_edit_workspace_data(workspace_id))
+with check (public.can_edit_workspace_data(workspace_id));
+
+drop policy if exists workspace_members_can_access_project_stages on public.project_stages;
+drop policy if exists workspace_members_can_view_project_stages on public.project_stages;
+drop policy if exists workspace_collaborators_can_manage_project_stages on public.project_stages;
+create policy workspace_members_can_view_project_stages
+on public.project_stages
+for select
+to authenticated
+using (public.is_workspace_member(workspace_id));
+
+create policy workspace_collaborators_can_manage_project_stages
+on public.project_stages
+for all
+to authenticated
+using (public.can_edit_workspace_data(workspace_id))
+with check (public.can_edit_workspace_data(workspace_id));
+
+drop policy if exists workspace_members_can_access_project_deliverables on public.project_deliverables;
+drop policy if exists workspace_members_can_view_project_deliverables on public.project_deliverables;
+drop policy if exists workspace_collaborators_can_manage_project_deliverables on public.project_deliverables;
+create policy workspace_members_can_view_project_deliverables
+on public.project_deliverables
+for select
+to authenticated
+using (public.is_workspace_member(workspace_id));
+
+create policy workspace_collaborators_can_manage_project_deliverables
+on public.project_deliverables
 for all
 to authenticated
 using (public.can_edit_workspace_data(workspace_id))
@@ -764,7 +1016,10 @@ as $$
   limit 1;
 $$;
 
-create or replace function public.create_workspace(requested_name text default null)
+create or replace function public.create_workspace(
+  requested_name text default null,
+  requested_mode text default null
+)
 returns table(workspace_id text)
 language plpgsql
 security definer
@@ -775,6 +1030,7 @@ declare
   next_workspace_id text;
   next_workspace_name text;
   next_workspace_slug text;
+  next_workspace_mode text := public.normalize_workspace_mode(requested_mode);
   current_profile public.users%rowtype;
 begin
   if auth_user_id is null then
@@ -838,6 +1094,8 @@ begin
     profile_name,
     profile_email,
     role,
+    workspace_mode,
+    enabled_modules_json,
     timezone,
     week_starts_on,
     notification_digest,
@@ -849,6 +1107,8 @@ begin
     coalesce(nullif(trim(current_profile.name), ''), split_part(current_profile.email, '@', 1)),
     current_profile.email,
     coalesce(nullif(trim(current_profile.role), ''), 'Coordenacao'),
+    next_workspace_mode,
+    public.default_workspace_modules(next_workspace_mode),
     'America/Sao_Paulo',
     'monday',
     '09:00',
@@ -1243,7 +1503,8 @@ begin
 end;
 $$;
 
-grant execute on function public.create_workspace(text) to authenticated;
+grant execute on function public.bootstrap_workspace(text, text) to authenticated;
+grant execute on function public.create_workspace(text, text) to authenticated;
 grant execute on function public.create_workspace_invitation(text, text, text) to authenticated;
 grant execute on function public.accept_workspace_invitation(text) to authenticated;
 grant execute on function public.revoke_workspace_invitation(text) to authenticated;

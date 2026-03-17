@@ -462,6 +462,9 @@ export const mockWorkspace: WorkspaceState = {
       updatedAt: '2026-03-11T08:30:00.000Z',
     },
   ],
+  projects: [],
+  projectStages: [],
+  projectDeliverables: [],
   tasks: [
     {
       workspaceId: 'workspace-demo',
@@ -677,6 +680,8 @@ export const mockWorkspace: WorkspaceState = {
     profileName: 'Thayla Coutinho',
     profileEmail: 'thayla@crextio.com',
     role: 'Social Media',
+    workspaceMode: 'social_media',
+    enabledModules: ['dashboard', 'clients', 'campaigns', 'contents', 'calendar', 'tasks', 'files', 'settings'],
     timezone: 'America/Sao_Paulo',
     weekStartsOn: 'monday',
     notificationDigest: '09:00',

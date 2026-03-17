@@ -83,7 +83,7 @@ export function WorkspaceSwitcher() {
               </div>
 
               <Link
-                to="/configuracoes"
+                to="/app/configuracoes"
                 onClick={() => setIsOpen(false)}
                 className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-surface-soft)]"
               >

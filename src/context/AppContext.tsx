@@ -21,6 +21,9 @@ import {
   persistClientMutation,
   persistContentMutation,
   persistNotificationReads,
+  persistProjectMutation,
+  persistProjectDeliverableMutation,
+  persistProjectStageMutation,
   persistResourceMutation,
   persistSettingsMutation,
   persistTaskMutation,
@@ -33,9 +36,15 @@ import {
   archiveCampaignMutation,
   archiveClientMutation,
   archiveContentMutation,
+  archiveProjectMutation,
+  archiveProjectDeliverableMutation,
+  archiveProjectStageMutation,
   createCampaignMutation,
   createClientMutation,
   createContentMutation,
+  createProjectMutation,
+  createProjectDeliverableMutation,
+  createProjectStageMutation,
   createResourceMutation,
   createTaskMutation,
   duplicateContentMutation,
@@ -44,6 +53,9 @@ import {
   updateCampaignMutation,
   updateClientMutation,
   updateContentMutation,
+  updateProjectMutation,
+  updateProjectDeliverableMutation,
+  updateProjectStageMutation,
   updateSettingsMutation,
   updateTaskMutation,
 } from '../domain/workspaceMutations';
@@ -59,8 +71,11 @@ import {
   ContentFormValues,
   NotificationItem,
   NotificationRead,
+  ProjectDeliverableFormValues,
+  ProjectStageFormValues,
   Resource,
   ResourceFormValues,
+  ProjectFormValues,
   Task,
   TaskFormValues,
   Toast,
@@ -117,6 +132,15 @@ type AppContextValue = {
   addCampaign: (values: CampaignFormValues) => string;
   updateCampaign: (campaignId: string, values: CampaignFormValues) => void;
   archiveCampaign: (campaignId: string) => void;
+  addProject: (values: ProjectFormValues) => string;
+  updateProject: (projectId: string, values: ProjectFormValues) => void;
+  archiveProject: (projectId: string) => void;
+  addProjectStage: (values: ProjectStageFormValues) => string;
+  updateProjectStage: (stageId: string, values: ProjectStageFormValues) => void;
+  archiveProjectStage: (stageId: string) => void;
+  addProjectDeliverable: (values: ProjectDeliverableFormValues) => string;
+  updateProjectDeliverable: (deliverableId: string, values: ProjectDeliverableFormValues) => void;
+  archiveProjectDeliverable: (deliverableId: string) => void;
   addTask: (values: TaskFormValues) => string;
   updateTask: (taskId: string, values: TaskFormValues) => void;
   addResource: (values: ResourceFormValues) => Promise<string | undefined>;
@@ -492,7 +516,7 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     setIsWorkspaceSwitching(true);
     try {
       const workspaceId = await enqueueRemoteOperation(() =>
-        createWorkspaceRemote(getSupabaseBrowserClient(), values.name),
+        createWorkspaceRemote(getSupabaseBrowserClient(), values.name, values.mode),
       );
       await syncRemoteWorkspace(workspaceId);
       notify('Novo workspace criado.', 'success');
@@ -698,6 +722,103 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     const entity = commit?.nextState.campaigns.find((item) => item.id === campaignId);
     if (entity) {
       void enqueueRemoteOperation(() => persistCampaignMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    }
+  };
+
+  const addProject = (values: ProjectFormValues) => {
+    if (!ensureDataMutationAccess()) return '';
+    const commit = applyLocalMutation((current) => createProjectMutation(current, values, actorId));
+    const projectId = commit?.outcome.result ?? '';
+    const entity = commit?.nextState.projects.find((item) => item.id === projectId);
+    if (entity) {
+      void enqueueRemoteOperation(() => persistProjectMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    }
+    return projectId;
+  };
+
+  const updateProject = (projectId: string, values: ProjectFormValues) => {
+    if (!ensureDataMutationAccess()) return;
+    const commit = applyLocalMutation((current) => updateProjectMutation(current, projectId, values, actorId));
+    const entity = commit?.nextState.projects.find((item) => item.id === projectId);
+    if (entity) {
+      void enqueueRemoteOperation(() => persistProjectMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    }
+  };
+
+  const archiveProject = (projectId: string) => {
+    if (!ensureDataMutationAccess()) return;
+    const commit = applyLocalMutation((current) => archiveProjectMutation(current, projectId, actorId));
+    const entity = commit?.nextState.projects.find((item) => item.id === projectId);
+    if (entity) {
+      void enqueueRemoteOperation(() => persistProjectMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    }
+  };
+
+  const addProjectStage = (values: ProjectStageFormValues) => {
+    if (!ensureDataMutationAccess()) return '';
+    const commit = applyLocalMutation((current) => createProjectStageMutation(current, values, actorId));
+    const stageId = commit?.outcome.result ?? '';
+    const entity = commit?.nextState.projectStages.find((item) => item.id === stageId);
+    if (entity) {
+      void enqueueRemoteOperation(() => persistProjectStageMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    }
+    return stageId;
+  };
+
+  const updateProjectStage = (stageId: string, values: ProjectStageFormValues) => {
+    if (!ensureDataMutationAccess()) return;
+    const commit = applyLocalMutation((current) => updateProjectStageMutation(current, stageId, values, actorId));
+    const entity = commit?.nextState.projectStages.find((item) => item.id === stageId);
+    if (entity) {
+      void enqueueRemoteOperation(() => persistProjectStageMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    }
+  };
+
+  const archiveProjectStage = (stageId: string) => {
+    if (!ensureDataMutationAccess()) return;
+    const commit = applyLocalMutation((current) => archiveProjectStageMutation(current, stageId, actorId));
+    const entity = commit?.nextState.projectStages.find((item) => item.id === stageId);
+    if (entity) {
+      void enqueueRemoteOperation(() => persistProjectStageMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    }
+  };
+
+  const addProjectDeliverable = (values: ProjectDeliverableFormValues) => {
+    if (!ensureDataMutationAccess()) return '';
+    const commit = applyLocalMutation((current) => createProjectDeliverableMutation(current, values, actorId));
+    const deliverableId = commit?.outcome.result ?? '';
+    const entity = commit?.nextState.projectDeliverables.find((item) => item.id === deliverableId);
+    if (entity) {
+      void enqueueRemoteOperation(() =>
+        persistProjectDeliverableMutation(getSupabaseBrowserClient(), entity, commit.activity),
+      );
+    }
+    return deliverableId;
+  };
+
+  const updateProjectDeliverable = (deliverableId: string, values: ProjectDeliverableFormValues) => {
+    if (!ensureDataMutationAccess()) return;
+    const commit = applyLocalMutation((current) =>
+      updateProjectDeliverableMutation(current, deliverableId, values, actorId),
+    );
+    const entity = commit?.nextState.projectDeliverables.find((item) => item.id === deliverableId);
+    if (entity) {
+      void enqueueRemoteOperation(() =>
+        persistProjectDeliverableMutation(getSupabaseBrowserClient(), entity, commit.activity),
+      );
+    }
+  };
+
+  const archiveProjectDeliverable = (deliverableId: string) => {
+    if (!ensureDataMutationAccess()) return;
+    const commit = applyLocalMutation((current) =>
+      archiveProjectDeliverableMutation(current, deliverableId, actorId),
+    );
+    const entity = commit?.nextState.projectDeliverables.find((item) => item.id === deliverableId);
+    if (entity) {
+      void enqueueRemoteOperation(() =>
+        persistProjectDeliverableMutation(getSupabaseBrowserClient(), entity, commit.activity),
+      );
     }
   };
 
@@ -962,6 +1083,15 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
       addCampaign,
       updateCampaign,
       archiveCampaign,
+      addProject,
+      updateProject,
+      archiveProject,
+      addProjectStage,
+      updateProjectStage,
+      archiveProjectStage,
+      addProjectDeliverable,
+      updateProjectDeliverable,
+      archiveProjectDeliverable,
       addTask,
       updateTask,
       addResource,
@@ -976,6 +1106,9 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     [
       actorId,
       archiveCampaign,
+      archiveProject,
+      archiveProjectDeliverable,
+      archiveProjectStage,
       archiveClient,
       archiveContent,
       archiveWorkspaceMember,
@@ -983,6 +1116,9 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
       createWorkspace,
       acceptWorkspaceInvitation,
       addCampaign,
+      addProjectDeliverable,
+      addProject,
+      addProjectStage,
       addClient,
       addContent,
       addResource,
@@ -1013,6 +1149,9 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
       updateCampaign,
       updateClient,
       updateContent,
+      updateProjectDeliverable,
+      updateProject,
+      updateProjectStage,
       updateSettings,
       updateTask,
       updateWorkspaceMemberRole,

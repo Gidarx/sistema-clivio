@@ -3,7 +3,10 @@ import {
   ClientStatus,
   ContentStatus,
   ContentType,
+  DeliverableStatus,
   EntityType,
+  ProjectStageStatus,
+  ProjectStatus,
   PriorityLevel,
   ResourceCategory,
   ResourceKind,
@@ -25,7 +28,7 @@ export const CLIENT_STATUS_LABELS: Record<ClientStatus, string> = {
 export const CONTENT_STATUS_LABELS: Record<ContentStatus, string> = {
   idea: 'Ideia',
   planned: 'Planejado',
-  production: 'Produção',
+  production: 'Produ\u00e7\u00e3o',
   ready: 'Pronto',
   published: 'Publicado',
   late: 'Atrasado',
@@ -36,21 +39,46 @@ export const CAMPAIGN_STATUS_LABELS: Record<CampaignStatus, string> = {
   planning: 'Planejamento',
   active: 'Ativa',
   paused: 'Pausada',
-  completed: 'Concluída',
+  completed: 'Conclu\u00edda',
   archived: 'Arquivada',
+};
+
+export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
+  planning: 'Planejamento',
+  pre_production: 'Pr\u00e9-produ\u00e7\u00e3o',
+  production: 'Produ\u00e7\u00e3o',
+  post_production: 'P\u00f3s-produ\u00e7\u00e3o',
+  delivered: 'Entregue',
+  archived: 'Arquivado',
+};
+
+export const PROJECT_STAGE_STATUS_LABELS: Record<ProjectStageStatus, string> = {
+  pending: 'Pendente',
+  in_progress: 'Em andamento',
+  completed: 'Conclu\u00edda',
+  late: 'Atrasada',
+  paused: 'Pausada',
+};
+
+export const DELIVERABLE_STATUS_LABELS: Record<DeliverableStatus, string> = {
+  pending: 'Pendente',
+  in_review: 'Em revis\u00e3o',
+  approved: 'Aprovado',
+  delivered: 'Entregue',
+  rejected: 'Rejeitado',
 };
 
 export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
   pending: 'Pendente',
   in_progress: 'Em andamento',
-  completed: 'Concluída',
+  completed: 'Conclu\u00edda',
   late: 'Atrasada',
   canceled: 'Cancelada',
 };
 
 export const PRIORITY_LABELS: Record<PriorityLevel, string> = {
   low: 'Baixa',
-  medium: 'Média',
+  medium: 'M\u00e9dia',
   high: 'Alta',
   urgent: 'Urgente',
 };
@@ -70,16 +98,16 @@ export const CONTENT_TYPE_LABELS: Record<ContentType, string> = {
   carousel: 'Carrossel',
   reels: 'Reels',
   story: 'Story',
-  video: 'Vídeo',
+  video: 'V\u00eddeo',
   campaign: 'Campanha',
-  single: 'Peça avulsa',
+  single: 'Pe\u00e7a avulsa',
 };
 
 export const RESOURCE_CATEGORY_LABELS: Record<ResourceCategory, string> = {
   briefing: 'Briefing',
   asset: 'Asset',
   document: 'Documento',
-  reference: 'Referência',
+  reference: 'Refer\u00eancia',
 };
 
 export const RESOURCE_KIND_LABELS: Record<ResourceKind, string> = {
@@ -87,13 +115,17 @@ export const RESOURCE_KIND_LABELS: Record<ResourceKind, string> = {
   link: 'Link',
 };
 
-export const ENTITY_TYPE_LABELS: Record<EntityType, string> = {
+export const ENTITY_TYPE_LABELS = {
   client: 'Cliente',
-  content: 'Conteúdo',
+  content: 'Conte\u00fado',
   campaign: 'Campanha',
   task: 'Tarefa',
   resource: 'Arquivo',
-};
+} as Record<EntityType, string>;
+
+ENTITY_TYPE_LABELS.project = 'Projeto';
+ENTITY_TYPE_LABELS.project_stage = 'Etapa';
+ENTITY_TYPE_LABELS.project_deliverable = 'Entreg\u00e1vel';
 
 export const WORKSPACE_ROLE_LABELS: Record<WorkspaceRole, string> = {
   admin: 'Admin',
@@ -254,25 +286,30 @@ export function formatRelativeDeadline(value?: string) {
   const target = startOfDay(new Date(value));
   const diff = Math.round((target.getTime() - now.getTime()) / 86_400_000);
   if (diff === 0) return 'Hoje';
-  if (diff === 1) return 'Amanhã';
+  if (diff === 1) return 'Amanh\u00e3';
   if (diff > 1) return `Em ${diff} dias`;
   if (diff === -1) return 'Ontem';
-  return `${Math.abs(diff)} dias atrás`;
+  return `${Math.abs(diff)} dias atr\u00e1s`;
 }
 
 export function getEntityRoute(entityType: EntityType, entityId: string) {
   switch (entityType) {
     case 'client':
-      return `/clientes/${entityId}`;
+      return `/app/clientes/${entityId}`;
     case 'content':
-      return `/conteudos/${entityId}`;
+      return `/app/conteudos/${entityId}`;
     case 'campaign':
-      return `/campanhas/${entityId}`;
+      return `/app/campanhas/${entityId}`;
     case 'task':
-      return `/tarefas?taskId=${entityId}`;
+      return `/app/tarefas?taskId=${entityId}`;
     case 'resource':
-      return `/arquivos?resourceId=${entityId}`;
+      return `/app/arquivos?resourceId=${entityId}`;
+    case 'project':
+      return `/app/projetos/${entityId}`;
+    case 'project_stage':
+    case 'project_deliverable':
+      return '/app/producao';
     default:
-      return '/';
+      return '/app';
   }
 }

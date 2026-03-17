@@ -27,7 +27,7 @@ function getKindTone(kind: Resource['kind']): 'blue' | 'amber' {
 
 function getEntityTone(entityType: Resource['entityType']): 'green' | 'blue' | 'amber' {
   if (entityType === 'client') return 'green';
-  if (entityType === 'content') return 'blue';
+  if (entityType === 'content' || entityType === 'project_stage') return 'blue';
   return 'amber';
 }
 
@@ -246,6 +246,9 @@ export default function Arquivos() {
               <option value="client">Cliente</option>
               <option value="content">Conteúdo</option>
               <option value="campaign">Campanha</option>
+              <option value="project">Projeto</option>
+              <option value="project_stage">Etapa</option>
+              <option value="project_deliverable">Entregavel</option>
             </select>
 
             <div className="flex flex-wrap items-center gap-2 text-sm text-[var(--color-text-muted)]">
@@ -412,6 +415,9 @@ export default function Arquivos() {
           clients={state.clients.filter((client) => client.status !== 'archived')}
           campaigns={state.campaigns.filter((campaign) => campaign.status !== 'archived')}
           contents={state.contents.filter((content) => content.status !== 'archived')}
+          projects={state.projects.filter((project) => project.status !== 'archived')}
+          projectStages={state.projectStages.filter((stage) => !stage.archivedAt)}
+          projectDeliverables={state.projectDeliverables.filter((deliverable) => !deliverable.archivedAt)}
           onCancel={() => setModalOpen(false)}
           onSubmit={async (values) => {
             const nextId = await addResource(values);

@@ -1,4 +1,17 @@
-import { Activity, Campaign, Client, Content, EntityType, Resource, Task, User, WorkspaceState } from '../types';
+import {
+  Activity,
+  Campaign,
+  Client,
+  Content,
+  EntityType,
+  Project,
+  ProjectDeliverable,
+  ProjectStage,
+  Resource,
+  Task,
+  User,
+  WorkspaceState,
+} from '../types';
 import { endOfWeek, isWithinRange, normalizeText, startOfWeek } from './format';
 
 export function buildRecord<T extends { id: string }>(items: readonly T[]): Record<string, T> {
@@ -18,6 +31,21 @@ export function findClient(clients: readonly Client[], clientId?: string): Clien
 
 export function findCampaign(campaigns: readonly Campaign[], campaignId?: string): Campaign | undefined {
   return campaigns.find((campaign) => campaign.id === campaignId);
+}
+
+export function findProject(projects: readonly Project[], projectId?: string): Project | undefined {
+  return projects.find((project) => project.id === projectId);
+}
+
+export function findProjectStage(projectStages: readonly ProjectStage[], stageId?: string): ProjectStage | undefined {
+  return projectStages.find((stage) => stage.id === stageId);
+}
+
+export function findProjectDeliverable(
+  projectDeliverables: readonly ProjectDeliverable[],
+  deliverableId?: string,
+): ProjectDeliverable | undefined {
+  return projectDeliverables.find((deliverable) => deliverable.id === deliverableId);
 }
 
 export function findContent(contents: readonly Content[], contentId?: string): Content | undefined {
@@ -44,13 +72,20 @@ export function matchesQuery(value: string, query: string) {
   return normalizeText(value).includes(normalizeText(query));
 }
 
-export function entityMatchesQuery(entity: Client | Content | Campaign | Task | Resource, query: string) {
+export function entityMatchesQuery(
+  entity: Client | Content | Campaign | Task | Resource | Project | ProjectStage | ProjectDeliverable,
+  query: string,
+) {
   if (!query.trim()) return true;
   const haystack = JSON.stringify(entity);
   return matchesQuery(haystack, query);
 }
 
-export function getResourcesForEntity(resources: readonly Resource[], entityType: Resource['entityType'], entityId: string): Resource[] {
+export function getResourcesForEntity(
+  resources: readonly Resource[],
+  entityType: Resource['entityType'],
+  entityId: string,
+): Resource[] {
   return sortByDateDesc(
     resources.filter((resource) => resource.entityType === entityType && resource.entityId === entityId),
     (resource) => resource.createdAt,
@@ -64,11 +99,18 @@ export function getActivitiesForEntity(activities: readonly Activity[], entityTy
   );
 }
 
-export function getRelatedTasks(tasks: readonly Task[], entityId: string, entityType: 'client' | 'content' | 'campaign'): Task[] {
+export function getRelatedTasks(
+  tasks: readonly Task[],
+  entityId: string,
+  entityType: 'client' | 'content' | 'campaign' | 'project' | 'project_stage' | 'project_deliverable',
+): Task[] {
   return tasks.filter((task) => {
     if (entityType === 'client') return task.clientId === entityId;
     if (entityType === 'content') return task.contentId === entityId;
-    return task.campaignId === entityId;
+    if (entityType === 'campaign') return task.campaignId === entityId;
+    if (entityType === 'project') return task.projectId === entityId;
+    if (entityType === 'project_stage') return task.projectStageId === entityId;
+    return task.projectDeliverableId === entityId;
   });
 }
 
@@ -109,9 +151,15 @@ export function getEntityLabel(state: WorkspaceState, entityType: EntityType, en
     case 'client':
       return findClient(state.clients, entityId)?.name ?? 'Cliente';
     case 'content':
-      return findContent(state.contents, entityId)?.title ?? 'Conteúdo';
+      return findContent(state.contents, entityId)?.title ?? 'Conte\u00fado';
     case 'campaign':
       return findCampaign(state.campaigns, entityId)?.name ?? 'Campanha';
+    case 'project':
+      return findProject(state.projects, entityId)?.name ?? 'Projeto';
+    case 'project_stage':
+      return findProjectStage(state.projectStages, entityId)?.name ?? 'Etapa';
+    case 'project_deliverable':
+      return findProjectDeliverable(state.projectDeliverables, entityId)?.name ?? 'Entreg\u00e1vel';
     case 'task':
       return state.tasks.find((task) => task.id === entityId)?.title ?? 'Tarefa';
     case 'resource':

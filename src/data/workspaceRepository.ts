@@ -3,16 +3,26 @@ import {
   Client,
   Content,
   NotificationRead,
+  Project,
+  ProjectDeliverable,
+  ProjectStage,
   Resource,
   Task,
   User,
   Workspace,
   WorkspaceMembership,
+  WorkspaceMode,
   WorkspaceSettings,
   WorkspaceState,
 } from '../types';
 import { mockWorkspace } from '../mockData';
 import { createDefaultNotificationPreferences, normalizeNotificationPreferences } from '../domain/workspaceNotifications';
+import {
+  DEFAULT_WORKSPACE_MODE,
+  getDefaultEnabledModules,
+  normalizeEnabledModules,
+  normalizeWorkspaceMode,
+} from '../utils/workspaceMode';
 
 export const WORKSPACE_STORAGE_KEY = 'crextio-operational-workspace-v3';
 export const DEFAULT_ACTOR_ID = 'user-1';
@@ -72,15 +82,22 @@ function buildWorkspaceName(currentUser?: User) {
   return currentUser?.name?.trim() ? `${currentUser.name.trim()} Workspace` : 'Crextio Studio';
 }
 
-export function createDefaultWorkspaceSettings(currentUser?: User): WorkspaceSettings {
+function createSettingsRoleLabel(currentUser?: User) {
+  return currentUser?.role?.trim() || 'Coordenacao';
+}
+export function createDefaultWorkspaceSettings(
+  currentUser?: User,
+  workspaceMode: WorkspaceMode = DEFAULT_WORKSPACE_MODE,
+): WorkspaceSettings {
   const profileName = currentUser?.name?.trim() || 'Novo workspace';
   const profileEmail = currentUser?.email?.trim() || '';
-  const role = currentUser?.role?.trim() || 'Coordenação';
-
+  const role = createSettingsRoleLabel(currentUser);
   return {
     profileName,
     profileEmail,
     role,
+    workspaceMode,
+    enabledModules: getDefaultEnabledModules(workspaceMode),
     timezone: 'America/Sao_Paulo',
     weekStartsOn: 'monday',
     notificationDigest: '09:00',
@@ -89,7 +106,6 @@ export function createDefaultWorkspaceSettings(currentUser?: User): WorkspaceSet
     contentTypes: DEFAULT_WORKSPACE_CONTENT_TYPES.map((contentType) => ({ ...contentType })),
   };
 }
-
 export function createEmptyWorkspaceState(currentUser?: User): WorkspaceState {
   const actorId = currentUser?.id ?? DEFAULT_ACTOR_ID;
   const now = getNow();
@@ -113,6 +129,9 @@ export function createEmptyWorkspaceState(currentUser?: User): WorkspaceState {
         clients: [],
         campaigns: [],
         contents: [],
+        projects: [],
+        projectStages: [],
+        projectDeliverables: [],
         tasks: [],
         resources: [],
         activities: [],
@@ -152,7 +171,29 @@ function normalizeWorkspace(workspace: Workspace | null | undefined, actorId: st
     version: workspace?.version ?? 1,
   };
 }
-
+function normalizeWorkspaceSettings(settings: WorkspaceSettings | null | undefined, currentUser?: User): WorkspaceSettings {
+  const baseSettings = createDefaultWorkspaceSettings(currentUser);
+  const workspaceMode = normalizeWorkspaceMode(settings?.workspaceMode);
+  return {
+    profileName: settings?.profileName ?? baseSettings.profileName,
+    profileEmail: settings?.profileEmail ?? baseSettings.profileEmail,
+    role: settings?.role ?? baseSettings.role,
+    workspaceMode,
+    enabledModules: normalizeEnabledModules(workspaceMode, settings?.enabledModules),
+    timezone: settings?.timezone ?? baseSettings.timezone,
+    weekStartsOn: settings?.weekStartsOn ?? baseSettings.weekStartsOn,
+    notificationDigest: settings?.notificationDigest ?? baseSettings.notificationDigest,
+    notificationPreferences: normalizeNotificationPreferences(settings?.notificationPreferences),
+    channels:
+      Array.isArray(settings?.channels) && settings.channels.length
+        ? settings.channels
+        : baseSettings.channels.map((channel) => ({ ...channel })),
+    contentTypes:
+      Array.isArray(settings?.contentTypes) && settings.contentTypes.length
+        ? settings.contentTypes
+        : baseSettings.contentTypes.map((contentType) => ({ ...contentType })),
+  };
+}
 function normalizeMembership(
   membership: WorkspaceMembership,
   workspaceId: string,
@@ -209,6 +250,45 @@ function normalizeContent(content: Content): Content {
     createdById: content.createdById ?? DEFAULT_ACTOR_ID,
     updatedById: content.updatedById ?? content.createdById ?? DEFAULT_ACTOR_ID,
     version: content.version ?? 1,
+  };
+}
+
+function normalizeProject(project: Project): Project {
+  const createdAt = project.createdAt ?? project.startDate ?? getNow();
+  return {
+    ...project,
+    workspaceId: project.workspaceId ?? DEFAULT_WORKSPACE_ID,
+    createdAt,
+    updatedAt: project.updatedAt ?? createdAt,
+    createdById: project.createdById ?? DEFAULT_ACTOR_ID,
+    updatedById: project.updatedById ?? project.createdById ?? DEFAULT_ACTOR_ID,
+    version: project.version ?? 1,
+  };
+}
+
+function normalizeProjectStage(stage: ProjectStage): ProjectStage {
+  const createdAt = stage.createdAt ?? stage.startDate ?? getNow();
+  return {
+    ...stage,
+    workspaceId: stage.workspaceId ?? DEFAULT_WORKSPACE_ID,
+    createdAt,
+    updatedAt: stage.updatedAt ?? createdAt,
+    createdById: stage.createdById ?? DEFAULT_ACTOR_ID,
+    updatedById: stage.updatedById ?? stage.createdById ?? DEFAULT_ACTOR_ID,
+    version: stage.version ?? 1,
+  };
+}
+
+function normalizeProjectDeliverable(deliverable: ProjectDeliverable): ProjectDeliverable {
+  const createdAt = deliverable.createdAt ?? deliverable.deliveryDate ?? getNow();
+  return {
+    ...deliverable,
+    workspaceId: deliverable.workspaceId ?? DEFAULT_WORKSPACE_ID,
+    createdAt,
+    updatedAt: deliverable.updatedAt ?? createdAt,
+    createdById: deliverable.createdById ?? DEFAULT_ACTOR_ID,
+    updatedById: deliverable.updatedById ?? deliverable.createdById ?? DEFAULT_ACTOR_ID,
+    version: deliverable.version ?? 1,
   };
 }
 
@@ -270,6 +350,13 @@ function withActorId(state: WorkspaceState, actorId: string) {
       campaign.createdById ? campaign : { ...campaign, createdById: actorId, updatedById: actorId },
     ),
     contents: state.contents.map((content) => (content.createdById ? content : { ...content, createdById: actorId, updatedById: actorId })),
+    projects: state.projects.map((project) => (project.createdById ? project : { ...project, createdById: actorId, updatedById: actorId })),
+    projectStages: state.projectStages.map((stage) =>
+      stage.createdById ? stage : { ...stage, createdById: actorId, updatedById: actorId },
+    ),
+    projectDeliverables: state.projectDeliverables.map((deliverable) =>
+      deliverable.createdById ? deliverable : { ...deliverable, createdById: actorId, updatedById: actorId },
+    ),
     tasks: state.tasks.map((task) => (task.createdById ? task : { ...task, createdById: actorId, updatedById: actorId })),
     resources: state.resources.map((resource) =>
       resource.createdById ? resource : { ...resource, createdById: actorId, updatedById: actorId, addedById: resource.addedById ?? actorId },
@@ -325,7 +412,16 @@ export function createBootstrapWorkspaceState(currentUser?: User) {
 }
 
 export function isWorkspaceBusinessEmpty(state: WorkspaceState) {
-  return !state.clients.length && !state.campaigns.length && !state.contents.length && !state.tasks.length && !state.resources.length;
+  return (
+    !state.clients.length &&
+    !state.campaigns.length &&
+    !state.contents.length &&
+    !state.projects.length &&
+    !state.projectStages.length &&
+    !state.projectDeliverables.length &&
+    !state.tasks.length &&
+    !state.resources.length
+  );
 }
 
 export function normalizeWorkspaceState(state: WorkspaceState, actorId = DEFAULT_ACTOR_ID): WorkspaceState {
@@ -336,6 +432,9 @@ export function normalizeWorkspaceState(state: WorkspaceState, actorId = DEFAULT
   const clients = state.clients ?? [];
   const campaigns = state.campaigns ?? [];
   const contents = state.contents ?? [];
+  const projects = state.projects ?? [];
+  const projectStages = state.projectStages ?? [];
+  const projectDeliverables = state.projectDeliverables ?? [];
   const tasks = state.tasks ?? [];
   const resources = state.resources ?? [];
   const activities = state.activities ?? [];
@@ -364,6 +463,12 @@ export function normalizeWorkspaceState(state: WorkspaceState, actorId = DEFAULT
     clients: clients.map((client) => ({ ...client, workspaceId: client.workspaceId ?? workspaceId })),
     campaigns: campaigns.map((campaign) => ({ ...campaign, workspaceId: campaign.workspaceId ?? workspaceId })),
     contents: contents.map((content) => ({ ...content, workspaceId: content.workspaceId ?? workspaceId })),
+    projects: projects.map((project) => ({ ...project, workspaceId: project.workspaceId ?? workspaceId })),
+    projectStages: projectStages.map((stage) => ({ ...stage, workspaceId: stage.workspaceId ?? workspaceId })),
+    projectDeliverables: projectDeliverables.map((deliverable) => ({
+      ...deliverable,
+      workspaceId: deliverable.workspaceId ?? workspaceId,
+    })),
     tasks: tasks.map((task) => ({ ...task, workspaceId: task.workspaceId ?? workspaceId })),
     resources: resources.map((resource) => ({ ...resource, workspaceId: resource.workspaceId ?? workspaceId })),
     activities: activities.map((activity) => ({ ...activity, workspaceId: activity.workspaceId ?? workspaceId })),
@@ -380,13 +485,16 @@ export function normalizeWorkspaceState(state: WorkspaceState, actorId = DEFAULT
     clients: withCurrentActor.clients.map(normalizeClient),
     campaigns: withCurrentActor.campaigns.map(normalizeCampaign),
     contents: withCurrentActor.contents.map(normalizeContent),
+    projects: withCurrentActor.projects.map(normalizeProject),
+    projectStages: withCurrentActor.projectStages.map(normalizeProjectStage),
+    projectDeliverables: withCurrentActor.projectDeliverables.map(normalizeProjectDeliverable),
     tasks: withCurrentActor.tasks.map(normalizeTask),
     resources: withCurrentActor.resources.map(normalizeResource),
     notificationReads: withCurrentActor.notificationReads.map((item) => normalizeNotificationRead(item, workspaceId, actorId)),
-    settings: {
-      ...withCurrentActor.settings,
-      notificationPreferences: normalizeNotificationPreferences(withCurrentActor.settings.notificationPreferences),
-    },
+    settings: normalizeWorkspaceSettings(
+      withCurrentActor.settings,
+      withCurrentActor.users.find((user) => user.id === actorId),
+    ),
   };
 }
 

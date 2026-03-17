@@ -2,12 +2,17 @@ import {
   Activity,
   Campaign,
   Client,
+  Project,
+  ProjectDeliverable,
+  ProjectStage,
   NotificationPreferences,
   NotificationRead,
   Workspace,
   WorkspaceInvitation,
   WorkspaceInvitationStatus,
   WorkspaceMembership,
+  WorkspaceMode,
+  WorkspaceModule,
   WorkspaceRole,
   Content,
   FileStorageProvider,
@@ -20,6 +25,11 @@ import {
   WorkspaceSettings,
 } from '../../types';
 import { normalizeNotificationPreferences } from '../../domain/workspaceNotifications';
+import {
+  DEFAULT_WORKSPACE_MODE,
+  normalizeEnabledModules,
+  normalizeWorkspaceMode,
+} from '../../utils/workspaceMode';
 
 type ChannelMap = Partial<Record<SocialChannel, string>>;
 
@@ -156,12 +166,76 @@ export type ContentRow = {
   archived_by_id: string | null;
 };
 
+export type ProjectRow = {
+  id: string;
+  workspace_id: string;
+  client_id: string;
+  name: string;
+  type: string;
+  description: string;
+  objective: string;
+  status: Project['status'];
+  start_date: string;
+  end_date: string | null;
+  delivery_date: string | null;
+  assignee_id: string | null;
+  notes: string;
+  version: number;
+  created_at: string;
+  created_by_id: string | null;
+  updated_at: string;
+  updated_by_id: string | null;
+  archived_at: string | null;
+  archived_by_id: string | null;
+};
+
+export type ProjectStageRow = {
+  id: string;
+  workspace_id: string;
+  project_id: string;
+  name: string;
+  stage_type: string;
+  status: ProjectStage['status'];
+  start_date: string | null;
+  end_date: string | null;
+  assignee_id: string | null;
+  notes: string | null;
+  version: number;
+  created_at: string;
+  created_by_id: string | null;
+  updated_at: string;
+  updated_by_id: string | null;
+  archived_at: string | null;
+  archived_by_id: string | null;
+};
+
+export type ProjectDeliverableRow = {
+  id: string;
+  workspace_id: string;
+  project_id: string;
+  name: string;
+  format: string;
+  version: number;
+  status: ProjectDeliverable['status'];
+  delivery_date: string | null;
+  approved_at: string | null;
+  created_at: string;
+  created_by_id: string | null;
+  updated_at: string;
+  updated_by_id: string | null;
+  archived_at: string | null;
+  archived_by_id: string | null;
+};
+
 export type TaskRow = {
   id: string;
   workspace_id: string;
   client_id: string | null;
   content_id: string | null;
   campaign_id: string | null;
+  project_id: string | null;
+  project_stage_id: string | null;
+  project_deliverable_id: string | null;
   title: string;
   description: string;
   assignee_id: string | null;
@@ -220,6 +294,8 @@ export type SettingsRow = {
   profile_name: string;
   profile_email: string;
   role: string;
+  workspace_mode?: WorkspaceMode | null;
+  enabled_modules_json?: WorkspaceModule[] | null;
   timezone: string;
   week_starts_on: WorkspaceSettings['weekStartsOn'];
   notification_digest: string;
@@ -398,6 +474,73 @@ export function mapContentRow(row: ContentRow): Content {
   };
 }
 
+export function mapProjectRow(row: ProjectRow): Project {
+  return {
+    id: row.id,
+    workspaceId: row.workspace_id,
+    clientId: row.client_id,
+    name: row.name,
+    type: row.type,
+    description: row.description,
+    objective: row.objective,
+    status: row.status,
+    startDate: row.start_date,
+    endDate: row.end_date ?? undefined,
+    deliveryDate: row.delivery_date ?? undefined,
+    assigneeId: row.assignee_id ?? undefined,
+    notes: row.notes,
+    version: row.version,
+    createdAt: row.created_at,
+    createdById: row.created_by_id ?? undefined,
+    updatedAt: row.updated_at,
+    updatedById: row.updated_by_id ?? undefined,
+    archivedAt: row.archived_at ?? undefined,
+    archivedById: row.archived_by_id ?? undefined,
+  };
+}
+
+export function mapProjectStageRow(row: ProjectStageRow): ProjectStage {
+  return {
+    id: row.id,
+    workspaceId: row.workspace_id,
+    projectId: row.project_id,
+    name: row.name,
+    stageType: row.stage_type,
+    status: row.status,
+    startDate: row.start_date ?? undefined,
+    endDate: row.end_date ?? undefined,
+    assigneeId: row.assignee_id ?? undefined,
+    notes: row.notes ?? undefined,
+    version: row.version,
+    createdAt: row.created_at,
+    createdById: row.created_by_id ?? undefined,
+    updatedAt: row.updated_at,
+    updatedById: row.updated_by_id ?? undefined,
+    archivedAt: row.archived_at ?? undefined,
+    archivedById: row.archived_by_id ?? undefined,
+  };
+}
+
+export function mapProjectDeliverableRow(row: ProjectDeliverableRow): ProjectDeliverable {
+  return {
+    id: row.id,
+    workspaceId: row.workspace_id,
+    projectId: row.project_id,
+    name: row.name,
+    format: row.format,
+    version: row.version,
+    status: row.status,
+    deliveryDate: row.delivery_date ?? undefined,
+    approvedAt: row.approved_at ?? undefined,
+    createdAt: row.created_at,
+    createdById: row.created_by_id ?? undefined,
+    updatedAt: row.updated_at,
+    updatedById: row.updated_by_id ?? undefined,
+    archivedAt: row.archived_at ?? undefined,
+    archivedById: row.archived_by_id ?? undefined,
+  };
+}
+
 export function mapTaskRow(row: TaskRow): Task {
   return {
     id: row.id,
@@ -405,6 +548,9 @@ export function mapTaskRow(row: TaskRow): Task {
     clientId: row.client_id ?? undefined,
     contentId: row.content_id ?? undefined,
     campaignId: row.campaign_id ?? undefined,
+    projectId: row.project_id ?? undefined,
+    projectStageId: row.project_stage_id ?? undefined,
+    projectDeliverableId: row.project_deliverable_id ?? undefined,
     title: row.title,
     description: row.description,
     assigneeId: row.assignee_id ?? undefined,
@@ -471,10 +617,13 @@ export function mapActivityRow(row: ActivityRow): Activity {
 }
 
 export function mapSettingsRow(row: SettingsRow): WorkspaceSettings {
+  const workspaceMode = normalizeWorkspaceMode(row.workspace_mode ?? DEFAULT_WORKSPACE_MODE);
   return {
     profileName: row.profile_name,
     profileEmail: row.profile_email,
     role: row.role,
+    workspaceMode,
+    enabledModules: normalizeEnabledModules(workspaceMode, row.enabled_modules_json),
     timezone: row.timezone,
     weekStartsOn: row.week_starts_on,
     notificationDigest: row.notification_digest,
@@ -622,6 +771,77 @@ export function toContentRow(content: Content): ContentRow {
   };
 }
 
+export function toProjectRow(project: Project): ProjectRow {
+  return {
+    id: project.id,
+    workspace_id: project.workspaceId,
+    client_id: project.clientId,
+    name: project.name,
+    type: project.type,
+    description: project.description,
+    objective: project.objective,
+    status: project.status,
+    start_date: project.startDate,
+    end_date: project.endDate ?? null,
+    delivery_date: project.deliveryDate ?? null,
+    assignee_id: project.assigneeId ?? null,
+    notes: project.notes,
+    version: project.version ?? 1,
+    created_at: project.createdAt ?? project.startDate,
+    created_by_id: project.createdById ?? null,
+    updated_at: project.updatedAt ?? project.createdAt ?? project.startDate,
+    updated_by_id: project.updatedById ?? null,
+    archived_at: project.archivedAt ?? null,
+    archived_by_id: project.archivedById ?? null,
+  };
+}
+
+export function toProjectStageRow(stage: ProjectStage): ProjectStageRow {
+  const now = new Date().toISOString();
+  const createdAt = stage.createdAt ?? stage.startDate ?? now;
+  return {
+    id: stage.id,
+    workspace_id: stage.workspaceId,
+    project_id: stage.projectId,
+    name: stage.name,
+    stage_type: stage.stageType,
+    status: stage.status,
+    start_date: stage.startDate ?? null,
+    end_date: stage.endDate ?? null,
+    assignee_id: stage.assigneeId ?? null,
+    notes: stage.notes ?? null,
+    version: stage.version ?? 1,
+    created_at: createdAt,
+    created_by_id: stage.createdById ?? null,
+    updated_at: stage.updatedAt ?? createdAt,
+    updated_by_id: stage.updatedById ?? null,
+    archived_at: stage.archivedAt ?? null,
+    archived_by_id: stage.archivedById ?? null,
+  };
+}
+
+export function toProjectDeliverableRow(deliverable: ProjectDeliverable): ProjectDeliverableRow {
+  const now = new Date().toISOString();
+  const createdAt = deliverable.createdAt ?? deliverable.deliveryDate ?? now;
+  return {
+    id: deliverable.id,
+    workspace_id: deliverable.workspaceId,
+    project_id: deliverable.projectId,
+    name: deliverable.name,
+    format: deliverable.format,
+    version: deliverable.version,
+    status: deliverable.status,
+    delivery_date: deliverable.deliveryDate ?? null,
+    approved_at: deliverable.approvedAt ?? null,
+    created_at: createdAt,
+    created_by_id: deliverable.createdById ?? null,
+    updated_at: deliverable.updatedAt ?? createdAt,
+    updated_by_id: deliverable.updatedById ?? null,
+    archived_at: deliverable.archivedAt ?? null,
+    archived_by_id: deliverable.archivedById ?? null,
+  };
+}
+
 export function toTaskRow(task: Task): TaskRow {
   return {
     id: task.id,
@@ -629,6 +849,9 @@ export function toTaskRow(task: Task): TaskRow {
     client_id: task.clientId ?? null,
     content_id: task.contentId ?? null,
     campaign_id: task.campaignId ?? null,
+    project_id: task.projectId ?? null,
+    project_stage_id: task.projectStageId ?? null,
+    project_deliverable_id: task.projectDeliverableId ?? null,
     title: task.title,
     description: task.description,
     assignee_id: task.assigneeId ?? null,
@@ -687,12 +910,15 @@ export function toActivityRow(activity: Activity): ActivityRow {
 }
 
 export function toSettingsRow(settings: WorkspaceSettings, workspaceId: string, updatedById?: string | null): SettingsRow {
+  const workspaceMode = normalizeWorkspaceMode(settings.workspaceMode);
   return {
     id: `settings-${workspaceId}`,
     workspace_id: workspaceId,
     profile_name: settings.profileName,
     profile_email: settings.profileEmail,
     role: settings.role,
+    workspace_mode: workspaceMode,
+    enabled_modules_json: normalizeEnabledModules(workspaceMode, settings.enabledModules),
     timezone: settings.timezone,
     week_starts_on: settings.weekStartsOn,
     notification_digest: settings.notificationDigest,

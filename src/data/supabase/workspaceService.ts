@@ -10,6 +10,9 @@ import {
   Client,
   Content,
   NotificationRead,
+  Project,
+  ProjectDeliverable,
+  ProjectStage,
   Resource,
   Task,
   User,
@@ -17,6 +20,7 @@ import {
   WorkspaceInvitation,
   Workspace,
   WorkspaceMembership,
+  WorkspaceMode,
   WorkspaceSettings,
   WorkspaceState,
 } from '../../types';
@@ -30,6 +34,9 @@ import {
   mapClientRow,
   mapContentRow,
   mapNotificationReadRow,
+  mapProjectDeliverableRow,
+  mapProjectRow,
+  mapProjectStageRow,
   mapResourceRow,
   mapSettingsRow,
   mapTaskRow,
@@ -38,6 +45,9 @@ import {
   mapWorkspaceInvitationRow,
   mapWorkspaceRow,
   NotificationReadRow,
+  ProjectDeliverableRow,
+  ProjectRow,
+  ProjectStageRow,
   ResourceRow,
   SettingsRow,
   TaskRow,
@@ -46,6 +56,9 @@ import {
   toClientRow,
   toContentRow,
   toNotificationReadRow,
+  toProjectDeliverableRow,
+  toProjectRow,
+  toProjectStageRow,
   toResourceRow,
   toSettingsRow,
   toTaskRow,
@@ -267,7 +280,7 @@ export async function fetchWorkspaceStateFromSupabase(
   workspaceId: string,
   currentUser?: User | null,
 ): Promise<WorkspaceState> {
-  const [workspace, memberships, clients, campaigns, contents, tasks, resources, activities, settings, notificationReads] = await Promise.all([
+  const [workspace, memberships, clients, campaigns, contents, projects, projectStages, projectDeliverables, tasks, resources, activities, settings, notificationReads] = await Promise.all([
     unwrapSingle(client.from('workspaces').select('*').eq('id', workspaceId).maybeSingle(), 'load workspace'),
     unwrapList(
       client
@@ -281,6 +294,9 @@ export async function fetchWorkspaceStateFromSupabase(
     unwrapList(client.from('clients').select('*').eq('workspace_id', workspaceId).order('created_at', { ascending: false }), 'load clients'),
     unwrapList(client.from('campaigns').select('*').eq('workspace_id', workspaceId).order('created_at', { ascending: false }), 'load campaigns'),
     unwrapList(client.from('contents').select('*').eq('workspace_id', workspaceId).order('deadline', { ascending: true }), 'load contents'),
+    unwrapList(client.from('projects').select('*').eq('workspace_id', workspaceId).order('start_date', { ascending: false }), 'load projects'),
+    unwrapList(client.from('project_stages').select('*').eq('workspace_id', workspaceId).order('created_at', { ascending: true }), 'load project stages'),
+    unwrapList(client.from('project_deliverables').select('*').eq('workspace_id', workspaceId).order('delivery_date', { ascending: true }), 'load project deliverables'),
     unwrapList(client.from('tasks').select('*').eq('workspace_id', workspaceId).order('deadline', { ascending: true }), 'load tasks'),
     unwrapList(client.from('resources').select('*').eq('workspace_id', workspaceId).order('created_at', { ascending: false }), 'load resources'),
     unwrapList(client.from('activities').select('*').eq('workspace_id', workspaceId).order('created_at', { ascending: false }), 'load activities'),
@@ -309,6 +325,9 @@ export async function fetchWorkspaceStateFromSupabase(
     clients: (clients as ClientRow[]).map(mapClientRow),
     campaigns: (campaigns as CampaignRow[]).map(mapCampaignRow),
     contents: (contents as ContentRow[]).map(mapContentRow),
+    projects: (projects as ProjectRow[]).map(mapProjectRow),
+    projectStages: (projectStages as ProjectStageRow[]).map(mapProjectStageRow),
+    projectDeliverables: (projectDeliverables as ProjectDeliverableRow[]).map(mapProjectDeliverableRow),
     tasks: (tasks as TaskRow[]).map(mapTaskRow),
     resources: (resources as ResourceRow[]).map(mapResourceRow),
     activities: (activities as ActivityRow[]).map(mapActivityRow),
@@ -402,6 +421,13 @@ export async function seedWorkspaceStateToSupabase(
   await upsertRows(client, 'clients', normalized.clients.map((item) => toClientRow({ ...item, workspaceId })));
   await upsertRows(client, 'campaigns', normalized.campaigns.map((item) => toCampaignRow({ ...item, workspaceId })));
   await upsertRows(client, 'contents', normalized.contents.map((item) => toContentRow({ ...item, workspaceId })));
+  await upsertRows(client, 'projects', normalized.projects.map((item) => toProjectRow({ ...item, workspaceId })));
+  await upsertRows(client, 'project_stages', normalized.projectStages.map((item) => toProjectStageRow({ ...item, workspaceId })));
+  await upsertRows(
+    client,
+    'project_deliverables',
+    normalized.projectDeliverables.map((item) => toProjectDeliverableRow({ ...item, workspaceId })),
+  );
   await upsertRows(client, 'tasks', normalized.tasks.map((item) => toTaskRow({ ...item, workspaceId })));
   await upsertRows(client, 'resources', normalized.resources.map((item) => toResourceRow({ ...item, workspaceId })));
   await upsertRows(client, 'activities', normalized.activities.map((item) => toActivityRow({ ...item, workspaceId })));
@@ -434,6 +460,25 @@ export async function persistContentMutation(client: SupabaseClient, entity: Con
   await persistActivity(client, activity);
 }
 
+export async function persistProjectMutation(client: SupabaseClient, entity: Project, activity?: Activity) {
+  await upsertRows(client, 'projects', [toProjectRow(entity)]);
+  await persistActivity(client, activity);
+}
+
+export async function persistProjectStageMutation(client: SupabaseClient, entity: ProjectStage, activity?: Activity) {
+  await upsertRows(client, 'project_stages', [toProjectStageRow(entity)]);
+  await persistActivity(client, activity);
+}
+
+export async function persistProjectDeliverableMutation(
+  client: SupabaseClient,
+  entity: ProjectDeliverable,
+  activity?: Activity,
+) {
+  await upsertRows(client, 'project_deliverables', [toProjectDeliverableRow(entity)]);
+  await persistActivity(client, activity);
+}
+
 export async function persistTaskMutation(client: SupabaseClient, entity: Task, activity?: Activity) {
   await upsertRows(client, 'tasks', [toTaskRow(entity)]);
   await persistActivity(client, activity);
@@ -459,9 +504,10 @@ export async function persistNotificationReads(client: SupabaseClient, items: No
   await upsertRows(client, 'notification_reads', items.map(toNotificationReadRow), 'workspace_id,user_id,notification_key');
 }
 
-export async function createWorkspaceRemote(client: SupabaseClient, name: string) {
+export async function createWorkspaceRemote(client: SupabaseClient, name: string, mode: WorkspaceMode) {
   const { data, error } = await client.rpc('create_workspace', {
     requested_name: name,
+    requested_mode: mode,
   });
 
   if (error) {
