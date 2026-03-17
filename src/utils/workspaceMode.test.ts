@@ -18,6 +18,7 @@ describe('workspaceMode helpers', () => {
       'tasks',
       'files',
       'settings',
+      'calendar',
       'projects',
     ]);
   });

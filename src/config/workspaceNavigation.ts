@@ -22,7 +22,7 @@ const NAVIGATION_ITEMS: Record<WorkspaceModule, WorkspaceNavigationItem> = {
 
 const MODE_NAVIGATION_ORDER: Record<WorkspaceMode, WorkspaceModule[]> = {
   social_media: ['dashboard', 'clients', 'contents', 'campaigns', 'calendar', 'tasks', 'files'],
-  filmmaker: ['dashboard', 'clients', 'projects', 'production', 'tasks', 'files'],
+  filmmaker: ['dashboard', 'clients', 'projects', 'production', 'calendar', 'tasks', 'files'],
   hybrid: ['dashboard', 'clients', 'campaigns', 'contents', 'projects', 'production', 'tasks', 'files'],
 };
 
@@ -31,4 +31,3 @@ export function getWorkspaceNavigation(settings: Pick<WorkspaceSettings, 'worksp
     .filter((moduleId) => isWorkspaceModuleEnabled(settings, moduleId))
     .map((moduleId) => NAVIGATION_ITEMS[moduleId]);
 }
-

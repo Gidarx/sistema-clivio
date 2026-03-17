@@ -126,7 +126,15 @@ describe('normalizeWorkspaceState', () => {
     expect(normalized.projectDeliverables[0]?.workspaceId).toBe('workspace-demo');
     expect(normalized.projects[0]?.createdById).toBe('user-legacy');
     expect(normalized.settings.workspaceMode).toBe('filmmaker');
-    expect(normalized.settings.enabledModules).toEqual(['dashboard', 'clients', 'tasks', 'files', 'settings', 'projects']);
+    expect(normalized.settings.enabledModules).toEqual([
+      'dashboard',
+      'clients',
+      'tasks',
+      'files',
+      'settings',
+      'calendar',
+      'projects',
+    ]);
     expect(normalized.settings.notificationPreferences.deadlineAlertsEnabled).toBe(true);
   });
 });

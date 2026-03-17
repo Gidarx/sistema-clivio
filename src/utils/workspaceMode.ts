@@ -31,7 +31,7 @@ const BASE_WORKSPACE_MODULES: WorkspaceModule[] = ['dashboard', 'clients', 'task
 
 const MODE_SPECIFIC_MODULES: Record<WorkspaceMode, WorkspaceModule[]> = {
   social_media: ['campaigns', 'contents', 'calendar'],
-  filmmaker: ['projects', 'production'],
+  filmmaker: ['projects', 'production', 'calendar'],
   hybrid: ['campaigns', 'contents', 'projects', 'production'],
 };
 
@@ -53,6 +53,9 @@ export function getDefaultEnabledModules(mode: WorkspaceMode): WorkspaceModule[]
 export function normalizeEnabledModules(mode: WorkspaceMode, modules?: WorkspaceModule[] | null): WorkspaceModule[] {
   const allowedModules = new Set<WorkspaceModule>(getAvailableWorkspaceModules(mode));
   const requiredModules = new Set<WorkspaceModule>(BASE_WORKSPACE_MODULES);
+  if (mode === 'filmmaker') {
+    requiredModules.add('calendar');
+  }
   const normalizedModules = Array.isArray(modules) ? modules : [];
   const nextModules = new Set<WorkspaceModule>([...requiredModules]);
 
@@ -71,4 +74,3 @@ export function isWorkspaceModuleEnabled(
 ) {
   return normalizeEnabledModules(settings.workspaceMode, settings.enabledModules).includes(moduleId);
 }
-
