@@ -61,14 +61,14 @@ export function CampaignForm({ initialValues, clients, users, onSubmit, onCancel
             ))}
           </Select>
         </Field>
-        <Field label="Periodo inicial">
+        <Field label="Período inicial">
           <Input
             type="datetime-local"
             value={toInputDateTimeValue(values.startDate)}
             onChange={(event) => setValues((current) => ({ ...current, startDate: fromInputDateTimeValue(event.target.value) }))}
           />
         </Field>
-        <Field label="Periodo final">
+        <Field label="Período final">
           <Input
             type="datetime-local"
             value={toInputDateTimeValue(values.endDate)}
@@ -80,13 +80,13 @@ export function CampaignForm({ initialValues, clients, users, onSubmit, onCancel
             <option value="planning">Planejamento</option>
             <option value="active">Ativa</option>
             <option value="paused">Pausada</option>
-            <option value="completed">Concluida</option>
+            <option value="completed">Concluída</option>
             <option value="archived">Arquivada</option>
           </Select>
         </Field>
-        <Field label="Responsavel">
+        <Field label="Responsável">
           <Select value={values.assigneeId ?? ''} onChange={(event) => setValues((current) => ({ ...current, assigneeId: event.target.value || undefined }))}>
-            <option value="">Sem responsavel</option>
+            <option value="">Sem responsável</option>
             {users.map((user) => (
               <option key={user.id} value={user.id}>
                 {user.name}
@@ -95,13 +95,13 @@ export function CampaignForm({ initialValues, clients, users, onSubmit, onCancel
           </Select>
         </Field>
       </div>
-      <Field label="Descricao">
+      <Field label="Descrição">
         <Textarea value={values.description} onChange={(event) => setValues((current) => ({ ...current, description: event.target.value }))} />
       </Field>
       <Field label="Objetivo">
         <Textarea value={values.objective} onChange={(event) => setValues((current) => ({ ...current, objective: event.target.value }))} />
       </Field>
-      <Field label="Observacoes">
+      <Field label="Observações">
         <Textarea value={values.notes} onChange={(event) => setValues((current) => ({ ...current, notes: event.target.value }))} />
       </Field>
 

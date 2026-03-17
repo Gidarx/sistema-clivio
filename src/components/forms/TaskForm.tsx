@@ -66,7 +66,7 @@ export function TaskForm({ initialValues, users, clients, campaigns, contents, o
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        <Field label="Titulo">
+        <Field label="Título">
           <Input required value={values.title} onChange={(event) => setValues((current) => ({ ...current, title: event.target.value }))} />
         </Field>
         <Field label="Cliente vinculado">
@@ -89,9 +89,9 @@ export function TaskForm({ initialValues, users, clients, campaigns, contents, o
             ))}
           </Select>
         </Field>
-        <Field label="Responsavel">
+        <Field label="Responsável">
           <Select value={values.assigneeId ?? ''} onChange={(event) => setValues((current) => ({ ...current, assigneeId: event.target.value || undefined }))}>
-            <option value="">Sem responsavel</option>
+            <option value="">Sem responsável</option>
             {users.map((user) => (
               <option key={user.id} value={user.id}>
                 {user.name}
@@ -109,9 +109,9 @@ export function TaskForm({ initialValues, users, clients, campaigns, contents, o
             ))}
           </Select>
         </Field>
-        <Field label="Conteudo vinculado">
+        <Field label="Conteúdo vinculado">
           <Select value={values.contentId ?? ''} onChange={(event) => setValues((current) => ({ ...current, contentId: event.target.value || undefined }))}>
-            <option value="">Sem conteudo</option>
+            <option value="">Sem conteúdo</option>
             {relatedContents.map((content) => (
               <option key={content.id} value={content.id}>
                 {content.title}
@@ -139,16 +139,16 @@ export function TaskForm({ initialValues, users, clients, campaigns, contents, o
           <Select value={values.status} onChange={(event) => setValues((current) => ({ ...current, status: event.target.value as TaskFormValues['status'] }))}>
             <option value="pending">Pendente</option>
             <option value="in_progress">Em andamento</option>
-            <option value="completed">Concluida</option>
+            <option value="completed">Concluída</option>
             <option value="late">Atrasada</option>
             <option value="canceled">Cancelada</option>
           </Select>
         </Field>
       </div>
-      <Field label="Descricao">
+      <Field label="Descrição">
         <Textarea value={values.description} onChange={(event) => setValues((current) => ({ ...current, description: event.target.value }))} />
       </Field>
-      <Field label="Observacoes">
+      <Field label="Observações">
         <Textarea value={values.notes} onChange={(event) => setValues((current) => ({ ...current, notes: event.target.value }))} />
       </Field>
       <SubmitBar onCancel={onCancel} isSubmitting={isSubmitting} submitLabel={initialValues ? 'Salvar tarefa' : 'Criar tarefa'} />

@@ -9,6 +9,8 @@ import {
   ResourceKind,
   SocialChannel,
   TaskStatus,
+  WorkspaceInvitationStatus,
+  WorkspaceRole,
 } from '../types';
 
 const locale = 'pt-BR';
@@ -34,21 +36,21 @@ export const CAMPAIGN_STATUS_LABELS: Record<CampaignStatus, string> = {
   planning: 'Planejamento',
   active: 'Ativa',
   paused: 'Pausada',
-  completed: 'Concluida',
+  completed: 'Concluída',
   archived: 'Arquivada',
 };
 
 export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
   pending: 'Pendente',
   in_progress: 'Em andamento',
-  completed: 'Concluida',
+  completed: 'Concluída',
   late: 'Atrasada',
   canceled: 'Cancelada',
 };
 
 export const PRIORITY_LABELS: Record<PriorityLevel, string> = {
   low: 'Baixa',
-  medium: 'Media',
+  medium: 'Média',
   high: 'Alta',
   urgent: 'Urgente',
 };
@@ -68,16 +70,16 @@ export const CONTENT_TYPE_LABELS: Record<ContentType, string> = {
   carousel: 'Carrossel',
   reels: 'Reels',
   story: 'Story',
-  video: 'Video',
+  video: 'Vídeo',
   campaign: 'Campanha',
-  single: 'Peca avulsa',
+  single: 'Peça avulsa',
 };
 
 export const RESOURCE_CATEGORY_LABELS: Record<ResourceCategory, string> = {
   briefing: 'Briefing',
   asset: 'Asset',
   document: 'Documento',
-  reference: 'Referencia',
+  reference: 'Referência',
 };
 
 export const RESOURCE_KIND_LABELS: Record<ResourceKind, string> = {
@@ -87,10 +89,25 @@ export const RESOURCE_KIND_LABELS: Record<ResourceKind, string> = {
 
 export const ENTITY_TYPE_LABELS: Record<EntityType, string> = {
   client: 'Cliente',
-  content: 'Conteudo',
+  content: 'Conteúdo',
   campaign: 'Campanha',
   task: 'Tarefa',
   resource: 'Arquivo',
+};
+
+export const WORKSPACE_ROLE_LABELS: Record<WorkspaceRole, string> = {
+  admin: 'Admin',
+  manager: 'Gestor',
+  editor: 'Editor',
+  contributor: 'Colaborador',
+  viewer: 'Leitor',
+};
+
+export const WORKSPACE_INVITATION_STATUS_LABELS: Record<WorkspaceInvitationStatus, string> = {
+  pending: 'Pendente',
+  accepted: 'Aceito',
+  revoked: 'Revogado',
+  expired: 'Expirado',
 };
 
 export function cn(...values: Array<string | false | null | undefined>) {
@@ -237,10 +254,10 @@ export function formatRelativeDeadline(value?: string) {
   const target = startOfDay(new Date(value));
   const diff = Math.round((target.getTime() - now.getTime()) / 86_400_000);
   if (diff === 0) return 'Hoje';
-  if (diff === 1) return 'Amanha';
+  if (diff === 1) return 'Amanhã';
   if (diff > 1) return `Em ${diff} dias`;
   if (diff === -1) return 'Ontem';
-  return `${Math.abs(diff)} dias atras`;
+  return `${Math.abs(diff)} dias atrás`;
 }
 
 export function getEntityRoute(entityType: EntityType, entityId: string) {

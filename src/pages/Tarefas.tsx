@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { KanbanSquare, ListTodo, Plus, Search, Clock } from 'lucide-react';
+import { KanbanSquare, Plus, Search, Clock } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Task } from '../types';
 import { TaskForm } from '../components/forms/TaskForm';
@@ -30,8 +30,10 @@ export default function Tarefas() {
   const [statusFilter, setStatusFilter] = useState<'all' | Task['status']>('all');
   const [priorityFilter, setPriorityFilter] = useState<'all' | Task['priority']>('all');
   const [sortBy, setSortBy] = useState<'deadline' | 'priority' | 'created'>('deadline');
-  const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list');
+  const [viewMode, setViewMode] = useState<'list' | 'kanban'>('kanban');
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
+  const [draggingTaskId, setDraggingTaskId] = useState('');
+  const [dragOverColumn, setDragOverColumn] = useState<Task['status'] | null>(null);
 
   const selectedTaskId = searchParams.get('taskId') ?? '';
   const selectedTask = state.tasks.find((task) => task.id === selectedTaskId);
@@ -68,12 +70,52 @@ export default function Tarefas() {
 
   const kanbanColumns: Task['status'][] = ['pending', 'in_progress', 'completed', 'late', 'canceled'];
 
+  const moveTaskToStatus = (taskId: string, nextStatus: Task['status']) => {
+    const task = state.tasks.find((item) => item.id === taskId);
+    if (!task || task.status === nextStatus) return;
+    updateTask(taskId, {
+      ...task,
+      status: nextStatus,
+    });
+  };
+
+  const handleTaskDragStart = (event: React.DragEvent<HTMLButtonElement>, taskId: string) => {
+    setDraggingTaskId(taskId);
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/task-id', taskId);
+    event.dataTransfer.setData('text/plain', taskId);
+  };
+
+  const handleTaskDragEnd = () => {
+    setDraggingTaskId('');
+    setDragOverColumn(null);
+  };
+
+  const handleColumnDragOver = (event: React.DragEvent<HTMLDivElement>, column: Task['status']) => {
+    if (!draggingTaskId) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    if (dragOverColumn !== column) {
+      setDragOverColumn(column);
+    }
+  };
+
+  const handleColumnDrop = (event: React.DragEvent<HTMLDivElement>, column: Task['status']) => {
+    event.preventDefault();
+    const taskId = event.dataTransfer.getData('text/task-id') || draggingTaskId;
+    if (taskId) {
+      moveTaskToStatus(taskId, column);
+    }
+    setDraggingTaskId('');
+    setDragOverColumn(null);
+  };
+
   return (
     <div className="space-y-8">
       <OperationalHero
-        eyebrow="Execucao interna"
+        eyebrow="Execução interna"
         title="Tarefas e demandas"
-        description="Acompanhe gargalos, ownership e prioridades do time em uma visao de fila. Use lista para triagem e kanban para operacao diaria."
+        description="Acompanhe gargalos, ownership e prioridades do time com o kanban como leitura principal. A lista continua como apoio para triagem e revisão detalhada."
         action={
           <button
             type="button"
@@ -88,7 +130,7 @@ export default function Tarefas() {
           {
             label: 'Pendentes',
             value: pending,
-            description: 'Demandas aguardando inicio, triagem ou definicao.',
+            description: 'Demandas aguardando início, triagem ou definição.',
           },
           {
             label: 'Em andamento',
@@ -99,7 +141,7 @@ export default function Tarefas() {
           {
             label: 'Atrasadas',
             value: late,
-            description: 'Prazos estourados que pedem acao imediata.',
+            description: 'Prazos estourados que pedem ação imediata.',
             tone: 'alert',
           },
         ]}
@@ -107,11 +149,11 @@ export default function Tarefas() {
           <div className="flex h-full w-full flex-col rounded-[32px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-6 shadow-[0_14px_40px_rgba(33,33,33,0.06)] xl:absolute xl:inset-0">
             <div className="flex items-center justify-between gap-3 border-b border-dashed border-[var(--color-border)] pb-4">
               <div>
-                 <h2 className="text-lg font-medium text-[var(--color-ink)]">Fila de atencao</h2>
-                 <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">Prioridades e Prazos Curtos</p>
+                 <h2 className="text-lg font-medium text-[var(--color-ink)]">Pulso do kanban</h2>
+                 <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">Prioridades e prazos curtos</p>
               </div>
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[var(--color-border-soft)] bg-white shadow-sm">
-                 <ListTodo className="h-5 w-5 text-[var(--color-text-muted)]" />
+                 <KanbanSquare className="h-5 w-5 text-[var(--color-text-muted)]" />
               </div>
             </div>
             <div className="mt-4 flex-1 space-y-3 overflow-y-auto pr-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
@@ -157,7 +199,7 @@ export default function Tarefas() {
                 <input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Buscar por titulo, descricao ou observacoes"
+                  placeholder="Buscar por título, descrição ou observações"
                   className="w-full rounded-full border border-[var(--color-border)] bg-white/80 py-3 pl-11 pr-4 text-sm outline-none transition focus:border-[var(--color-ink)]"
                 />
               </label>
@@ -170,7 +212,7 @@ export default function Tarefas() {
                 ))}
               </select>
               <select value={assigneeFilter} onChange={(event) => setAssigneeFilter(event.target.value)} className="rounded-full border border-[var(--color-border)] bg-white/80 px-4 py-3 text-sm outline-none transition focus:border-[var(--color-ink)]">
-                <option value="all">Todos os responsaveis</option>
+                <option value="all">Todos os responsáveis</option>
                 {state.users.map((user) => (
                   <option key={user.id} value={user.id}>
                     {user.name}
@@ -196,18 +238,18 @@ export default function Tarefas() {
               <select value={sortBy} onChange={(event) => setSortBy(event.target.value as typeof sortBy)} className="rounded-full border border-[var(--color-border)] bg-white/80 px-4 py-3 text-sm outline-none transition focus:border-[var(--color-ink)]">
                 <option value="deadline">Ordenar por prazo</option>
                 <option value="priority">Ordenar por prioridade</option>
-                <option value="created">Ordenar por criacao</option>
+                <option value="created">Ordenar por criação</option>
               </select>
             </div>
 
             <div className="mt-4 flex items-center justify-between">
               <p className="text-sm text-[var(--color-text-muted)]">{filteredTasks.length} tarefas encontradas</p>
               <div className="flex items-center rounded-full border border-[var(--color-border)] bg-white/80 p-1">
-                <button type="button" onClick={() => setViewMode('list')} className={`rounded-full px-4 py-2 text-sm transition ${viewMode === 'list' ? 'bg-[var(--color-ink)] text-white' : 'text-[var(--color-text-muted)]'}`}>
-                  Lista
-                </button>
                 <button type="button" onClick={() => setViewMode('kanban')} className={`rounded-full px-4 py-2 text-sm transition ${viewMode === 'kanban' ? 'bg-[var(--color-ink)] text-white' : 'text-[var(--color-text-muted)]'}`}>
                   Kanban
+                </button>
+                <button type="button" onClick={() => setViewMode('list')} className={`rounded-full px-4 py-2 text-sm transition ${viewMode === 'list' ? 'bg-[var(--color-ink)] text-white' : 'text-[var(--color-text-muted)]'}`}>
+                  Lista
                 </button>
               </div>
             </div>
@@ -227,12 +269,12 @@ export default function Tarefas() {
                           </Badge>
                         </div>
                         <h3 className="mt-3 text-xl font-medium text-[var(--color-ink)]">{task.title}</h3>
-                        <p className="mt-2 text-sm text-[var(--color-text-muted)]">{task.description || 'Sem descricao detalhada.'}</p>
+                        <p className="mt-2 text-sm text-[var(--color-text-muted)]">{task.description || 'Sem descrição detalhada.'}</p>
                       </div>
                       <div className="min-w-[220px] rounded-[22px] bg-[var(--color-surface)] p-4 text-sm text-[var(--color-text-muted)]">
-                        <p>Cliente: {clientRecord[task.clientId ?? '']?.name ?? 'Nao vinculado'}</p>
+                        <p>Cliente: {clientRecord[task.clientId ?? '']?.name ?? 'Não vinculado'}</p>
                         <p className="mt-1">Prazo: {formatDateTime(task.deadline)}</p>
-                        <p className="mt-1">Responsavel: {userRecord[task.assigneeId ?? '']?.name ?? 'Sem responsavel'}</p>
+                        <p className="mt-1">Responsável: {userRecord[task.assigneeId ?? '']?.name ?? 'Sem responsável'}</p>
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-3">
@@ -254,11 +296,26 @@ export default function Tarefas() {
                 ))}
               </div>
             ) : (
-              <div className="grid gap-4 xl:grid-cols-5 items-start">
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-[24px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] px-4 py-3 text-sm text-[var(--color-text-muted)]">
+                  <span>Selecione e arraste os cards entre colunas para atualizar o status rapidamente.</span>
+                  {draggingTaskId ? <Badge tone="amber">Movendo tarefa</Badge> : <Badge tone="slate">Arrastar e soltar ativo</Badge>}
+                </div>
+
+                <div className="grid gap-4 items-start xl:grid-cols-5">
                 {kanbanColumns.map((column) => {
                   const columnTasks = filteredTasks.filter((task) => task.status === column);
                   return (
-                    <div key={column} className="flex flex-col rounded-[28px] border border-[var(--color-border-soft)] bg-[var(--color-surface-soft)]/50 p-4 shadow-[inset_0_2px_10px_rgba(0,0,0,0.02)]">
+                    <div
+                      key={column}
+                      onDragOver={(event) => handleColumnDragOver(event, column)}
+                      onDrop={(event) => handleColumnDrop(event, column)}
+                      className={`flex flex-col rounded-[28px] border p-4 shadow-[inset_0_2px_10px_rgba(0,0,0,0.02)] transition ${
+                        dragOverColumn === column
+                          ? 'border-[var(--color-ink)] bg-white'
+                          : 'border-[var(--color-border-soft)] bg-[var(--color-surface-soft)]/50'
+                      }`}
+                    >
                       <div className="mb-5 flex items-center justify-between px-1">
                         <div className="flex items-center gap-2.5">
                           <div className={`h-2.5 w-2.5 rounded-full ${column === 'completed' ? 'bg-green-500' : column === 'late' ? 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]' : column === 'in_progress' ? 'bg-amber-400' : column === 'canceled' ? 'bg-gray-400' : 'bg-blue-400'}`} />
@@ -274,7 +331,12 @@ export default function Tarefas() {
                             key={task.id}
                             type="button"
                             onClick={() => setSearchParams({ taskId: task.id })}
-                            className="group flex w-full flex-col rounded-[20px] border border-[var(--color-border)] bg-white p-4 text-left transition-all hover:-translate-y-1 hover:border-[var(--color-ink)] hover:shadow-lg focus:outline-none"
+                            draggable
+                            onDragStart={(event) => handleTaskDragStart(event, task.id)}
+                            onDragEnd={handleTaskDragEnd}
+                            className={`group flex w-full flex-col rounded-[20px] border border-[var(--color-border)] bg-white p-4 text-left transition-all hover:-translate-y-1 hover:border-[var(--color-ink)] hover:shadow-lg focus:outline-none ${
+                              draggingTaskId === task.id ? 'cursor-grabbing opacity-50 shadow-lg' : 'cursor-grab'
+                            }`}
                           >
                             <p className="text-[14px] font-semibold text-[var(--color-ink)] transition-colors group-hover:text-[var(--color-accent-ink)] leading-snug">{task.title}</p>
                             
@@ -300,6 +362,7 @@ export default function Tarefas() {
                     </div>
                   );
                 })}
+                </div>
               </div>
             )
           ) : (
@@ -327,7 +390,7 @@ export default function Tarefas() {
                 </div>
                 <div>
                   <h2 className="text-3xl font-medium">{selectedTask.title}</h2>
-                  <p className="mt-2 text-sm text-white/70">{selectedTask.description || 'Sem descricao detalhada.'}</p>
+                  <p className="mt-2 text-sm text-white/70">{selectedTask.description || 'Sem descrição detalhada.'}</p>
                 </div>
                 <div className="grid gap-3 md:grid-cols-2">
                   <div className="rounded-[22px] bg-white/6 p-4">
@@ -337,9 +400,9 @@ export default function Tarefas() {
                   </div>
                   <div className="rounded-[22px] bg-white/6 p-4">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">Vinculos</p>
-                    <p className="mt-2 text-sm text-white/70">Cliente: {clientRecord[selectedTask.clientId ?? '']?.name ?? 'Nao vinculado'}</p>
-                    <p className="mt-1 text-sm text-white/70">Conteudo: {contentRecord[selectedTask.contentId ?? '']?.title ?? 'Nao vinculado'}</p>
-                    <p className="mt-1 text-sm text-white/70">Campanha: {campaignRecord[selectedTask.campaignId ?? '']?.name ?? 'Nao vinculada'}</p>
+                    <p className="mt-2 text-sm text-white/70">Cliente: {clientRecord[selectedTask.clientId ?? '']?.name ?? 'Não vinculado'}</p>
+                    <p className="mt-1 text-sm text-white/70">Conteúdo: {contentRecord[selectedTask.contentId ?? '']?.title ?? 'Não vinculado'}</p>
+                    <p className="mt-1 text-sm text-white/70">Campanha: {campaignRecord[selectedTask.campaignId ?? '']?.name ?? 'Não vinculada'}</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-3">
@@ -363,8 +426,8 @@ export default function Tarefas() {
             </Card>
 
             <Card>
-              <h3 className="text-xl font-medium text-[var(--color-ink)]">Observacoes internas</h3>
-              <p className="mt-3 text-sm leading-6 text-[var(--color-text-muted)]">{selectedTask.notes || 'Sem observacoes registradas.'}</p>
+              <h3 className="text-xl font-medium text-[var(--color-ink)]">Observações internas</h3>
+              <p className="mt-3 text-sm leading-6 text-[var(--color-text-muted)]">{selectedTask.notes || 'Sem observações registradas.'}</p>
             </Card>
 
             <Card>
@@ -379,7 +442,7 @@ export default function Tarefas() {
                 {selectedTask.contentId ? (
                   <button type="button" onClick={() => navigate(`/conteudos/${selectedTask.contentId}`)} className="flex w-full items-center justify-between rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-left transition hover:border-[var(--color-ink)] hover:bg-white">
                     <span className="font-semibold text-[var(--color-ink)]">{contentRecord[selectedTask.contentId]?.title}</span>
-                    <span className="text-sm text-[var(--color-text-muted)]">Abrir conteudo</span>
+                    <span className="text-sm text-[var(--color-text-muted)]">Abrir conteúdo</span>
                   </button>
                 ) : null}
                 {selectedTask.campaignId ? (
@@ -397,7 +460,7 @@ export default function Tarefas() {
       <Modal
         open={modalMode !== null}
         title={modalMode === 'create' ? 'Nova tarefa' : `Editar ${selectedTask?.title ?? 'tarefa'}`}
-        description="Organize demandas internas com prioridade, prazo, responsavel e vinculos com clientes, campanhas e conteudos."
+        description="Organize demandas internas com prioridade, prazo, responsável e vínculos com clientes, campanhas e conteúdos."
         onClose={() => setModalMode(null)}
       >
         <TaskForm

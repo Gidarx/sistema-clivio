@@ -73,7 +73,7 @@ export function ContentForm({ initialValues, users, clients, campaigns, onSubmit
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        <Field label="Titulo">
+        <Field label="Título">
           <Input required value={values.title} onChange={(event) => setValues((current) => ({ ...current, title: event.target.value }))} />
         </Field>
         <Field label="Cliente">
@@ -105,7 +105,7 @@ export function ContentForm({ initialValues, users, clients, campaigns, onSubmit
             ))}
           </Select>
         </Field>
-        <Field label="Tipo de conteudo">
+        <Field label="Tipo de conteúdo">
           <Select value={values.type} onChange={(event) => setValues((current) => ({ ...current, type: event.target.value as ContentFormValues['type'] }))}>
             {Object.entries(CONTENT_TYPE_LABELS).map(([id, label]) => (
               <option key={id} value={id}>
@@ -134,7 +134,7 @@ export function ContentForm({ initialValues, users, clients, campaigns, onSubmit
             onChange={(event) => setValues((current) => ({ ...current, deadline: fromInputDateTimeValue(event.target.value) }))}
           />
         </Field>
-        <Field label="Data prevista de publicacao">
+        <Field label="Data prevista de publicação">
           <Input
             type="datetime-local"
             value={toInputDateTimeValue(values.publishDate)}
@@ -143,9 +143,9 @@ export function ContentForm({ initialValues, users, clients, campaigns, onSubmit
             }
           />
         </Field>
-        <Field label="Responsavel">
+        <Field label="Responsável">
           <Select value={values.assigneeId ?? ''} onChange={(event) => setValues((current) => ({ ...current, assigneeId: event.target.value || undefined }))}>
-            <option value="">Sem responsavel</option>
+            <option value="">Sem responsável</option>
             {users.map((user) => (
               <option key={user.id} value={user.id}>
                 {user.name}
@@ -178,17 +178,17 @@ export function ContentForm({ initialValues, users, clients, campaigns, onSubmit
       <Field label="Briefing">
         <Textarea required value={values.briefing} onChange={(event) => setValues((current) => ({ ...current, briefing: event.target.value }))} />
       </Field>
-      <Field label="Legenda ou descricao">
+      <Field label="Legenda ou descrição">
         <Textarea value={values.caption} onChange={(event) => setValues((current) => ({ ...current, caption: event.target.value }))} />
       </Field>
-      <Field label="Observacoes">
+      <Field label="Observações">
         <Textarea value={values.notes} onChange={(event) => setValues((current) => ({ ...current, notes: event.target.value }))} />
       </Field>
-      <Field label="Links de referencia" hint="Um link por linha.">
+      <Field label="Links de referência" hint="Um link por linha.">
         <Textarea value={linksText} onChange={(event) => setLinksText(event.target.value)} />
       </Field>
 
-      <SubmitBar onCancel={onCancel} isSubmitting={isSubmitting} submitLabel={initialValues ? 'Salvar conteudo' : 'Criar conteudo'} />
+      <SubmitBar onCancel={onCancel} isSubmitting={isSubmitting} submitLabel={initialValues ? 'Salvar conteúdo' : 'Criar conteúdo'} />
     </form>
   );
 }

@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-apple-disable-message-reformatting" />
+    <title>Confirme seu email</title>
+  </head>
+  <body
+    style="
+      margin: 0;
+      padding: 0;
+      background-color: #f6f2eb;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #1f2a36;
+    "
+  >
+    <div
+      style="
+        display: none;
+        max-height: 0;
+        overflow: hidden;
+        opacity: 0;
+        mso-hide: all;
+      "
+    >
+      Confirme seu email para liberar o acesso ao workspace operacional da Social Rise.
+    </div>
+
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #f6f2eb">
+      <tr>
+        <td align="center" style="padding: 32px 16px">
+          <table
+            role="presentation"
+            width="100%"
+            cellspacing="0"
+            cellpadding="0"
+            border="0"
+            style="
+              max-width: 620px;
+              background-color: #fbf7f1;
+              border: 1px solid #d8cec0;
+              border-radius: 28px;
+              overflow: hidden;
+            "
+          >
+            <tr>
+              <td
+                style="
+                  padding: 36px 40px 30px;
+                  background-color: #1f2a36;
+                  background-image: linear-gradient(135deg, #1f2a36 0%, #24384d 58%, #35495f 100%);
+                  color: #f8f3ed;
+                "
+              >
+                <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                  <tr>
+                    <td
+                      style="
+                        display: inline-block;
+                        padding: 8px 14px;
+                        border-radius: 999px;
+                        border: 1px solid rgba(255, 255, 255, 0.18);
+                        background-color: rgba(255, 255, 255, 0.08);
+                        font-size: 11px;
+                        font-weight: 700;
+                        letter-spacing: 0.24em;
+                        text-transform: uppercase;
+                        color: #f8f3ed;
+                      "
+                    >
+                      Social Rise
+                    </td>
+                  </tr>
+                </table>
+
+                <h1
+                  style="
+                    margin: 22px 0 0;
+                    font-size: 34px;
+                    line-height: 1.1;
+                    font-weight: 500;
+                    color: #ffffff;
+                  "
+                >
+                  Confirme seu email
+                </h1>
+
+                <p
+                  style="
+                    margin: 16px 0 0;
+                    max-width: 460px;
+                    font-size: 16px;
+                    line-height: 1.7;
+                    color: rgba(248, 243, 237, 0.82);
+                  "
+                >
+                  Seu workspace operacional está quase pronto. Falta só validar este endereço para liberar o acesso ao painel.
+                </p>
+              </td>
+            </tr>
+
+            <tr>
+              <td style="padding: 34px 40px 28px">
+                <p style="margin: 0; font-size: 15px; line-height: 1.8; color: #4d5a66">
+                  Este convite de acesso foi enviado para
+                  <strong style="color: #1f2a36">{{ .Email }}</strong>.
+                </p>
+
+                <table
+                  role="presentation"
+                  width="100%"
+                  cellspacing="0"
+                  cellpadding="0"
+                  border="0"
+                  style="margin-top: 22px"
+                >
+                  <tr>
+                    <td
+                      style="
+                        border: 1px solid #eadfcf;
+                        border-radius: 22px;
+                        background-color: #fffaf4;
+                        padding: 20px 22px;
+                      "
+                    >
+                      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                        <tr>
+                          <td style="font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #9b765a">
+                            Acesso seguro
+                          </td>
+                        </tr>
+                        <tr>
+                          <td style="padding-top: 10px; font-size: 15px; line-height: 1.7; color: #6b5545">
+                            Use o botão abaixo para confirmar seu cadastro e entrar no sistema com autenticação real.
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                </table>
+
+                <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top: 28px">
+                  <tr>
+                    <td align="center" bgcolor="#d9bb72" style="border-radius: 999px">
+                      <a
+                        href="{{ .ConfirmationURL }}"
+                        style="
+                          display: inline-block;
+                          padding: 16px 28px;
+                          font-size: 15px;
+                          font-weight: 700;
+                          line-height: 1;
+                          color: #172230;
+                          text-decoration: none;
+                        "
+                      >
+                        Confirmar email
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+
+                <p style="margin: 26px 0 0; font-size: 13px; line-height: 1.8; color: #7d8791">
+                  Se o botão não funcionar, copie e cole este link no navegador:
+                </p>
+                <p style="margin: 8px 0 0; font-size: 13px; line-height: 1.8; word-break: break-all">
+                  <a href="{{ .ConfirmationURL }}" style="color: #335c86; text-decoration: underline">{{ .ConfirmationURL }}</a>
+                </p>
+              </td>
+            </tr>
+
+            <tr>
+              <td style="padding: 0 40px 36px">
+                <table
+                  role="presentation"
+                  width="100%"
+                  cellspacing="0"
+                  cellpadding="0"
+                  border="0"
+                  style="
+                    border-top: 1px solid #e8ded1;
+                    padding-top: 22px;
+                  "
+                >
+                  <tr>
+                    <td style="font-size: 12px; line-height: 1.8; color: #7d8791">
+                      Se você não criou esta conta, pode ignorar este email com segurança.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding-top: 8px; font-size: 12px; line-height: 1.8; color: #7d8791">
+                      Workspace operacional para clientes, conteúdos, campanhas, tarefas e calendário editorial.
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

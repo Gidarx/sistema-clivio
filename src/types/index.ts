@@ -8,6 +8,50 @@ export type PriorityLevel = 'low' | 'medium' | 'high' | 'urgent';
 export type ResourceKind = 'file' | 'link';
 export type ResourceCategory = 'briefing' | 'asset' | 'document' | 'reference';
 export type EntityType = 'client' | 'content' | 'campaign' | 'task' | 'resource';
+export type ResourceEntityType = Extract<EntityType, 'client' | 'content' | 'campaign'>;
+export type SortDirection = 'asc' | 'desc';
+export type WorkspaceRole = 'admin' | 'manager' | 'editor' | 'contributor' | 'viewer';
+export type WorkspaceInvitationStatus = 'pending' | 'accepted' | 'revoked' | 'expired';
+export type FileStorageProvider = 'mock' | 'local' | 'supabase' | 's3' | 'cloudinary' | 'external';
+
+export type QueryPagination = {
+  page?: number;
+  pageSize?: number;
+};
+
+export type WorkspaceQuery<TSort extends string = string> = QueryPagination & {
+  search?: string;
+  sortBy?: TSort;
+  sortDirection?: SortDirection;
+  statuses?: string[];
+};
+
+export type QueryResult<T> = {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+export type AuditMetadata = {
+  version?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  createdById?: string;
+  updatedById?: string;
+  archivedAt?: string;
+  archivedById?: string;
+};
+
+export type FileAsset = {
+  storageProvider?: FileStorageProvider;
+  bucketName?: string;
+  storageKey?: string;
+  fileName?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  previewUrl?: string;
+};
 
 export type User = {
   id: string;
@@ -17,7 +61,47 @@ export type User = {
   role: string;
 };
 
-export type Client = {
+export type Workspace = AuditMetadata & {
+  id: string;
+  name: string;
+  slug: string;
+};
+
+export type WorkspaceMembership = AuditMetadata & {
+  id: string;
+  workspaceId: string;
+  userId: string;
+  role: WorkspaceRole;
+  joinedAt: string;
+};
+
+export type WorkspaceAccessSummary = {
+  workspace: Workspace;
+  membership: WorkspaceMembership;
+};
+
+export type WorkspaceInvitation = AuditMetadata & {
+  id: string;
+  workspaceId: string;
+  email: string;
+  role: WorkspaceRole;
+  status: WorkspaceInvitationStatus;
+  invitedAt: string;
+  expiresAt?: string;
+  invitedById?: string;
+  acceptedAt?: string;
+  acceptedById?: string;
+  revokedAt?: string;
+  workspaceName?: string;
+  workspaceSlug?: string;
+  invitedByName?: string;
+};
+
+type WorkspaceScopedEntity = {
+  workspaceId: string;
+};
+
+export type Client = WorkspaceScopedEntity & AuditMetadata & {
   id: string;
   name: string;
   avatarUrl?: string;
@@ -36,7 +120,7 @@ export type Client = {
   ownerId?: string;
 };
 
-export type Content = {
+export type Content = WorkspaceScopedEntity & AuditMetadata & {
   id: string;
   title: string;
   clientId: string;
@@ -57,7 +141,7 @@ export type Content = {
   updatedAt: string;
 };
 
-export type Campaign = {
+export type Campaign = WorkspaceScopedEntity & AuditMetadata & {
   id: string;
   name: string;
   clientId: string;
@@ -70,7 +154,7 @@ export type Campaign = {
   notes: string;
 };
 
-export type Task = {
+export type Task = WorkspaceScopedEntity & AuditMetadata & {
   id: string;
   title: string;
   clientId?: string;
@@ -83,21 +167,24 @@ export type Task = {
   status: TaskStatus;
   notes: string;
   createdAt: string;
+  updatedAt?: string;
 };
 
-export type Resource = {
+export type Resource = WorkspaceScopedEntity & AuditMetadata & {
   id: string;
   name: string;
   url: string;
   kind: ResourceKind;
   category: ResourceCategory;
-  entityType: Extract<EntityType, 'client' | 'content' | 'campaign'>;
+  entityType: ResourceEntityType;
   entityId: string;
   createdAt: string;
+  updatedAt?: string;
   addedById?: string;
+  file?: FileAsset;
 };
 
-export type Activity = {
+export type Activity = WorkspaceScopedEntity & {
   id: string;
   type:
     | 'client_created'
@@ -136,6 +223,8 @@ export type WorkspaceSettings = {
 };
 
 export type WorkspaceState = {
+  workspace: Workspace | null;
+  memberships: WorkspaceMembership[];
   users: User[];
   clients: Client[];
   contents: Content[];
@@ -154,8 +243,84 @@ export type Toast = {
   tone: ToastTone;
 };
 
-export type ClientFormValues = Omit<Client, 'id'>;
-export type ContentFormValues = Omit<Content, 'id' | 'createdAt' | 'updatedAt'>;
-export type CampaignFormValues = Omit<Campaign, 'id'>;
-export type TaskFormValues = Omit<Task, 'id' | 'createdAt'>;
-export type ResourceFormValues = Omit<Resource, 'id' | 'createdAt'>;
+export type ClientFormValues = {
+  name: string;
+  avatarUrl?: string;
+  niche: string;
+  description: string;
+  plan: string;
+  status: ClientStatus;
+  primaryContact: string;
+  phone: string;
+  email: string;
+  socials: Partial<Record<SocialChannel, string>>;
+  notes: string;
+  startDate: string;
+  nextDelivery?: string;
+  monthlyContentQuota: number;
+  ownerId?: string;
+};
+
+export type ContentFormValues = {
+  title: string;
+  clientId: string;
+  campaignId?: string;
+  type: ContentType;
+  channel: SocialChannel;
+  format: string;
+  briefing: string;
+  caption: string;
+  deadline: string;
+  publishDate?: string;
+  assigneeId?: string;
+  priority: PriorityLevel;
+  status: ContentStatus;
+  notes: string;
+  referenceLinks: string[];
+};
+
+export type CampaignFormValues = {
+  name: string;
+  clientId: string;
+  description: string;
+  objective: string;
+  startDate: string;
+  endDate: string;
+  status: CampaignStatus;
+  assigneeId?: string;
+  notes: string;
+};
+
+export type TaskFormValues = {
+  title: string;
+  clientId?: string;
+  contentId?: string;
+  campaignId?: string;
+  description: string;
+  assigneeId?: string;
+  priority: PriorityLevel;
+  deadline: string;
+  status: TaskStatus;
+  notes: string;
+};
+
+export type ResourceFormValues = {
+  name: string;
+  url: string;
+  kind: ResourceKind;
+  category: ResourceCategory;
+  entityType: ResourceEntityType;
+  entityId: string;
+  addedById?: string;
+  file?: FileAsset;
+  uploadFile?: File | null;
+};
+
+export type WorkspaceFormValues = {
+  name: string;
+};
+
+export type WorkspaceInvitationFormValues = {
+  email: string;
+  role: WorkspaceRole;
+};

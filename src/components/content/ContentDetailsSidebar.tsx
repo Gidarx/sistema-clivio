@@ -1,5 +1,7 @@
 import React from 'react';
 import { Activity, Content, Resource, Task, User } from '../../types';
+import { getResourceDisplayLocation } from '../../data/supabase/resourceStorage';
+import { useAppContext } from '../../context/AppContext';
 import { Badge } from '../ui/Badge';
 import { Card } from '../ui/Card';
 import {
@@ -53,6 +55,8 @@ export function ContentDetailsSidebar({
   onDuplicate,
   onArchive,
 }: ContentDetailsSidebarProps) {
+  const { openResource } = useAppContext();
+
   return (
     <div className="space-y-5">
       <Card className="bg-[var(--color-ink)] text-white">
@@ -75,7 +79,7 @@ export function ContentDetailsSidebar({
               <p className="mt-1 text-sm text-white/65">{formatRelativeDeadline(content.deadline)}</p>
             </div>
             <div className="rounded-[22px] bg-white/6 p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">Publicacao</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">Publicação</p>
               <p className="mt-2 text-lg font-medium">{formatDateTime(content.publishDate)}</p>
               <p className="mt-1 text-sm text-white/65">Campanha: {campaignName ?? 'Sem campanha'}</p>
             </div>
@@ -87,7 +91,7 @@ export function ContentDetailsSidebar({
               onClick={onEdit}
               className="rounded-full bg-white px-4 py-2.5 text-sm font-medium text-[var(--color-ink)] transition hover:bg-white/90"
             >
-              Editar conteudo
+              Editar conteúdo
             </button>
             <button
               type="button"
@@ -115,21 +119,21 @@ export function ContentDetailsSidebar({
       </Card>
 
       <Card>
-        <h3 className="text-xl font-medium text-[var(--color-ink)]">Legenda e observacoes</h3>
+        <h3 className="text-xl font-medium text-[var(--color-ink)]">Legenda e observações</h3>
         <div className="mt-4 space-y-4">
           <div className="rounded-[22px] bg-[var(--color-surface-soft)] p-4">
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Legenda</p>
             <p className="mt-2 text-sm leading-6 text-[var(--color-text-muted)]">{content.caption || 'Sem legenda preenchida.'}</p>
           </div>
           <div className="rounded-[22px] bg-[var(--color-surface-soft)] p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Observacoes</p>
-            <p className="mt-2 text-sm leading-6 text-[var(--color-text-muted)]">{content.notes || 'Sem observacoes internas.'}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Observações</p>
+            <p className="mt-2 text-sm leading-6 text-[var(--color-text-muted)]">{content.notes || 'Sem observações internas.'}</p>
           </div>
         </div>
       </Card>
 
       <Card>
-        <h3 className="text-xl font-medium text-[var(--color-ink)]">Referencias e anexos</h3>
+        <h3 className="text-xl font-medium text-[var(--color-ink)]">Referências e anexos</h3>
         <div className="mt-4 space-y-3">
           {content.referenceLinks.map((link) => (
             <a key={link} href={link} target="_blank" rel="noreferrer" className="block rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4 transition hover:border-[var(--color-ink)] hover:bg-white">
@@ -137,12 +141,18 @@ export function ContentDetailsSidebar({
             </a>
           ))}
           {detailsResources.map((resource) => (
-            <a key={resource.id} href={resource.url} target="_blank" rel="noreferrer" className="block rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4 transition hover:border-[var(--color-ink)] hover:bg-white">
+            <button
+              key={resource.id}
+              type="button"
+              onClick={() => void openResource(resource)}
+              className="block w-full rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4 text-left transition hover:border-[var(--color-ink)] hover:bg-white"
+            >
               <p className="font-medium text-[var(--color-ink)]">{resource.name}</p>
               <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-                {RESOURCE_KIND_LABELS[resource.kind]} | {RESOURCE_CATEGORY_LABELS[resource.category]} | {formatDate(resource.createdAt)}
+                {RESOURCE_KIND_LABELS[resource.kind]} | {RESOURCE_CATEGORY_LABELS[resource.category]} | {formatDate(resource.createdAt)} |{' '}
+                {getResourceDisplayLocation(resource)}
               </p>
-            </a>
+            </button>
           ))}
           {!content.referenceLinks.length && !detailsResources.length ? (
             <p className="text-sm text-[var(--color-text-muted)]">Nenhum link ou anexo registrado.</p>
@@ -159,7 +169,7 @@ export function ContentDetailsSidebar({
                 <div>
                   <p className="font-semibold text-[var(--color-ink)]">{task.title}</p>
                   <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-                    Prazo {formatDateTime(task.deadline)} | {userRecord[task.assigneeId ?? '']?.name ?? 'Sem responsavel'}
+                    Prazo {formatDateTime(task.deadline)} | {userRecord[task.assigneeId ?? '']?.name ?? 'Sem responsável'}
                   </p>
                 </div>
                 <Badge tone={getTaskTone(task.status)}>{TASK_STATUS_LABELS[task.status]}</Badge>
@@ -171,7 +181,7 @@ export function ContentDetailsSidebar({
       </Card>
 
       <Card>
-        <h3 className="text-xl font-medium text-[var(--color-ink)]">Historico do conteudo</h3>
+        <h3 className="text-xl font-medium text-[var(--color-ink)]">Histórico do conteúdo</h3>
         <div className="mt-4 space-y-3">
           {contentActivities.map((activity) => (
             <div key={activity.id} className="rounded-[22px] border border-dashed border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4">
@@ -184,7 +194,7 @@ export function ContentDetailsSidebar({
               </div>
             </div>
           ))}
-          {!contentActivities.length ? <p className="text-sm text-[var(--color-text-muted)]">Sem historico registrado para este conteudo.</p> : null}
+          {!contentActivities.length ? <p className="text-sm text-[var(--color-text-muted)]">Sem histórico registrado para este conteúdo.</p> : null}
         </div>
       </Card>
     </div>

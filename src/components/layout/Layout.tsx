@@ -1,51 +1,58 @@
-import React from 'react';
-import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { Bell, Settings, User } from 'lucide-react';
+import React, { Suspense } from 'react';
+import { Outlet, NavLink } from 'react-router-dom';
+import { Bell, LogOut, Settings } from 'lucide-react';
 import { HeaderWeatherCard } from './HeaderWeatherCard';
+import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 import { useAppContext } from '../../context/AppContext';
-import { getInitials } from '../../utils/format';
+import { useAuthContext } from '../../context/AuthContext';
 import { ToastViewport } from '../ui/ToastViewport';
+import { RouteLoadingState } from '../ui/RouteLoadingState';
 
 const navItems = [
   { name: 'Dashboard', path: '/' },
   { name: 'Clientes', path: '/clientes' },
-  { name: 'Conteudos', path: '/conteudos' },
+  { name: 'Conteúdos', path: '/conteudos' },
   { name: 'Campanhas', path: '/campanhas' },
   { name: 'Tarefas', path: '/tarefas' },
-  { name: 'Calendario', path: '/calendario' },
+  { name: 'Calendário', path: '/calendario' },
   { name: 'Arquivos', path: '/arquivos' },
-  { name: 'Configuracoes', path: '/configuracoes' },
 ];
 
 export function Layout() {
-  const navigate = useNavigate();
-  const { state, toasts, dismissToast } = useAppContext();
-
-  const currentUser = state.users[0];
+  const { toasts, dismissToast, notify } = useAppContext();
+  const { isEnabled, signOut } = useAuthContext();
   const headerControlClass =
     'border border-[var(--header-shell-border)] bg-[var(--header-control-bg)] text-[var(--color-ink)] shadow-sm backdrop-blur-sm transition-colors hover:bg-[var(--header-control-hover-bg)]';
+
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+    } catch {
+      notify('Não foi possível encerrar a sessão.', 'error');
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[var(--color-bg-base)] via-[var(--color-bg-warm)] to-[var(--color-bg-glow)] p-6 font-sans text-[var(--color-ink)] selection:bg-[var(--color-accent)] selection:text-black">
       <div className="mx-auto max-w-[1600px] space-y-8">
-        <header className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex items-center space-x-6">
-            <div className="shrink-0">
-              <img src="/logo.png" alt="Logo" className="h-12 w-auto object-contain" />
-            </div>
+        <header className="flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex items-center">
+            <NavLink to="/" className="shrink-0 transition-transform hover:scale-105 active:scale-95">
+              <img src="/logo.png" alt="Logo" className="h-10 w-auto object-contain xl:h-12" />
+            </NavLink>
           </div>
 
-          <nav className="hidden items-center space-x-1 overflow-x-auto rounded-full border border-[var(--header-shell-border)] bg-[var(--header-shell-bg)] p-1.5 shadow-sm backdrop-blur-md lg:flex">
+          <nav className="hidden items-center space-x-2 lg:flex">
             {navItems.map((item) => (
               <NavLink
                 key={item.path}
                 to={item.path}
                 end={item.path === '/'}
                 className={({ isActive }) =>
-                  `rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                  `flex h-[46px] items-center justify-center rounded-full px-5 text-[13px] font-bold tracking-tight transition-all duration-300 ${
                     isActive
-                      ? 'bg-[var(--header-item-active-bg)] text-[var(--header-item-active-text)] shadow-[0_10px_24px_rgba(23,34,48,0.16)]'
-                      : 'text-[var(--header-item-text)] hover:bg-[var(--header-item-hover-bg)] hover:text-[var(--color-ink)]'
+                      ? 'bg-[var(--header-item-active-bg)] text-[var(--header-item-active-text)] shadow-[0_10px_20px_rgba(23,34,48,0.16)]'
+                      : `${headerControlClass} active:scale-95`
                   }`
                 }
               >
@@ -54,38 +61,40 @@ export function Layout() {
             ))}
           </nav>
 
-          <div className="flex flex-wrap items-center justify-end gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-3 lg:flex-nowrap">
             <HeaderWeatherCard />
-            <NavLink
-              to="/configuracoes"
-              className={`flex h-10 w-10 items-center justify-center rounded-full ${headerControlClass}`}
-              aria-label="Ajustes"
-            >
-              <Settings className="h-4 w-4" />
-            </NavLink>
-            <button className={`relative rounded-full p-2.5 ${headerControlClass}`}>
-              <Bell className="h-4 w-4" />
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full border border-white bg-[var(--color-accent)]" />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/configuracoes')}
-              className={`flex h-10 w-10 items-center justify-center overflow-hidden rounded-full ${headerControlClass}`}
-            >
-              {currentUser?.avatarUrl ? (
-                <img src={currentUser.avatarUrl} alt={currentUser.name} className="h-full w-full object-cover" />
-              ) : (
-                <>
-                  <User className="h-4 w-4" />
-                  <span className="sr-only">{getInitials(currentUser?.name ?? 'SM')}</span>
-                </>
+            
+            <div className="flex items-center gap-2 border-l border-[var(--color-border)] pl-3">
+              <WorkspaceSwitcher />
+              <NavLink
+                to="/configuracoes"
+                className={`flex h-[46px] w-[46px] items-center justify-center rounded-full ${headerControlClass}`}
+                aria-label="Ajustes"
+              >
+                <Settings className="h-[18px] w-[18px]" />
+              </NavLink>
+              <button className={`relative flex h-[46px] w-[46px] items-center justify-center rounded-full ${headerControlClass}`}>
+                <Bell className="h-[18px] w-[18px]" />
+                <span className="absolute right-3.5 top-3.5 h-2 w-2 rounded-full border-2 border-white bg-[var(--color-accent)] animate-pulse" />
+              </button>
+              {isEnabled && (
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className={`flex h-[46px] w-[46px] items-center justify-center rounded-full border border-[var(--color-danger-border)] bg-white text-[var(--color-danger-ink)] shadow-sm transition-all hover:bg-[var(--color-danger-soft)] active:scale-95`}
+                  aria-label="Sair"
+                >
+                  <LogOut className="h-[18px] w-[18px]" />
+                </button>
               )}
-            </button>
+            </div>
           </div>
         </header>
 
         <main className="w-full">
-          <Outlet />
+          <Suspense fallback={<RouteLoadingState />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 

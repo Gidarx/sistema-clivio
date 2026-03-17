@@ -82,7 +82,7 @@ export default function Campanhas() {
           <OperationalHero
             eyebrow="Roadmap de campanhas"
             title="Campanhas"
-            description="Visualize janelas ativas, planejamentos futuros e ciclos encerrados em uma leitura temporal, sem cair em um layout de cards generico."
+            description="Visualize janelas ativas, planejamentos futuros e ciclos encerrados em uma leitura temporal, sem cair em um layout de cards genérico."
             action={
               <button
                 type="button"
@@ -97,12 +97,12 @@ export default function Campanhas() {
               {
                 label: 'Ativas',
                 value: activeTotal,
-                description: 'Campanhas em janela de publicacao ou captacao de tracao.',
+                description: 'Campanhas em janela de publicação ou captação de tração.',
               },
               {
                 label: 'Planejamento',
                 value: planningTotal,
-                description: 'Kickoff, pauta, conceito e assets em preparacao.',
+                description: 'Kickoff, pauta, conceito e assets em preparação.',
                 tone: 'accent',
               },
               {
@@ -123,7 +123,7 @@ export default function Campanhas() {
                 <input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Buscar por nome, descricao ou objetivo"
+                  placeholder="Buscar por nome, descrição ou objetivo"
                   className="w-full rounded-full border border-[var(--color-border)] bg-[var(--color-surface-soft)] py-3 pl-11 pr-4 text-sm outline-none transition focus:border-[var(--color-ink)]"
                 />
               </label>
@@ -144,10 +144,10 @@ export default function Campanhas() {
                 ))}
               </select>
               <select value={periodFilter} onChange={(event) => setPeriodFilter(event.target.value as typeof periodFilter)} className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface-soft)] px-4 py-3 text-sm outline-none transition focus:border-[var(--color-ink)]">
-                <option value="all">Todos os periodos</option>
+                <option value="all">Todos os períodos</option>
                 <option value="current">Em andamento</option>
                 <option value="future">Futuras</option>
-                <option value="completed">Concluidas</option>
+                <option value="completed">Concluídas</option>
               </select>
             </div>
           </div>
@@ -160,7 +160,7 @@ export default function Campanhas() {
                   <div key={campaign.id} className="group relative overflow-hidden rounded-[28px] border border-[var(--color-border-soft)] bg-white p-6 shadow-sm transition-all hover:-translate-y-1 hover:border-[var(--color-ink)] hover:shadow-lg">
                     <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:gap-8">
                       <div className="flex w-full min-w-[140px] shrink-0 flex-col justify-center rounded-[20px] bg-[var(--color-surface-soft)]/50 p-4 text-center border border-[var(--color-border-soft)]/50 lg:w-[150px]">
-                        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-text-muted)] opacity-80">Periodo</p>
+                        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-text-muted)] opacity-80">Período</p>
                         <p className="mt-2.5 font-semibold text-[13px] text-[var(--color-ink)]">{formatDate(campaign.startDate)}</p>
                         <div className="my-1.5 flex justify-center">
                            <div className="h-4 w-px bg-[var(--color-border-soft)]" />
@@ -174,22 +174,22 @@ export default function Campanhas() {
                           <Badge tone={getStatusTone(campaign.status)}>{CAMPAIGN_STATUS_LABELS[campaign.status]}</Badge>
                         </div>
                         <p className="mt-2 text-[13px] font-medium text-[var(--color-ink)] opacity-70">{clientRecord[campaign.clientId]?.name ?? 'Cliente removido'}</p>
-                        <p className="mt-3.5 line-clamp-2 text-sm leading-relaxed text-[var(--color-text-muted)]">{campaign.description || 'Sem descricao cadastrada.'}</p>
+                        <p className="mt-3.5 line-clamp-2 text-sm leading-relaxed text-[var(--color-text-muted)]">{campaign.description || 'Sem descrição cadastrada.'}</p>
                       </div>
 
                       <div className="flex w-full shrink-0 flex-col gap-4 border-t border-dashed border-[var(--color-border)] pt-5 lg:w-[240px] lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
                         <div>
                           <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--color-text-muted)] opacity-70">Objetivo</p>
-                          <p className="mt-1 line-clamp-2 text-[13px] font-medium text-[var(--color-ink)] leading-snug">{campaign.objective || 'Nao definido'}</p>
+                          <p className="mt-1 line-clamp-2 text-[13px] font-medium text-[var(--color-ink)] leading-snug">{campaign.objective || 'Não definido'}</p>
                         </div>
                         <div className="flex items-end justify-between gap-4">
                            <div>
-                             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--color-text-muted)] opacity-70">Responsavel</p>
-                             <p className="mt-1 text-[13px] font-medium text-[var(--color-ink)]">{userRecord[campaign.assigneeId ?? '']?.name ?? 'Sem responsavel'}</p>
+                             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--color-text-muted)] opacity-70">Responsável</p>
+                             <p className="mt-1 text-[13px] font-medium text-[var(--color-ink)]">{userRecord[campaign.assigneeId ?? '']?.name ?? 'Sem responsável'}</p>
                            </div>
                            <div className="text-right">
                              <span className="inline-flex h-6 items-center rounded-full bg-[var(--color-surface-soft)] px-2.5 text-[11px] font-bold text-[var(--color-text-muted)]">
-                               {linkedContents.length} conteudos
+                               {linkedContents.length} conteúdos
                              </span>
                            </div>
                         </div>
@@ -218,7 +218,7 @@ export default function Campanhas() {
           ) : (
             <EmptyState
               title="Nenhuma campanha encontrada"
-              description="Crie campanhas para agrupar conteudos por tema, periodo ou objetivo operacional."
+              description="Crie campanhas para agrupar conteúdos por tema, período ou objetivo operacional."
               action={
                 <button type="button" onClick={() => setModalMode('create')} className="rounded-full bg-[var(--color-ink)] px-5 py-3 text-sm font-medium text-white transition hover:bg-black">
                   Criar campanha
@@ -261,7 +261,7 @@ export default function Campanhas() {
               <CalendarDays className="h-5 w-5 text-[var(--color-accent-icon)]" />
             </div>
             <p className="mt-3 text-sm leading-6 text-[var(--color-accent-ink)]">
-              {planningTotal} campanhas estao na fila de kickoff ou em preparacao de pauta, conceito e assets.
+              {planningTotal} campanhas estão na fila de kickoff ou em preparação de pauta, conceito e assets.
             </p>
           </div>
 
@@ -274,16 +274,16 @@ export default function Campanhas() {
                   <h2 className="text-3xl font-medium">{selectedCampaign.name}</h2>
                   <p className="mt-2 text-sm text-white/70">{clientRecord[selectedCampaign.clientId]?.name ?? 'Cliente removido'}</p>
                 </div>
-                <p className="text-sm leading-6 text-white/72">{selectedCampaign.description || 'Sem descricao interna.'}</p>
+                <p className="text-sm leading-6 text-white/72">{selectedCampaign.description || 'Sem descrição interna.'}</p>
                 <div className="grid gap-3 md:grid-cols-2">
                   <div className="rounded-[22px] bg-white/6 p-4">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">Objetivo</p>
-                    <p className="mt-2 text-sm leading-6 text-white/75">{selectedCampaign.objective || 'Nao definido'}</p>
+                    <p className="mt-2 text-sm leading-6 text-white/75">{selectedCampaign.objective || 'Não definido'}</p>
                   </div>
                   <div className="rounded-[22px] bg-white/6 p-4">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">Periodo</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">Período</p>
                     <p className="mt-2 text-sm text-white/75">{formatDateTime(selectedCampaign.startDate)} - {formatDateTime(selectedCampaign.endDate)}</p>
-                    <p className="mt-1 text-sm text-white/75">Responsavel: {userRecord[selectedCampaign.assigneeId ?? '']?.name ?? 'Sem responsavel'}</p>
+                    <p className="mt-1 text-sm text-white/75">Responsável: {userRecord[selectedCampaign.assigneeId ?? '']?.name ?? 'Sem responsável'}</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-3">
@@ -303,7 +303,7 @@ export default function Campanhas() {
               <h3 className="text-xl font-medium text-[var(--color-ink)]">Resumo da campanha</h3>
               <div className="mt-5 grid gap-3 md:grid-cols-3">
                 <div className="rounded-[22px] bg-[var(--color-surface-soft)] p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Conteudos</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Conteúdos</p>
                   <p className="mt-2 text-3xl font-light text-[var(--color-ink)]">{campaignContents.length}</p>
                 </div>
                 <div className="rounded-[22px] bg-[var(--color-surface-soft)] p-4">
@@ -318,7 +318,7 @@ export default function Campanhas() {
             </Card>
 
             <Card>
-              <h3 className="text-xl font-medium text-[var(--color-ink)]">Conteudos da campanha</h3>
+              <h3 className="text-xl font-medium text-[var(--color-ink)]">Conteúdos da campanha</h3>
               <div className="mt-4 space-y-3">
                 {campaignContents.map((content) => (
                   <Link key={content.id} to={`/conteudos/${content.id}`} className="block rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4 transition hover:border-[var(--color-ink)] hover:bg-white">
@@ -333,31 +333,31 @@ export default function Campanhas() {
                     </div>
                   </Link>
                 ))}
-                {!campaignContents.length ? <p className="text-sm text-[var(--color-text-muted)]">Nenhum conteudo vinculado a esta campanha.</p> : null}
+                {!campaignContents.length ? <p className="text-sm text-[var(--color-text-muted)]">Nenhum conteúdo vinculado a esta campanha.</p> : null}
               </div>
             </Card>
 
             <Card>
-              <h3 className="text-xl font-medium text-[var(--color-ink)]">Calendario relacionado</h3>
+              <h3 className="text-xl font-medium text-[var(--color-ink)]">Calendário relacionado</h3>
               <div className="mt-4 space-y-3">
                 {campaignContents.slice(0, 5).map((content) => (
                   <div key={content.id} className="rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4">
                     <div className="flex items-start justify-between gap-4">
                       <div>
                         <p className="font-semibold text-[var(--color-ink)]">{content.title}</p>
-                        <p className="mt-1 text-sm text-[var(--color-text-muted)]">Publicacao {formatDateTime(content.publishDate)}</p>
+                        <p className="mt-1 text-sm text-[var(--color-text-muted)]">Publicação {formatDateTime(content.publishDate)}</p>
                       </div>
                       <span className="text-xs text-[var(--color-text-muted)]">{clientRecord[selectedCampaign.clientId]?.name ?? '--'}</span>
                     </div>
                   </div>
                 ))}
-                {!campaignContents.length ? <p className="text-sm text-[var(--color-text-muted)]">Sem itens para mostrar no calendario da campanha.</p> : null}
+                {!campaignContents.length ? <p className="text-sm text-[var(--color-text-muted)]">Sem itens para mostrar no calendário da campanha.</p> : null}
               </div>
             </Card>
 
             <Card>
-              <h3 className="text-xl font-medium text-[var(--color-ink)]">Historico e observacoes</h3>
-              <p className="mt-2 text-sm leading-6 text-[var(--color-text-muted)]">{selectedCampaign.notes || 'Sem observacoes internas.'}</p>
+              <h3 className="text-xl font-medium text-[var(--color-ink)]">Histórico e observações</h3>
+              <p className="mt-2 text-sm leading-6 text-[var(--color-text-muted)]">{selectedCampaign.notes || 'Sem observações internas.'}</p>
               <div className="mt-4 space-y-3">
                 {campaignActivities.map((activity) => (
                   <div key={activity.id} className="rounded-[22px] border border-dashed border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4">
@@ -370,7 +370,7 @@ export default function Campanhas() {
                     </div>
                   </div>
                 ))}
-                {!campaignActivities.length ? <p className="text-sm text-[var(--color-text-muted)]">Sem historico registrado para esta campanha.</p> : null}
+                {!campaignActivities.length ? <p className="text-sm text-[var(--color-text-muted)]">Sem histórico registrado para esta campanha.</p> : null}
               </div>
             </Card>
             </div>
@@ -402,7 +402,7 @@ export default function Campanhas() {
       <Modal
         open={modalMode !== null}
         title={modalMode === 'create' ? 'Nova campanha' : `Editar ${selectedCampaign?.name ?? 'campanha'}`}
-        description="Agrupe entregas relacionadas por cliente, objetivo e periodo para ganhar previsibilidade no planejamento."
+        description="Agrupe entregas relacionadas por cliente, objetivo e período para ganhar previsibilidade no planejamento."
         onClose={() => setModalMode(null)}
       >
         <CampaignForm

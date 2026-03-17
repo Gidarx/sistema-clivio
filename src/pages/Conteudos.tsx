@@ -132,7 +132,7 @@ function ContentQueueRow({ content, clientName, assigneeName, campaignName, onOp
              </div>
              <div>
                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--color-text-muted)] opacity-70">Ownership</p>
-               <p className="mt-1 text-[13px] font-semibold text-[var(--color-ink)]">{assigneeName ?? 'Sem responsavel'}</p>
+               <p className="mt-1 text-[13px] font-semibold text-[var(--color-ink)]">{assigneeName ?? 'Sem responsável'}</p>
                <p className="mt-0.5 line-clamp-1 text-[11px] font-medium text-[var(--color-text-muted)]">{campaignName ?? 'Sem campanha'}</p>
              </div>
           </div>
@@ -176,7 +176,7 @@ export default function Conteudos() {
   const [assigneeFilter, setAssigneeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<'all' | Content['status']>('all');
   const [deadlineFilter, setDeadlineFilter] = useState<'all' | 'today' | 'week' | 'late'>('all');
-  const [viewMode, setViewMode] = useState<'agenda' | 'pipeline'>('agenda');
+  const [viewMode, setViewMode] = useState<'agenda' | 'pipeline'>('pipeline');
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
   const [timelineAnchor, setTimelineAnchor] = useState(todayKey);
   const [filtersExpanded, setFiltersExpanded] = useState(false);
@@ -292,6 +292,11 @@ export default function Conteudos() {
     [filteredContents],
   );
 
+  const busiestPipelineStage = useMemo(
+    () => pipelineData.slice().sort((left, right) => right.items.length - left.items.length)[0],
+    [pipelineData],
+  );
+
   const activeFilterCount = useMemo(
     () =>
       [
@@ -314,7 +319,7 @@ export default function Conteudos() {
     {
       id: 'focus',
       title: 'Foco imediato',
-      description: 'Atrasados, para hoje ou com urgencia alta.',
+      description: 'Atrasados, para hoje ou com urgência alta.',
       items: focusNow,
       accent: 'bg-white',
       badge: 'red' as const,
@@ -322,7 +327,7 @@ export default function Conteudos() {
     {
       id: 'week',
       title: 'Janela da semana',
-      description: 'Publicacoes e prazos nos proximos 7 dias.',
+      description: 'Publicações e prazos nos próximos 7 dias.',
       items: weekWindow,
       accent: 'bg-white',
       badge: 'amber' as const,
@@ -338,7 +343,7 @@ export default function Conteudos() {
     {
       id: 'published',
       title: 'Publicados recentes',
-      description: 'Historico recente de itens concluidos.',
+      description: 'Histórico recente de itens concluídos.',
       items: recentPublished,
       accent: 'bg-white',
       badge: 'green' as const,
@@ -357,19 +362,11 @@ export default function Conteudos() {
     <div className="space-y-8">
       <OperationalHero
         eyebrow="Mesa editorial"
-        title="Conteudos"
-        description="Organize a operacao por janela editorial, urgencia e ownership sem depender de uma unica coluna longa de cards."
+        title="Conteúdos"
+        description="Priorize a esteira por status e use a agenda semanal como apoio para refinar prazo, urgência e ownership sem perder a leitura operacional."
         action={
           <>
             <div className="flex items-center rounded-full border border-white/10 bg-white/8 p-1">
-              <button
-                type="button"
-                onClick={() => setViewMode('agenda')}
-                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm transition ${viewMode === 'agenda' ? 'bg-white text-[var(--color-ink)]' : 'text-white/70'}`}
-              >
-                <List className="h-4 w-4" />
-                Agenda
-              </button>
               <button
                 type="button"
                 onClick={() => setViewMode('pipeline')}
@@ -378,6 +375,14 @@ export default function Conteudos() {
                 <LayoutGrid className="h-4 w-4" />
                 Pipeline
               </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('agenda')}
+                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm transition ${viewMode === 'agenda' ? 'bg-white text-[var(--color-ink)]' : 'text-white/70'}`}
+              >
+                <List className="h-4 w-4" />
+                Agenda
+              </button>
             </div>
             <button
               type="button"
@@ -385,7 +390,7 @@ export default function Conteudos() {
               className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-medium text-[var(--color-ink)] transition hover:bg-white/90"
             >
               <Plus className="h-4 w-4" />
-              Novo conteudo
+              Novo conteúdo
             </button>
           </>
         }
@@ -393,7 +398,7 @@ export default function Conteudos() {
           {
             label: 'Produção',
             value: inProgress,
-            description: 'Itens em execucao criativa, captura ou edicao.',
+            description: 'Itens em execução criativa, captura ou edição.',
           },
           {
             label: 'Prontos',
@@ -413,7 +418,7 @@ export default function Conteudos() {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Recorte operacional</p>
-                <h2 className="mt-2 text-2xl font-light text-[var(--color-text-muted)]">{filteredContents.length} conteudos</h2>
+                <h2 className="mt-2 text-2xl font-light text-[var(--color-text-muted)]">{filteredContents.length} conteúdos</h2>
               </div>
               <Clock3 className="h-5 w-5 text-[var(--color-text-muted)]" />
             </div>
@@ -423,9 +428,15 @@ export default function Conteudos() {
                 <p className="mt-1">{activeFilterCount ? `${activeFilterCount} filtros aplicados` : 'Sem filtros extras ativos'}</p>
               </div>
               <div className="rounded-[20px] bg-white/55 px-4 py-3">
-                <p className="font-medium text-[var(--color-text-muted)]">Dia em foco</p>
-                <p className="mt-1 capitalize">{formatSpotlightHeading(spotlightDate)}</p>
-                <p className="mt-1 text-xs">{spotlightContents.length} itens no radar para este dia</p>
+                <p className="font-medium text-[var(--color-text-muted)]">Etapa dominante</p>
+                {busiestPipelineStage ? (
+                  <>
+                    <p className="mt-1">{CONTENT_STATUS_LABELS[busiestPipelineStage.status]}</p>
+                    <p className="mt-1 text-xs">{busiestPipelineStage.items.length} itens concentrados nesta fase</p>
+                  </>
+                ) : (
+                  <p className="mt-1">Nenhuma etapa carregada no recorte atual</p>
+                )}
               </div>
               <div className="rounded-[20px] bg-white/55 px-4 py-3">
                 <p className="font-medium text-[var(--color-text-muted)]">Proximo slot</p>
@@ -451,7 +462,7 @@ export default function Conteudos() {
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Titulo, briefing, legenda ou observacoes"
+                placeholder="Título, briefing, legenda ou observações"
                 className="w-full rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] py-3 pl-11 pr-4 text-sm outline-none transition focus:border-[var(--color-ink)]"
               />
             </label>
@@ -548,78 +559,144 @@ export default function Conteudos() {
         </div>
       </Card>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <Card className="overflow-hidden p-0">
-          <div className="flex flex-col gap-4 border-b border-[var(--color-border)] px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Semana editorial</p>
-              <h2 className="mt-2 text-2xl font-light text-[var(--color-ink)]">{formatSpotlightHeading(spotlightDate)}</h2>
-              <p className="mt-1 text-sm text-[var(--color-text-muted)]">Selecione o dia para reorganizar a agenda e o spotlight da operacao.</p>
+      {viewMode === 'pipeline' ? (
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <Card className="overflow-hidden p-0">
+            <div className="flex flex-col gap-4 border-b border-[var(--color-border)] px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Pipeline editorial</p>
+                <h2 className="mt-2 text-2xl font-light text-[var(--color-ink)]">Esteira principal por status</h2>
+                <p className="mt-1 text-sm text-[var(--color-text-muted)]">Leia a operação pela fase de execução e use cada cartão como atalho para refinar o recorte.</p>
+              </div>
+              <Badge tone="slate">{filteredContents.length} itens no fluxo</Badge>
             </div>
-            <Badge tone="slate">{spotlightContents.length} itens no dia</Badge>
-          </div>
 
-          <div className="overflow-x-auto px-6 py-5">
-            <div className="grid min-w-[920px] grid-cols-7 gap-3">
-              {timelineDays.map((day) => {
-                const dayKey = createDayKey(day);
-                const dayItems = timelineMap[dayKey] ?? [];
-                const isActive = dayKey === timelineAnchor;
+            <div className="grid gap-3 px-6 py-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+              {pipelineData.map((column) => (
+                <button
+                  key={column.status}
+                  type="button"
+                  onClick={() => setStatusFilter((current) => (current === column.status ? 'all' : column.status))}
+                  className={`rounded-[24px] border px-4 py-4 text-left transition ${
+                    statusFilter === column.status
+                      ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-white'
+                      : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-white'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <p className={`text-[11px] font-semibold uppercase tracking-[0.18em] ${statusFilter === column.status ? 'text-white/60' : 'text-[var(--color-text-muted)]'}`}>
+                      {CONTENT_STATUS_LABELS[column.status]}
+                    </p>
+                    <span className={`text-xs ${statusFilter === column.status ? 'text-white/72' : 'text-[var(--color-text-muted)]'}`}>{column.items.length}</span>
+                  </div>
+                  <p className={`mt-3 text-3xl font-light ${statusFilter === column.status ? 'text-white' : 'text-[var(--color-ink)]'}`}>{column.items.length}</p>
+                  <p className={`mt-2 line-clamp-2 text-xs leading-5 ${statusFilter === column.status ? 'text-white/72' : 'text-[var(--color-text-muted)]'}`}>
+                    {column.items[0]?.title ?? 'Nenhum item nesta etapa agora.'}
+                  </p>
+                </button>
+              ))}
+            </div>
+          </Card>
 
-                return (
-                  <button
-                    key={dayKey}
-                    type="button"
-                    onClick={() => setTimelineAnchor(dayKey)}
-                    className={`min-h-[132px] rounded-[24px] border px-4 py-4 text-left transition ${isActive ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-white' : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-white'}`}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className={`text-[11px] font-semibold uppercase tracking-[0.16em] ${isActive ? 'text-white/55' : 'text-[var(--color-text-muted)]'}`}>{formatTimelineWeekday(day)}</p>
-                        <p className={`mt-1 font-medium ${isActive ? 'text-white' : 'text-[var(--color-ink)]'}`}>{formatTimelineDate(day)}</p>
-                      </div>
-                      <span className={`text-xs ${isActive ? 'text-white/75' : 'text-[var(--color-text-muted)]'}`}>{dayItems.length}</span>
-                    </div>
-                    <div className="mt-6 space-y-2">
-                      {dayItems.slice(0, 2).map((content) => (
-                        <div key={content.id} className={`truncate rounded-full px-3 py-1 text-xs ${isActive ? 'bg-white/10 text-white' : 'bg-white text-[var(--color-text-muted)]'}`}>
-                          {content.title}
+          <Card>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg font-medium text-[var(--color-ink)]">Ritmo imediato</h2>
+              <CalendarDays className="h-5 w-5 text-[var(--color-text-muted)]" />
+            </div>
+            <div className="mt-4 space-y-3">
+              <div className="rounded-[22px] bg-[var(--color-surface)] px-4 py-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Próxima entrega</p>
+                {nextOperationalContent ? (
+                  <>
+                    <p className="mt-2 font-medium text-[var(--color-ink)]">{nextOperationalContent.title}</p>
+                    <p className="mt-1 text-xs text-[var(--color-text-muted)]">{formatDateTime(nextOperationalContent.publishDate ?? nextOperationalContent.deadline)}</p>
+                  </>
+                ) : (
+                  <p className="mt-2 text-sm text-[var(--color-text-muted)]">Nenhum slot operacional neste recorte.</p>
+                )}
+              </div>
+              <div className="rounded-[22px] bg-[var(--color-surface)] px-4 py-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Dia em apoio</p>
+                <p className="mt-2 capitalize font-medium text-[var(--color-ink)]">{formatSpotlightHeading(spotlightDate)}</p>
+                <p className="mt-1 text-xs text-[var(--color-text-muted)]">{spotlightContents.length} itens mapeados para esta data</p>
+              </div>
+            </div>
+          </Card>
+        </div>
+      ) : (
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <Card className="overflow-hidden p-0">
+            <div className="flex flex-col gap-4 border-b border-[var(--color-border)] px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Semana editorial</p>
+                <h2 className="mt-2 text-2xl font-light text-[var(--color-ink)]">{formatSpotlightHeading(spotlightDate)}</h2>
+                <p className="mt-1 text-sm text-[var(--color-text-muted)]">Selecione o dia para reorganizar a agenda e o spotlight da operação.</p>
+              </div>
+              <Badge tone="slate">{spotlightContents.length} itens no dia</Badge>
+            </div>
+
+            <div className="overflow-x-auto px-6 py-5">
+              <div className="grid min-w-[920px] grid-cols-7 gap-3">
+                {timelineDays.map((day) => {
+                  const dayKey = createDayKey(day);
+                  const dayItems = timelineMap[dayKey] ?? [];
+                  const isActive = dayKey === timelineAnchor;
+
+                  return (
+                    <button
+                      key={dayKey}
+                      type="button"
+                      onClick={() => setTimelineAnchor(dayKey)}
+                      className={`min-h-[132px] rounded-[24px] border px-4 py-4 text-left transition ${isActive ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-white' : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-white'}`}
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <p className={`text-[11px] font-semibold uppercase tracking-[0.16em] ${isActive ? 'text-white/55' : 'text-[var(--color-text-muted)]'}`}>{formatTimelineWeekday(day)}</p>
+                          <p className={`mt-1 font-medium ${isActive ? 'text-white' : 'text-[var(--color-ink)]'}`}>{formatTimelineDate(day)}</p>
                         </div>
-                      ))}
-                      {!dayItems.length ? <p className={`text-xs ${isActive ? 'text-white/55' : 'text-[var(--color-text-muted)]'}`}>Sem itens</p> : null}
-                    </div>
-                  </button>
-                );
-              })}
+                        <span className={`text-xs ${isActive ? 'text-white/75' : 'text-[var(--color-text-muted)]'}`}>{dayItems.length}</span>
+                      </div>
+                      <div className="mt-6 space-y-2">
+                        {dayItems.slice(0, 2).map((content) => (
+                          <div key={content.id} className={`truncate rounded-full px-3 py-1 text-xs ${isActive ? 'bg-white/10 text-white' : 'bg-white text-[var(--color-text-muted)]'}`}>
+                            {content.title}
+                          </div>
+                        ))}
+                        {!dayItems.length ? <p className={`text-xs ${isActive ? 'text-white/55' : 'text-[var(--color-text-muted)]'}`}>Sem itens</p> : null}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        </Card>
+          </Card>
 
-        <Card>
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-lg font-medium text-[var(--color-ink)]">Resumo do dia</h2>
-            <CalendarDays className="h-5 w-5 text-[var(--color-text-muted)]" />
-          </div>
-          <p className="mt-3 text-sm text-[var(--color-text-muted)]">{formatSpotlightHeading(spotlightDate)}</p>
-          <div className="mt-4 space-y-3">
-            {spotlightContents.slice(0, 4).map((content) => (
-              <button
-                key={content.id}
-                type="button"
-                onClick={() => navigate(`/conteudos/${content.id}`)}
-                className="flex w-full items-center justify-between rounded-[22px] bg-[var(--color-surface)] px-4 py-3 text-left transition hover:bg-[var(--color-surface)]"
-              >
-                <div>
-                  <p className="font-medium text-[var(--color-ink)]">{content.title}</p>
-                  <p className="mt-1 text-xs text-[var(--color-text-muted)]">{formatDateTime(content.publishDate ?? content.deadline)}</p>
-                </div>
-                <Badge tone={getStatusTone(content.status)}>{CONTENT_STATUS_LABELS[content.status]}</Badge>
-              </button>
-            ))}
-            {!spotlightContents.length ? <p className="text-sm text-[var(--color-text-muted)]">Nenhum conteudo previsto para o dia selecionado.</p> : null}
-          </div>
-        </Card>
-      </div>
+          <Card>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg font-medium text-[var(--color-ink)]">Resumo do dia</h2>
+              <CalendarDays className="h-5 w-5 text-[var(--color-text-muted)]" />
+            </div>
+            <p className="mt-3 text-sm text-[var(--color-text-muted)]">{formatSpotlightHeading(spotlightDate)}</p>
+            <div className="mt-4 space-y-3">
+              {spotlightContents.slice(0, 4).map((content) => (
+                <button
+                  key={content.id}
+                  type="button"
+                  onClick={() => navigate(`/conteudos/${content.id}`)}
+                  className="flex w-full items-center justify-between rounded-[22px] bg-[var(--color-surface)] px-4 py-3 text-left transition hover:bg-[var(--color-surface)]"
+                >
+                  <div>
+                    <p className="font-medium text-[var(--color-ink)]">{content.title}</p>
+                    <p className="mt-1 text-xs text-[var(--color-text-muted)]">{formatDateTime(content.publishDate ?? content.deadline)}</p>
+                  </div>
+                  <Badge tone={getStatusTone(content.status)}>{CONTENT_STATUS_LABELS[content.status]}</Badge>
+                </button>
+              ))}
+              {!spotlightContents.length ? <p className="text-sm text-[var(--color-text-muted)]">Nenhum conteúdo previsto para o dia selecionado.</p> : null}
+            </div>
+          </Card>
+        </div>
+      )}
 
       <div className="space-y-6">
         <div className="space-y-6">
@@ -631,7 +708,7 @@ export default function Conteudos() {
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-text-muted)] opacity-80">Dia em destaque</p>
                       <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[var(--color-ink)] capitalize">{formatSpotlightHeading(spotlightDate)}</h2>
-                      <p className="mt-1.5 text-[13px] font-medium text-[var(--color-text-muted)]">Leitura rapida do dia selecionado na linha semanal, com foco em horario, ownership e campanha.</p>
+                      <p className="mt-1.5 text-[13px] font-medium text-[var(--color-text-muted)]">Leitura rápida do dia selecionado na linha semanal, com foco em horário, ownership e campanha.</p>
                     </div>
                     <Badge tone="amber">{spotlightContents.length}</Badge>
                   </div>
@@ -659,7 +736,7 @@ export default function Conteudos() {
                     ))}
                     {!spotlightContents.length ? (
                       <div className="rounded-[24px] border border-dashed border-[var(--color-border-soft)] bg-[var(--color-surface-soft)] p-8 text-center text-sm font-medium text-[var(--color-text-muted)]">
-                        Nenhum conteudo previsto para este dia. Troque o dia na linha semanal ou cadastre um novo slot para a agenda.
+                        Nenhum conteúdo previsto para este dia. Troque o dia na linha semanal ou cadastre um novo slot para a agenda.
                       </div>
                     ) : null}
                   </div>
@@ -740,11 +817,11 @@ export default function Conteudos() {
             )
           ) : (
             <EmptyState
-              title="Nenhum conteudo encontrado"
-              description="Revise os filtros ou cadastre um novo conteudo para alimentar a mesa editorial."
+              title="Nenhum conteúdo encontrado"
+              description="Revise os filtros ou cadastre um novo conteúdo para alimentar a mesa editorial."
               action={
                 <button type="button" onClick={() => setModalMode('create')} className="rounded-full bg-[var(--color-ink)] px-5 py-3 text-sm font-medium text-white transition hover:bg-black">
-                  Criar conteudo
+                  Criar conteúdo
                 </button>
               }
             />
@@ -755,8 +832,8 @@ export default function Conteudos() {
 
       <Modal
         open={Boolean(selectedContent) && modalMode !== 'edit'}
-        title={selectedContent?.title ?? 'Detalhes do conteudo'}
-        description="Acompanhe briefing, status, tarefas relacionadas, referencias e historico deste conteudo em um unico contexto."
+        title={selectedContent?.title ?? 'Detalhes do conteúdo'}
+        description="Acompanhe briefing, status, tarefas relacionadas, referências e histórico deste conteúdo em um único contexto."
         onClose={() => navigate('/conteudos')}
         size="xl"
       >
@@ -781,8 +858,8 @@ export default function Conteudos() {
 
       <Modal
         open={modalMode !== null}
-        title={modalMode === 'create' ? 'Novo conteudo' : `Editar ${selectedContent?.title ?? 'conteudo'}`}
-        description="Cadastre briefing, canal, responsavel, prioridade e publicacao para manter a esteira editorial organizada."
+        title={modalMode === 'create' ? 'Novo conteúdo' : `Editar ${selectedContent?.title ?? 'conteúdo'}`}
+        description="Cadastre briefing, canal, responsável, prioridade e publicação para manter a esteira editorial organizada."
         onClose={() => setModalMode(null)}
         size="xl"
       >

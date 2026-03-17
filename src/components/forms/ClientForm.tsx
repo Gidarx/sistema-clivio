@@ -72,9 +72,9 @@ export function ClientForm({ initialValues, users, onSubmit, onCancel }: ClientF
             <option value="archived">Arquivado</option>
           </Select>
         </Field>
-        <Field label="Responsavel interno">
+        <Field label="Responsável interno">
           <Select value={values.ownerId ?? ''} onChange={(event) => setValues((current) => ({ ...current, ownerId: event.target.value || undefined }))}>
-            <option value="">Sem responsavel</option>
+            <option value="">Sem responsável</option>
             {users.map((user) => (
               <option key={user.id} value={user.id}>
                 {user.name}
@@ -91,7 +91,7 @@ export function ClientForm({ initialValues, users, onSubmit, onCancel }: ClientF
         <Field label="Email">
           <Input type="email" value={values.email} onChange={(event) => setValues((current) => ({ ...current, email: event.target.value }))} />
         </Field>
-        <Field label="Conteudos do mes">
+        <Field label="Conteúdos do mês">
           <Input
             type="number"
             min={0}
@@ -108,7 +108,7 @@ export function ClientForm({ initialValues, users, onSubmit, onCancel }: ClientF
             onChange={(event) => setValues((current) => ({ ...current, startDate: fromInputDateTimeValue(event.target.value) }))}
           />
         </Field>
-        <Field label="Proxima entrega">
+        <Field label="Próxima entrega">
           <Input
             type="datetime-local"
             value={toInputDateTimeValue(values.nextDelivery)}
@@ -122,7 +122,7 @@ export function ClientForm({ initialValues, users, onSubmit, onCancel }: ClientF
         </Field>
       </div>
 
-      <Field label="Descricao">
+      <Field label="Descrição">
         <Textarea value={values.description} onChange={(event) => setValues((current) => ({ ...current, description: event.target.value }))} />
       </Field>
 
@@ -153,7 +153,7 @@ export function ClientForm({ initialValues, users, onSubmit, onCancel }: ClientF
         </Field>
       </div>
 
-      <Field label="Observacoes internas">
+      <Field label="Observações internas">
         <Textarea value={values.notes} onChange={(event) => setValues((current) => ({ ...current, notes: event.target.value }))} />
       </Field>
 

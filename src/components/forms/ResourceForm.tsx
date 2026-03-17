@@ -20,6 +20,7 @@ function getDefaultValues(clients: Client[]): ResourceFormValues {
     entityType: 'client',
     entityId: clients[0]?.id ?? '',
     addedById: 'user-1',
+    uploadFile: null,
   };
 }
 
@@ -28,7 +29,9 @@ function wait(ms: number) {
 }
 
 export function ResourceForm({ initialValues, clients, campaigns, contents, onSubmit, onCancel }: ResourceFormProps) {
-  const [values, setValues] = useState<ResourceFormValues>(initialValues ?? getDefaultValues(clients));
+  const [values, setValues] = useState<ResourceFormValues>(
+    initialValues ? { ...initialValues, uploadFile: null } : getDefaultValues(clients),
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const entityOptions = useMemo(() => {
@@ -58,18 +61,46 @@ export function ResourceForm({ initialValues, clients, campaigns, contents, onSu
         <Field label="Nome">
           <Input required value={values.name} onChange={(event) => setValues((current) => ({ ...current, name: event.target.value }))} />
         </Field>
-        <Field label="URL ou caminho">
-          <Input required value={values.url} onChange={(event) => setValues((current) => ({ ...current, url: event.target.value }))} />
-        </Field>
         <Field label="Tipo">
-          <Select value={values.kind} onChange={(event) => setValues((current) => ({ ...current, kind: event.target.value as ResourceFormValues['kind'] }))}>
+          <Select
+            value={values.kind}
+            onChange={(event) =>
+              setValues((current) => ({
+                ...current,
+                kind: event.target.value as ResourceFormValues['kind'],
+                url: event.target.value === 'file' ? '' : current.url,
+                uploadFile: event.target.value === 'link' ? null : current.uploadFile ?? null,
+              }))
+            }
+          >
             <option value="link">Link</option>
             <option value="file">Arquivo</option>
           </Select>
         </Field>
+        {values.kind === 'file' ? (
+          <Field label="Arquivo" hint={values.uploadFile ? values.uploadFile.name : 'Upload direto para o Supabase Storage'}>
+            <input
+              type="file"
+              className="w-full rounded-2xl border border-[var(--color-border)] bg-white/80 px-4 py-3 text-sm text-[var(--color-ink)] outline-none transition file:mr-4 file:rounded-full file:border-0 file:bg-[var(--color-ink)] file:px-4 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-black"
+              onChange={(event) => {
+                const file = event.target.files?.[0] ?? null;
+                setValues((current) => ({
+                  ...current,
+                  uploadFile: file,
+                  url: '',
+                  name: current.name || file?.name || current.name,
+                }));
+              }}
+            />
+          </Field>
+        ) : (
+          <Field label="URL ou caminho">
+            <Input required value={values.url} onChange={(event) => setValues((current) => ({ ...current, url: event.target.value }))} />
+          </Field>
+        )}
         <Field label="Categoria">
           <Select value={values.category} onChange={(event) => setValues((current) => ({ ...current, category: event.target.value as ResourceFormValues['category'] }))}>
-            <option value="reference">Referencia</option>
+            <option value="reference">Referência</option>
             <option value="asset">Asset</option>
             <option value="document">Documento</option>
             <option value="briefing">Briefing</option>
@@ -87,7 +118,7 @@ export function ResourceForm({ initialValues, clients, campaigns, contents, onSu
             }
           >
             <option value="client">Cliente</option>
-            <option value="content">Conteudo</option>
+            <option value="content">Conteúdo</option>
             <option value="campaign">Campanha</option>
           </Select>
         </Field>

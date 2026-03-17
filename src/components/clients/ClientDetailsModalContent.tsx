@@ -1,6 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Activity, Campaign, Client, Content, Resource, Task, User } from '../../types';
+import { getResourceDisplayLocation } from '../../data/supabase/resourceStorage';
+import { useAppContext } from '../../context/AppContext';
 import {
   CAMPAIGN_STATUS_LABELS,
   CLIENT_STATUS_LABELS,
@@ -45,6 +47,8 @@ export function ClientDetailsModalContent({
   onEdit,
   onArchive,
 }: ClientDetailsModalContentProps) {
+  const { openResource } = useAppContext();
+
   return (
     <div className="space-y-5">
       <Card className="overflow-hidden bg-[var(--color-ink)] text-white">
@@ -74,11 +78,11 @@ export function ClientDetailsModalContent({
               <p className="mt-1 text-sm text-white/65">{client.phone}</p>
             </div>
             <div className="rounded-[22px] bg-white/6 p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">Operacao</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">Operação</p>
               <p className="mt-2 text-sm text-white/70">Entrada: {formatDate(client.startDate)}</p>
-              <p className="mt-1 text-sm text-white/70">Proxima entrega: {formatDateTime(client.nextDelivery)}</p>
-              <p className="mt-1 text-sm text-white/70">Quota mensal: {client.monthlyContentQuota} pecas</p>
-              <p className="mt-1 text-sm text-white/70">Responsavel: {usersRecord[client.ownerId ?? '']?.name ?? 'Sem responsavel'}</p>
+              <p className="mt-1 text-sm text-white/70">Próxima entrega: {formatDateTime(client.nextDelivery)}</p>
+              <p className="mt-1 text-sm text-white/70">Quota mensal: {client.monthlyContentQuota} peças</p>
+              <p className="mt-1 text-sm text-white/70">Responsável: {usersRecord[client.ownerId ?? '']?.name ?? 'Sem responsável'}</p>
             </div>
           </div>
 
@@ -107,7 +111,7 @@ export function ClientDetailsModalContent({
         <h3 className="text-xl font-medium text-[var(--color-ink)]">Resumo geral</h3>
         <div className="mt-5 grid gap-3 md:grid-cols-3">
           <div className="rounded-[22px] bg-[var(--color-surface-soft)] p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Conteudos</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Conteúdos</p>
             <p className="mt-2 text-3xl font-light text-[var(--color-ink)]">{relatedContents.length}</p>
           </div>
           <div className="rounded-[22px] bg-[var(--color-surface-soft)] p-4">
@@ -125,7 +129,7 @@ export function ClientDetailsModalContent({
 
       <Card>
         <div className="mb-4 flex items-center justify-between gap-4">
-          <h3 className="text-xl font-medium text-[var(--color-ink)]">Conteudos vinculados</h3>
+          <h3 className="text-xl font-medium text-[var(--color-ink)]">Conteúdos vinculados</h3>
           <Link to="/conteudos" className="text-sm font-medium text-[var(--color-text-muted)] transition hover:text-[var(--color-ink)]">
             Ver todos
           </Link>
@@ -144,7 +148,7 @@ export function ClientDetailsModalContent({
               </div>
             </Link>
           ))}
-          {!relatedContents.length ? <p className="text-sm text-[var(--color-text-muted)]">Nenhum conteudo vinculado a este cliente.</p> : null}
+          {!relatedContents.length ? <p className="text-sm text-[var(--color-text-muted)]">Nenhum conteúdo vinculado a este cliente.</p> : null}
         </div>
       </Card>
 
@@ -176,7 +180,7 @@ export function ClientDetailsModalContent({
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <p className="font-semibold text-[var(--color-ink)]">{task.title}</p>
-                  <p className="mt-1 text-sm text-[var(--color-text-muted)]">Prazo {formatDateTime(task.deadline)} | {usersRecord[task.assigneeId ?? '']?.name ?? 'Sem responsavel'}</p>
+                  <p className="mt-1 text-sm text-[var(--color-text-muted)]">Prazo {formatDateTime(task.deadline)} | {usersRecord[task.assigneeId ?? '']?.name ?? 'Sem responsável'}</p>
                 </div>
                 <Badge tone={task.status === 'late' ? 'red' : task.status === 'completed' ? 'green' : task.status === 'in_progress' ? 'amber' : 'slate'}>
                   {TASK_STATUS_LABELS[task.status]}
@@ -189,26 +193,33 @@ export function ClientDetailsModalContent({
       </Card>
 
       <Card>
-        <h3 className="text-xl font-medium text-[var(--color-ink)]">Arquivos, referencias e observacoes</h3>
-        <p className="mt-2 text-sm leading-6 text-[var(--color-text-muted)]">{client.notes || 'Sem observacoes internas registradas.'}</p>
+        <h3 className="text-xl font-medium text-[var(--color-ink)]">Arquivos, referências e observações</h3>
+        <p className="mt-2 text-sm leading-6 text-[var(--color-text-muted)]">{client.notes || 'Sem observações internas registradas.'}</p>
         <div className="mt-5 space-y-3">
           {relatedResources.map((resource) => (
-            <a key={resource.id} href={resource.url} target="_blank" rel="noreferrer" className="block rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4 transition hover:border-[var(--color-ink)] hover:bg-white">
+            <button
+              key={resource.id}
+              type="button"
+              onClick={() => void openResource(resource)}
+              className="block w-full rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4 text-left transition hover:border-[var(--color-ink)] hover:bg-white"
+            >
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <p className="font-semibold text-[var(--color-ink)]">{resource.name}</p>
-                  <p className="mt-1 text-sm text-[var(--color-text-muted)]">{RESOURCE_KIND_LABELS[resource.kind]} | {formatDate(resource.createdAt)}</p>
+                  <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+                    {RESOURCE_KIND_LABELS[resource.kind]} | {formatDate(resource.createdAt)} | {getResourceDisplayLocation(resource)}
+                  </p>
                 </div>
                 <span className="text-xs text-[var(--color-text-muted)]">{RESOURCE_CATEGORY_LABELS[resource.category]}</span>
               </div>
-            </a>
+            </button>
           ))}
           {!relatedResources.length ? <p className="text-sm text-[var(--color-text-muted)]">Nenhum material anexado diretamente ao cliente.</p> : null}
         </div>
       </Card>
 
       <Card>
-        <h3 className="text-xl font-medium text-[var(--color-ink)]">Historico de atividades</h3>
+        <h3 className="text-xl font-medium text-[var(--color-ink)]">Histórico de atividades</h3>
         <div className="mt-4 space-y-3">
           {clientActivities.map((activity) => (
             <div key={activity.id} className="rounded-[22px] border border-dashed border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4">
@@ -221,7 +232,7 @@ export function ClientDetailsModalContent({
               </div>
             </div>
           ))}
-          {!clientActivities.length ? <p className="text-sm text-[var(--color-text-muted)]">Ainda nao ha movimentacoes registradas para este cliente.</p> : null}
+          {!clientActivities.length ? <p className="text-sm text-[var(--color-text-muted)]">Ainda não há movimentações registradas para este cliente.</p> : null}
         </div>
       </Card>
     </div>

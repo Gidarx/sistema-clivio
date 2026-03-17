@@ -73,23 +73,36 @@
   --hero-description: rgba(255, 255, 255, 0.76);
   --hero-metric-neutral-bg: rgba(248, 251, 255, 0.08);
   --hero-metric-neutral-border: rgba(255, 255, 255, 0.12);
+  --hero-metric-neutral-text: #ffffff;
   --hero-metric-neutral-label: rgba(255, 255, 255, 0.74);
   --hero-metric-neutral-description: rgba(255, 255, 255, 0.62);
+  --hero-metric-neutral-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  --hero-metric-neutral-icon-bg: rgba(255, 255, 255, 0.1);
+  --hero-metric-neutral-icon-text: rgba(255, 255, 255, 0.74);
   --hero-metric-accent-bg: #fbe6dc;
   --hero-metric-accent-border: #efc1b0;
   --hero-metric-accent-text: #9a5a46;
   --hero-metric-accent-label: #b56f59;
   --hero-metric-accent-description: #8a5747;
+  --hero-metric-accent-shadow: 0 4px 20px rgba(255, 158, 122, 0.15);
+  --hero-metric-accent-icon-bg: rgba(255, 255, 255, 0.6);
+  --hero-metric-accent-icon-text: var(--hero-metric-accent-label);
   --hero-metric-alert-bg: #ffe6e8;
   --hero-metric-alert-border: #f2b1b8;
   --hero-metric-alert-text: #ae5560;
   --hero-metric-alert-label: #c16670;
   --hero-metric-alert-description: #99545c;
+  --hero-metric-alert-shadow: 0 4px 20px rgba(255, 100, 100, 0.15);
+  --hero-metric-alert-icon-bg: rgba(255, 255, 255, 0.6);
+  --hero-metric-alert-icon-text: var(--hero-metric-alert-label);
   --hero-metric-positive-bg: #e4f2ec;
   --hero-metric-positive-border: #acd5c7;
   --hero-metric-positive-text: #2f6d59;
   --hero-metric-positive-label: #4d8b77;
   --hero-metric-positive-description: #466e61;
+  --hero-metric-positive-shadow: 0 4px 20px rgba(45, 108, 88, 0.15);
+  --hero-metric-positive-icon-bg: rgba(255, 255, 255, 0.6);
+  --hero-metric-positive-icon-text: var(--hero-metric-positive-label);
   --header-shell-bg: rgba(248, 251, 255, 0.88);
   --header-shell-border: rgba(201, 214, 229, 0.94);
   --header-item-text: #5f6d7c;
@@ -120,4 +133,13 @@ input,
 select,
 textarea {
   font: inherit;
+}
+
+@keyframes shimmer {
+  0% {
+    transform: translateX(-150%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(150%) skewX(-20deg);
+  }
 }

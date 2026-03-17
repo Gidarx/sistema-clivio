@@ -122,22 +122,22 @@ export default function Calendario() {
     <div className="space-y-8">
       <OperationalHero
         eyebrow="Planejamento visual"
-        title="Calendario editorial"
-        description="Navegue por dia, semana e mes para enxergar ritmo de publicacao, redistribuir carga e reorganizar a operacao com arrastar e soltar."
+        title="Calendário editorial"
+        description="Navegue por dia, semana e mês para enxergar ritmo de publicação, redistribuir carga e reorganizar a operação com arrastar e soltar."
         metrics={[
           {
             label: 'Itens filtrados',
             value: filteredContents.length,
-            description: 'Conteudos visiveis no recorte atual do calendario.',
+            description: 'Conteúdos visíveis no recorte atual do calendário.',
           },
           {
             label: 'Visao atual',
             value: view.charAt(0).toUpperCase() + view.slice(1),
-            description: 'Modo ativo para leitura e organizacao da agenda.',
+            description: 'Modo ativo para leitura e organização da agenda.',
             tone: 'accent',
           },
           {
-            label: 'Mes',
+            label: 'Mês',
             value: formatMonthLabel(anchorDate),
             description: 'Janela principal exibida no planejamento agora.',
           },
@@ -145,9 +145,9 @@ export default function Calendario() {
         aside={
           <>
             <div className="rounded-[32px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-[0_18px_44px_rgba(173,130,43,0.12)]">
-              <h2 className="text-lg font-medium text-[var(--color-text-muted)]">Reagendamento rapido</h2>
+              <h2 className="text-lg font-medium text-[var(--color-text-muted)]">Reagendamento rápido</h2>
               <p className="mt-3 text-sm leading-6 text-[var(--color-text-muted)]">
-                No modo mensal, arraste conteudos entre dias para redistribuir publicacoes sem sair do planejamento.
+                No modo mensal, arraste conteúdos entre dias para redistribuir publicações sem sair do planejamento.
               </p>
             </div>
 
@@ -185,7 +185,7 @@ export default function Calendario() {
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Buscar por titulo, briefing ou legenda"
+              placeholder="Buscar por título, briefing ou legenda"
               className="w-full rounded-full border border-[var(--color-border)] bg-white/80 py-3 pl-11 pr-4 text-sm outline-none transition focus:border-[var(--color-ink)]"
             />
           </label>
@@ -206,7 +206,7 @@ export default function Calendario() {
             ))}
           </select>
           <select value={assigneeFilter} onChange={(event) => setAssigneeFilter(event.target.value)} className="rounded-full border border-[var(--color-border)] bg-white/80 px-4 py-3 text-sm outline-none transition focus:border-[var(--color-ink)]">
-            <option value="all">Todos os responsaveis</option>
+            <option value="all">Todos os responsáveis</option>
             {state.users.map((user) => (
               <option key={user.id} value={user.id}>
                 {user.name}
@@ -229,7 +229,7 @@ export default function Calendario() {
                 onClick={() => setView(option)}
                 className={`rounded-full px-4 py-2 text-sm transition ${view === option ? 'bg-[var(--color-ink)] text-white' : 'text-[var(--color-text-muted)]'}`}
               >
-                {option === 'day' ? 'Dia' : option === 'week' ? 'Semana' : 'Mes'}
+                {option === 'day' ? 'Dia' : option === 'week' ? 'Semana' : 'Mês'}
               </button>
             ))}
           </div>
@@ -249,12 +249,12 @@ export default function Calendario() {
             </div>
             <div>
               <h2 className="text-3xl font-medium tracking-tight text-[var(--color-ink)] capitalize">{formatMonthLabel(anchorDate)}</h2>
-              <p className="mt-1 text-sm text-[var(--color-text-muted)]">{filteredContents.length} conteudos visiveis com os filtros atuais</p>
+              <p className="mt-1 text-sm text-[var(--color-text-muted)]">{filteredContents.length} conteúdos visíveis com os filtros atuais</p>
             </div>
           </div>
           <div className="flex items-center gap-2 rounded-[20px] bg-[var(--color-surface)] px-4 py-2 text-sm text-[var(--color-text-muted)] shadow-sm">
             <Badge tone="blue">{view === 'month' ? 'Dica' : 'Dica'}</Badge> 
-            <span>{view === 'month' ? 'Arraste cards entre dias para reagendar.' : 'Clique em um item para abrir os detalhes do conteudo.'}</span>
+            <span>{view === 'month' ? 'Arraste cards entre dias para reagendar.' : 'Clique em um item para abrir os detalhes do conteúdo.'}</span>
           </div>
         </div>
 
@@ -267,7 +267,7 @@ export default function Calendario() {
             {dayContents.length ? (
               <div className="space-y-3">{dayContents.map((content) => renderItem(content.id))}</div>
             ) : (
-              <EmptyState title="Nenhum conteudo neste dia" description="Mude a data ou ajuste os filtros para encontrar itens no calendario editorial." />
+              <EmptyState title="Nenhum conteúdo neste dia" description="Mude a data ou ajuste os filtros para encontrar itens no calendário editorial." />
             )}
           </div>
         ) : null}

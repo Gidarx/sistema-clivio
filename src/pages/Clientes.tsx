@@ -25,6 +25,33 @@ function getStatusTone(status: Client['status']): 'slate' | 'amber' | 'green' {
   return 'slate';
 }
 
+const clientHeroPalette = {
+  '--hero-metric-positive-bg': 'rgba(248, 251, 255, 0.08)',
+  '--hero-metric-positive-border': 'rgba(156, 207, 190, 0.3)',
+  '--hero-metric-positive-text': '#ffffff',
+  '--hero-metric-positive-label': '#9bc8b8',
+  '--hero-metric-positive-description': 'rgba(255, 255, 255, 0.68)',
+  '--hero-metric-positive-shadow': '0 10px 24px rgba(12, 20, 31, 0.14)',
+  '--hero-metric-positive-icon-bg': 'rgba(255, 255, 255, 0.1)',
+  '--hero-metric-positive-icon-text': '#9bc8b8',
+  '--hero-metric-accent-bg': 'rgba(248, 251, 255, 0.08)',
+  '--hero-metric-accent-border': 'rgba(169, 191, 233, 0.28)',
+  '--hero-metric-accent-text': '#ffffff',
+  '--hero-metric-accent-label': '#a9bfe9',
+  '--hero-metric-accent-description': 'rgba(255, 255, 255, 0.68)',
+  '--hero-metric-accent-shadow': '0 10px 24px rgba(12, 20, 31, 0.14)',
+  '--hero-metric-accent-icon-bg': 'rgba(255, 255, 255, 0.1)',
+  '--hero-metric-accent-icon-text': '#a9bfe9',
+  '--hero-metric-alert-bg': 'rgba(248, 251, 255, 0.08)',
+  '--hero-metric-alert-border': 'rgba(213, 222, 232, 0.24)',
+  '--hero-metric-alert-text': '#ffffff',
+  '--hero-metric-alert-label': '#c4d0dd',
+  '--hero-metric-alert-description': 'rgba(255, 255, 255, 0.64)',
+  '--hero-metric-alert-shadow': '0 10px 24px rgba(12, 20, 31, 0.14)',
+  '--hero-metric-alert-icon-bg': 'rgba(255, 255, 255, 0.1)',
+  '--hero-metric-alert-icon-text': '#c4d0dd',
+} as React.CSSProperties;
+
 export default function Clientes() {
   const { clientId } = useParams();
   const navigate = useNavigate();
@@ -117,45 +144,47 @@ export default function Clientes() {
     <div className="space-y-8">
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_296px]">
         <div className="min-w-0 space-y-8">
-          <OperationalHero
-            eyebrow="Diretorio operacional"
-            title="Clientes"
-            description="Visualize a carteira em formato de operacao: quem esta ativo, quem esta entrando, proximas entregas e distribuicao por nicho em uma leitura rapida."
-            action={
-              <button
-                type="button"
-                onClick={() => setModalMode('create')}
-                className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-medium text-[var(--color-ink)] transition hover:bg-white/90"
-              >
-                <Plus className="h-4 w-4" />
-                Novo cliente
-              </button>
-            }
-            metrics={[
-              {
-                label: 'Ativos',
-                value: activeClients,
-                description: 'Contas em producao recorrente.',
-                tone: 'positive',
-                icon: <Users2 className="h-4 w-4" />,
-              },
-              {
-                label: 'Onboarding',
-                value: onboardingClients,
-                description: 'Clientes em estruturacao inicial.',
-                tone: 'accent',
-                icon: <Sparkles className="h-4 w-4" />,
-              },
-              {
-                label: 'Pausados',
-                value: pausedClients,
-                description: 'Clientes fora da rotina ativa.',
-                tone: 'dark',
-                icon: <BriefcaseBusiness className="h-4 w-4" />,
-              },
-            ]}
-            sectionClassName="gap-0 xl:grid-cols-1"
-          />
+          <div style={clientHeroPalette}>
+            <OperationalHero
+              eyebrow="Diretório operacional"
+              title="Clientes"
+              description="Visualize a carteira em formato de operação: quem está ativo, quem está entrando, próximas entregas e distribuição por nicho em uma leitura rápida."
+              action={
+                <button
+                  type="button"
+                  onClick={() => setModalMode('create')}
+                  className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-medium text-[var(--color-ink)] transition hover:bg-white/90"
+                >
+                  <Plus className="h-4 w-4" />
+                  Novo cliente
+                </button>
+              }
+              metrics={[
+                {
+                  label: 'Ativos',
+                  value: activeClients,
+                  description: 'Contas em produção recorrente.',
+                  tone: 'positive',
+                  icon: <Users2 className="h-4 w-4" />,
+                },
+                {
+                  label: 'Onboarding',
+                  value: onboardingClients,
+                  description: 'Clientes em estruturação inicial.',
+                  tone: 'accent',
+                  icon: <Sparkles className="h-4 w-4" />,
+                },
+                {
+                  label: 'Pausados',
+                  value: pausedClients,
+                  description: 'Clientes fora da rotina ativa.',
+                  tone: 'alert',
+                  icon: <BriefcaseBusiness className="h-4 w-4" />,
+                },
+              ]}
+              sectionClassName="gap-0 xl:grid-cols-1"
+            />
+          </div>
 
           <section className="space-y-4">
           <div className="rounded-[30px] border border-[var(--color-border-soft)] bg-white p-4 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
@@ -221,8 +250,8 @@ export default function Clientes() {
               <div className="hidden grid-cols-[minmax(0,1.35fr)_170px_180px_160px_auto] gap-4 px-6 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-text-muted)] opacity-80 lg:grid">
                 <span>Marca</span>
                 <span>Contato</span>
-                <span>Operacao</span>
-                <span>Responsavel</span>
+                <span>Operação</span>
+                <span>Responsável</span>
                 <span className="text-right">Acoes</span>
               </div>
 
@@ -248,7 +277,7 @@ export default function Clientes() {
                             </div>
                             <p className="mt-1 text-[13px] font-medium text-[var(--color-text-muted)]">{client.niche}</p>
                             <p className="mt-1.5 line-clamp-1 text-[13px] leading-relaxed text-[var(--color-ink)] opacity-70">
-                              {client.description || 'Sem descricao interna cadastrada.'}
+                              {client.description || 'Sem descrição interna cadastrada.'}
                             </p>
                           </div>
                         </div>
@@ -262,13 +291,13 @@ export default function Clientes() {
 
                       <div className="space-y-1.5 text-[13px] text-[var(--color-text-muted)]">
                         <p className="font-semibold text-[var(--color-ink)]">{formatDateTime(client.nextDelivery)}</p>
-                        <p className="font-medium text-[var(--color-ink)] opacity-70">{client.monthlyContentQuota} pecas / mes</p>
+                        <p className="font-medium text-[var(--color-ink)] opacity-70">{client.monthlyContentQuota} peças / mês</p>
                         <p className="opacity-80">{client.plan}</p>
                       </div>
 
                       <div className="space-y-1.5 text-[13px] text-[var(--color-text-muted)]">
-                        <p className="font-semibold text-[var(--color-ink)]">{owner?.name ?? 'Sem responsavel'}</p>
-                        <p className="opacity-80">{owner?.role ?? 'Operacao'}</p>
+                        <p className="font-semibold text-[var(--color-ink)]">{owner?.name ?? 'Sem responsável'}</p>
+                        <p className="opacity-80">{owner?.role ?? 'Operação'}</p>
                       </div>
 
                       <div className="flex flex-wrap items-center justify-start lg:justify-end gap-2 border-t border-[var(--color-border-soft)] pt-4 lg:border-t-0 lg:pt-0">
@@ -298,7 +327,7 @@ export default function Clientes() {
           ) : (
             <EmptyState
               title="Nenhum cliente encontrado"
-              description="Ajuste os filtros ou crie um novo cliente para iniciar a operacao."
+              description="Ajuste os filtros ou crie um novo cliente para iniciar a operação."
               action={
                 <button
                   type="button"
@@ -325,13 +354,13 @@ export default function Clientes() {
               </div>
             </div>
             <p className="mt-3 text-sm leading-6 text-[var(--color-accent-ink)]">
-              {deliveryQueue.length} entregas mapeadas nas proximas datas da operacao.
+              {deliveryQueue.length} entregas mapeadas nas próximas datas da operação.
             </p>
           </div>
 
           <div className="rounded-[32px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-6 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-lg font-medium text-[var(--color-ink)]">Proximas entregas</h2>
+              <h2 className="text-lg font-medium text-[var(--color-ink)]">Próximas entregas</h2>
               <span className="rounded-full bg-[var(--color-surface-soft)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">
                 {deliveryQueue.length}
               </span>
@@ -351,7 +380,7 @@ export default function Clientes() {
                   <Badge tone={getStatusTone(client.status)}>{CLIENT_STATUS_LABELS[client.status]}</Badge>
                 </button>
               ))}
-              {!deliveryQueue.length ? <p className="text-sm text-[var(--color-text-muted)]">Sem entregas proximas cadastradas.</p> : null}
+              {!deliveryQueue.length ? <p className="text-sm text-[var(--color-text-muted)]">Sem entregas próximas cadastradas.</p> : null}
             </div>
           </div>
 
@@ -403,7 +432,7 @@ export default function Clientes() {
       <Modal
         open={Boolean(selectedClient) && modalMode !== 'edit'}
         title={selectedClient?.name ?? 'Detalhes do cliente'}
-        description="Acompanhe resumo operacional, entregas, campanhas, tarefas, materiais e historico do cliente em um unico contexto."
+        description="Acompanhe resumo operacional, entregas, campanhas, tarefas, materiais e histórico do cliente em um único contexto."
         onClose={() => navigate('/clientes')}
         size="xl"
       >
@@ -425,7 +454,7 @@ export default function Clientes() {
       <Modal
         open={modalMode !== null}
         title={modalMode === 'create' ? 'Novo cliente' : `Editar ${selectedClient?.name ?? 'cliente'}`}
-        description="Cadastre marcas e mantenha todas as informacoes operacionais centralizadas no workspace."
+        description="Cadastre marcas e mantenha todas as informações operacionais centralizadas no workspace."
         onClose={() => setModalMode(null)}
       >
         <ClientForm

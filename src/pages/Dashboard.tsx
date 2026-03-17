@@ -14,7 +14,7 @@ import {
 import { Link } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
 import { Badge } from '../components/ui/Badge';
-import { CAMPAIGN_STATUS_LABELS, CONTENT_STATUS_LABELS, formatDateTime, startOfWeek, addDays } from '../utils/format';
+import { CAMPAIGN_STATUS_LABELS, CONTENT_STATUS_LABELS, formatDateTime, getInitials, startOfWeek, addDays } from '../utils/format';
 import { buildRecord, getDashboardSummary, sortByDateAsc, sortByDateDesc } from '../utils/workspace';
 import { Activity, Content } from '../types';
 
@@ -54,12 +54,14 @@ function getCampaignStatusTone() {
 }
 
 export default function Dashboard() {
-  const { state } = useAppContext();
+  const { state, currentUser } = useAppContext();
   const [selectedDayIndex, setSelectedDayIndex] = useState(1);
+  const currentDisplayName = currentUser?.name || state.settings.profileName || 'Workspace User';
+  const currentDisplayRole = currentUser?.role || state.settings.role || 'Equipe';
   const dashboardLead = {
-    name: 'Thayla Coutinho',
-    role: 'Social Media',
-    avatarUrl: '/foto.jpeg',
+    name: currentDisplayName,
+    role: currentDisplayRole,
+    avatarUrl: currentUser?.avatarUrl,
   };
 
   const summary = useMemo(() => getDashboardSummary(state), [state]);
@@ -154,7 +156,7 @@ export default function Dashboard() {
       <section className="flex flex-col gap-8 pt-4 xl:flex-row xl:items-start xl:justify-between">
         <div className="flex-1 space-y-6">
           <h1 className="text-5xl font-light tracking-tight">
-            Bem-vindo, <span className="font-normal">{state.settings.profileName.split(' ')[0]}</span>
+            Bem-vindo, <span className="font-normal">{currentDisplayName.split(' ')[0]}</span>
           </h1>
 
           <div className="max-w-3xl rounded-[28px] border border-white/50 bg-white/35 p-4 shadow-sm backdrop-blur-xl">
@@ -248,26 +250,31 @@ export default function Dashboard() {
       <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
         <div className="flex flex-col gap-6">
           <div className="group relative aspect-[4/5] overflow-hidden rounded-[32px] bg-[var(--color-info-soft)] shadow-sm">
-            <img
-              src={dashboardLead.avatarUrl}
-              alt={dashboardLead.name}
-              className="absolute inset-0 h-full w-full object-cover opacity-90 mix-blend-multiply transition-transform duration-700 group-hover:scale-105"
-            />
+            {dashboardLead.avatarUrl ? (
+              <img
+                src={dashboardLead.avatarUrl}
+                alt={dashboardLead.name}
+                className="absolute inset-0 h-full w-full object-cover opacity-90 mix-blend-multiply transition-transform duration-700 group-hover:scale-105"
+              />
+            ) : (
+              <div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(circle_at_top,rgba(217,187,114,0.36),transparent_34%),linear-gradient(145deg,var(--color-ink)_0%,#24384D_52%,#3A4B61_100%)]">
+                <div className="flex h-28 w-28 items-center justify-center rounded-full border border-white/20 bg-white/10 text-4xl font-semibold text-white shadow-[0_20px_44px_rgba(17,27,41,0.32)] backdrop-blur-md">
+                  {getInitials(dashboardLead.name)}
+                </div>
+              </div>
+            )}
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-            <div className="absolute bottom-0 left-0 right-0 flex items-end justify-between p-6">
+            <div className="absolute bottom-0 left-0 right-0 p-6">
               <div className="text-white">
                 <h3 className="text-2xl font-medium">{dashboardLead.name}</h3>
                 <p className="mt-1 text-sm text-white/70">{dashboardLead.role}</p>
-              </div>
-              <div className="rounded-full border border-white/30 bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur-md">
-                Top
               </div>
             </div>
           </div>
 
           <div className="flex flex-1 flex-col rounded-[32px] bg-[var(--color-ink)] p-6 text-white shadow-xl">
             <div className="mb-8 flex items-center justify-between">
-              <h3 className="text-xl font-medium">Proximas Entregas</h3>
+              <h3 className="text-xl font-medium">Próximas Entregas</h3>
               <div className="text-3xl font-light">{upcomingItems.length}</div>
             </div>
 
@@ -303,7 +310,7 @@ export default function Dashboard() {
             <div className={`flex flex-col justify-between ${dashboardPanelClass}`}>
               <div>
                 <div className="mb-6 flex items-start justify-between">
-                  <h3 className="text-xl font-medium">Conteudos por Status</h3>
+                  <h3 className="text-xl font-medium">Conteúdos por Status</h3>
                   <Link to="/conteudos" className={dashboardActionClass}>
                     <ArrowUpRight className="h-4 w-4" />
                   </Link>
@@ -312,7 +319,7 @@ export default function Dashboard() {
                 <div className="mb-8 flex items-end gap-3">
                   <div className="text-5xl font-light">{activeContents.length}</div>
                   <div className="pb-1 text-sm font-medium leading-tight text-[var(--color-text-muted)]">
-                    Este mes
+                    Este mês
                     <br />
                     (Total)
                   </div>
@@ -345,8 +352,8 @@ export default function Dashboard() {
             <div className={`group flex flex-col justify-between ${dashboardPanelClass}`}>
               <div className="flex items-start justify-between">
                 <div>
-                  <h3 className="text-xl font-medium">Publicacao</h3>
-                  <p className="mt-1 text-sm text-[var(--color-text-muted)]">Taxa atual de itens concluidos</p>
+                  <h3 className="text-xl font-medium">Publicação</h3>
+                  <p className="mt-1 text-sm text-[var(--color-text-muted)]">Taxa atual de itens concluídos</p>
                 </div>
                 <Link to="/conteudos" className={`${dashboardActionClass} shadow-sm`}>
                   <ArrowUpRight className="h-4 w-4" />
@@ -383,7 +390,7 @@ export default function Dashboard() {
               <div className="flex items-center justify-between border-t border-dashed border-[var(--dashboard-publication-panel-border)] pt-4 transition-colors group-hover:border-[var(--dashboard-publication-stroke-soft)]">
                 <div className="flex items-center gap-3">
                   <div className="h-2 w-2 rounded-full bg-[var(--dashboard-publication-stroke)] shadow-[0_0_10px_rgba(156,207,190,0.55)]" />
-                  <span className="text-sm font-medium text-[var(--color-ink)]">Concluidos</span>
+                  <span className="text-sm font-medium text-[var(--color-ink)]">Concluídos</span>
                 </div>
                 <div className="text-sm font-semibold">{summary.publishedContents} de {activeContents.length}</div>
               </div>
@@ -392,7 +399,7 @@ export default function Dashboard() {
 
           <div className="flex flex-1 flex-col rounded-[32px] border border-white/50 bg-white/80 p-6 shadow-sm backdrop-blur-xl">
             <div className="mb-6 flex items-center justify-between">
-              <h3 className="text-xl font-medium">Calendario da Semana</h3>
+              <h3 className="text-xl font-medium">Calendário da Semana</h3>
               <div className="cursor-pointer rounded-full border border-[var(--color-info-border)] bg-white px-4 py-1.5 text-sm font-medium text-[var(--color-text-muted)] transition-colors hover:bg-gray-50">
                 Semana Atual
               </div>
@@ -448,7 +455,7 @@ export default function Dashboard() {
                     </Link>
                   ))
                 ) : (
-                  <div className="flex h-full items-center justify-center text-sm text-[var(--color-text-muted)]">Nenhum conteudo planejado para esse dia.</div>
+                  <div className="flex h-full items-center justify-center text-sm text-[var(--color-text-muted)]">Nenhum conteúdo planejado para esse dia.</div>
                 )}
               </div>
             </div>

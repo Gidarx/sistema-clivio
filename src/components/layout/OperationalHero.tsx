@@ -25,10 +25,14 @@ type OperationalHeroProps = {
 };
 
 const toneClasses: Record<MetricTone, string> = {
-  dark: 'border border-[var(--hero-metric-neutral-border)] bg-[var(--hero-metric-neutral-bg)] text-white shadow-[0_4px_20px_rgba(0,0,0,0.1)] backdrop-blur-md',
-  accent: 'border border-[var(--hero-metric-accent-border)] bg-[var(--hero-metric-accent-bg)] text-[var(--hero-metric-accent-text)] shadow-[0_4px_20px_rgba(255,158,122,0.15)] backdrop-blur-md',
-  alert: 'border border-[var(--hero-metric-alert-border)] bg-[var(--hero-metric-alert-bg)] text-[var(--hero-metric-alert-text)] shadow-[0_4px_20px_rgba(255,100,100,0.15)] backdrop-blur-md',
-  positive: 'border border-[var(--hero-metric-positive-border)] bg-[var(--hero-metric-positive-bg)] text-[var(--hero-metric-positive-text)] shadow-[0_4px_20px_rgba(45,108,88,0.15)] backdrop-blur-md',
+  dark:
+    'border border-[var(--hero-metric-neutral-border)] bg-[var(--hero-metric-neutral-bg)] text-[var(--hero-metric-neutral-text)] shadow-[var(--hero-metric-neutral-shadow)] backdrop-blur-md',
+  accent:
+    'border border-[var(--hero-metric-accent-border)] bg-[var(--hero-metric-accent-bg)] text-[var(--hero-metric-accent-text)] shadow-[var(--hero-metric-accent-shadow)] backdrop-blur-md',
+  alert:
+    'border border-[var(--hero-metric-alert-border)] bg-[var(--hero-metric-alert-bg)] text-[var(--hero-metric-alert-text)] shadow-[var(--hero-metric-alert-shadow)] backdrop-blur-md',
+  positive:
+    'border border-[var(--hero-metric-positive-border)] bg-[var(--hero-metric-positive-bg)] text-[var(--hero-metric-positive-text)] shadow-[var(--hero-metric-positive-shadow)] backdrop-blur-md',
 };
 
 function getLabelClass(tone: MetricTone) {
@@ -46,10 +50,10 @@ function getDescriptionClass(tone: MetricTone) {
 }
 
 function getIconShellClass(tone: MetricTone) {
-  if (tone === 'dark') return 'bg-white/10 text-white/74';
-  if (tone === 'accent') return 'bg-white/60 text-[var(--hero-metric-accent-label)]';
-  if (tone === 'alert') return 'bg-white/60 text-[var(--hero-metric-alert-label)]';
-  return 'bg-white/60 text-[var(--hero-metric-positive-label)]';
+  if (tone === 'dark') return 'bg-[var(--hero-metric-neutral-icon-bg)] text-[var(--hero-metric-neutral-icon-text)]';
+  if (tone === 'accent') return 'bg-[var(--hero-metric-accent-icon-bg)] text-[var(--hero-metric-accent-icon-text)]';
+  if (tone === 'alert') return 'bg-[var(--hero-metric-alert-icon-bg)] text-[var(--hero-metric-alert-icon-text)]';
+  return 'bg-[var(--hero-metric-positive-icon-bg)] text-[var(--hero-metric-positive-icon-text)]';
 }
 
 export function OperationalHero({

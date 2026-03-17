@@ -1,62 +1,321 @@
-import React, { useEffect, useState } from 'react';
-import { Bell, Settings2, SlidersHorizontal, UserRound } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Bell, Bookmark, Building2, Check, FolderKanban, Globe, ImagePlus, Instagram, Linkedin, MessageSquare, Play, Settings2, ShieldCheck, Square, Trash2, Twitter, UserRound, Users2, Youtube } from 'lucide-react';
 import { OperationalHero } from '../components/layout/OperationalHero';
+import { Badge } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
+import { EmptyState } from '../components/ui/EmptyState';
 import { useAppContext } from '../context/AppContext';
-import { WorkspaceSettings } from '../types';
+import { useAuthContext } from '../context/AuthContext';
+import { WorkspaceRole, WorkspaceSettings } from '../types';
+import {
+  WORKSPACE_INVITATION_STATUS_LABELS,
+  WORKSPACE_ROLE_LABELS,
+  formatDateTime,
+  getInitials,
+} from '../utils/format';
+import {
+  canChangeWorkspaceRole,
+  canInviteWorkspaceRole,
+  canManageWorkspaceSettings,
+  canRemoveWorkspaceMember,
+  canViewWorkspaceInvites,
+} from '../utils/workspaceAccess';
+
+type SettingsSection = 'workspace' | 'profile' | 'preferences' | 'catalog' | 'team';
+type ProfileDraft = {
+  name: string;
+  email: string;
+  role: string;
+};
 
 function wait(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
-type SettingsSection = 'profile' | 'preferences' | 'catalog' | 'team';
+function readFileAsDataUrl(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(new Error('Não foi possível processar a imagem.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function getRoleTone(role: WorkspaceRole) {
+  if (role === 'admin') return 'blue' as const;
+  if (role === 'manager') return 'green' as const;
+  return 'slate' as const;
+}
+
+function getInvitationTone(status: 'pending' | 'accepted' | 'revoked' | 'expired') {
+  if (status === 'accepted') return 'green' as const;
+  if (status === 'pending') return 'blue' as const;
+  if (status === 'expired') return 'amber' as const;
+  return 'slate' as const;
+}
+
+function buildProfileDraft(
+  currentUser?: {
+    name?: string;
+    email?: string;
+    role?: string;
+  } | null,
+  settings?: WorkspaceSettings,
+): ProfileDraft {
+  return {
+    name: currentUser?.name ?? settings?.profileName ?? '',
+    email: currentUser?.email ?? settings?.profileEmail ?? '',
+    role: currentUser?.role ?? settings?.role ?? '',
+  };
+}
 
 export default function Configuracoes() {
-  const { state, updateSettings } = useAppContext();
+  const {
+    state,
+    currentUser,
+    currentWorkspaceId,
+    currentWorkspaceRole,
+    availableWorkspaces,
+    workspaceInvitations,
+    incomingInvitations,
+    createWorkspace,
+    switchWorkspace,
+    inviteWorkspaceMember,
+    acceptWorkspaceInvitation,
+    revokeWorkspaceInvitation,
+    updateWorkspaceMemberRole,
+    archiveWorkspaceMember,
+    updateSettings,
+    isWorkspaceSwitching,
+    notify,
+  } = useAppContext();
+  const { isEnabled: authEnabled, updateProfile } = useAuthContext();
+
   const [draft, setDraft] = useState<WorkspaceSettings>(state.settings);
+  const [profileDraft, setProfileDraft] = useState<ProfileDraft>(() => buildProfileDraft(currentUser, state.settings));
   const [isSaving, setIsSaving] = useState(false);
-  const [activeSection, setActiveSection] = useState<SettingsSection>('profile');
+  const [activeSection, setActiveSection] = useState<SettingsSection>('workspace');
+  const [workspaceName, setWorkspaceName] = useState('');
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState<WorkspaceRole>('editor');
+  const [isCreatingWorkspace, setIsCreatingWorkspace] = useState(false);
+  const [isSubmittingInvite, setIsSubmittingInvite] = useState(false);
+  const [isUpdatingAvatar, setIsUpdatingAvatar] = useState(false);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | undefined>(currentUser?.avatarUrl);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setDraft(state.settings);
   }, [state.settings]);
 
-  const handleSave = async () => {
-    setIsSaving(true);
-    try {
-      await wait(220);
-      updateSettings(draft);
-    } finally {
-      setIsSaving(false);
-    }
+  useEffect(() => {
+    setAvatarPreviewUrl(currentUser?.avatarUrl);
+  }, [currentUser?.avatarUrl]);
+
+  useEffect(() => {
+    setProfileDraft(buildProfileDraft(currentUser, state.settings));
+  }, [currentUser, state.settings]);
+
+  const currentWorkspace = availableWorkspaces.find((item) => item.workspace.id === currentWorkspaceId)?.workspace ?? state.workspace;
+  const activeMembers = useMemo(
+    () =>
+      state.memberships
+        .filter((membership) => !membership.archivedAt)
+        .map((membership) => ({
+          membership,
+          user: state.users.find((user) => user.id === membership.userId),
+        }))
+        .sort((left, right) => {
+          if (left.membership.role === 'admin' && right.membership.role !== 'admin') return -1;
+          if (left.membership.role !== 'admin' && right.membership.role === 'admin') return 1;
+          return (left.user?.name ?? '').localeCompare(right.user?.name ?? '');
+        }),
+    [state.memberships, state.users],
+  );
+
+  const pendingWorkspaceInvitations = useMemo(
+    () => workspaceInvitations.filter((invitation) => invitation.status === 'pending' || invitation.status === 'expired'),
+    [workspaceInvitations],
+  );
+
+  const canManageInvitations = canViewWorkspaceInvites(currentWorkspaceRole);
+  const canCreateSelectedInvitation = canInviteWorkspaceRole(currentWorkspaceRole, inviteRole);
+  const canEditWorkspaceSettings = currentWorkspaceRole == null || canManageWorkspaceSettings(currentWorkspaceRole);
+  const normalizedProfileDraft = {
+    name: profileDraft.name.trim(),
+    email: profileDraft.email.trim(),
+    role: profileDraft.role.trim(),
   };
+  const nextSettingsDraft =
+    draft.profileName === normalizedProfileDraft.name &&
+    draft.profileEmail === normalizedProfileDraft.email &&
+    draft.role === normalizedProfileDraft.role
+      ? draft
+      : {
+          ...draft,
+          profileName: normalizedProfileDraft.name,
+          profileEmail: normalizedProfileDraft.email,
+          role: normalizedProfileDraft.role,
+        };
+  const hasProfileChanges = Boolean(
+    currentUser &&
+      (
+        normalizedProfileDraft.name !== currentUser.name ||
+        normalizedProfileDraft.email !== currentUser.email ||
+        normalizedProfileDraft.role !== currentUser.role
+      ),
+  );
+  const hasSettingsChanges = JSON.stringify(nextSettingsDraft) !== JSON.stringify(state.settings);
 
   const sections: Array<{ id: SettingsSection; title: string; description: string; icon: React.ReactNode }> = [
     {
+      id: 'workspace',
+      title: 'Workspaces',
+      description: 'Troca de ambiente, criação e convites recebidos por você',
+      icon: <Building2 className="h-4 w-4" />,
+    },
+    {
+      id: 'team',
+      title: 'Equipe',
+      description: 'Membros, papéis e fila de convites do workspace atual',
+      icon: <Users2 className="h-4 w-4" />,
+    },
+    {
       id: 'profile',
       title: 'Perfil',
-      description: 'Dados do usuario e ownership principal',
+      description: 'Dados do usuário e ownership principal',
       icon: <UserRound className="h-4 w-4" />,
     },
     {
       id: 'preferences',
-      title: 'Preferencias',
+      title: 'Preferências',
       description: 'Rotina, timezone e agenda do workspace',
       icon: <Bell className="h-4 w-4" />,
     },
     {
       id: 'catalog',
-      title: 'Catalogo',
+      title: 'Catálogo',
       description: 'Canais e tipos habilitados',
-      icon: <SlidersHorizontal className="h-4 w-4" />,
-    },
-    {
-      id: 'team',
-      title: 'Equipe',
-      description: 'Responsaveis disponiveis na operacao',
-      icon: <Settings2 className="h-4 w-4" />,
+      icon: <FolderKanban className="h-4 w-4" />,
     },
   ];
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      await wait(220);
+      let savedSomething = false;
+
+      if (hasProfileChanges && authEnabled) {
+        const updatedProfile = await updateProfile(normalizedProfileDraft);
+        setProfileDraft({
+          name: updatedProfile.name,
+          email: updatedProfile.email,
+          role: updatedProfile.role,
+        });
+        setAvatarPreviewUrl(updatedProfile.avatarUrl);
+        notify('Perfil atualizado.', 'success');
+        savedSomething = true;
+      }
+
+      if (hasSettingsChanges) {
+        if (!canEditWorkspaceSettings) {
+          notify('Seu papel atual não pode alterar as configurações do workspace.', 'error');
+        } else {
+          setDraft(nextSettingsDraft);
+          updateSettings(nextSettingsDraft);
+          savedSomething = true;
+        }
+      }
+
+      if (!savedSomething) {
+        notify('Nenhuma alteração pendente para salvar.', 'info');
+      }
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Não foi possível salvar as alterações.', 'error');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleCreateWorkspace = async () => {
+    if (!workspaceName.trim()) return;
+    setIsCreatingWorkspace(true);
+    try {
+      const nextId = await createWorkspace({ name: workspaceName.trim() });
+      if (nextId) {
+        setWorkspaceName('');
+        setActiveSection('workspace');
+      }
+    } finally {
+      setIsCreatingWorkspace(false);
+    }
+  };
+
+  const handleInvite = async () => {
+    if (!inviteEmail.trim() || !canCreateSelectedInvitation) return;
+    setIsSubmittingInvite(true);
+    try {
+      const invitationId = await inviteWorkspaceMember({
+        email: inviteEmail.trim(),
+        role: inviteRole,
+      });
+      if (invitationId) {
+        setInviteEmail('');
+        setInviteRole('editor');
+      }
+    } finally {
+      setIsSubmittingInvite(false);
+    }
+  };
+
+  const handleAvatarFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      notify('Selecione um arquivo de imagem válido.', 'error');
+      return;
+    }
+
+    if (file.size > 2_500_000) {
+      notify('A imagem precisa ter até 2,5 MB.', 'error');
+      return;
+    }
+
+    const previousAvatarUrl = currentUser?.avatarUrl;
+    setIsUpdatingAvatar(true);
+
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setAvatarPreviewUrl(dataUrl);
+      await updateProfile({ avatarUrl: dataUrl });
+      notify('Foto de perfil atualizada.', 'success');
+    } catch (error) {
+      setAvatarPreviewUrl(previousAvatarUrl);
+      notify(error instanceof Error ? error.message : 'Não foi possível atualizar a foto.', 'error');
+    } finally {
+      setIsUpdatingAvatar(false);
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    const previousAvatarUrl = currentUser?.avatarUrl;
+    setIsUpdatingAvatar(true);
+    setAvatarPreviewUrl(undefined);
+
+    try {
+      await updateProfile({ avatarUrl: null });
+      notify('Foto de perfil removida.', 'info');
+    } catch (error) {
+      setAvatarPreviewUrl(previousAvatarUrl);
+      notify(error instanceof Error ? error.message : 'Não foi possível remover a foto.', 'error');
+    } finally {
+      setIsUpdatingAvatar(false);
+    }
+  };
 
   const activeChannels = draft.channels.filter((channel) => channel.enabled).length;
   const activeContentTypes = draft.contentTypes.filter((type) => type.enabled).length;
@@ -65,49 +324,57 @@ export default function Configuracoes() {
     <div className="space-y-8">
       <OperationalHero
         eyebrow="Painel do workspace"
-        title="Configuracoes"
-        description="Gerencie o ambiente por area, com uma navegacao lateral clara para perfil, rotina, catalogo operacional e equipe."
+        title="Configurações"
+        description="Controle acesso, troque de workspace, distribua papéis e mantenha a operação segura sem abrir o banco para a interface."
         action={
           <button
             type="button"
             onClick={handleSave}
-            disabled={isSaving}
+            disabled={isSaving || (!hasProfileChanges && !hasSettingsChanges)}
             className="rounded-full bg-white px-6 py-3 text-sm font-medium text-[var(--color-ink)] transition hover:bg-white/90 disabled:cursor-wait disabled:opacity-70"
           >
-            {isSaving ? 'Salvando...' : 'Salvar configuracoes'}
+            {isSaving ? 'Salvando...' : 'Salvar alteracoes'}
           </button>
         }
         metrics={[
           {
-            label: 'Responsaveis',
-            value: state.users.length,
-            description: 'Pessoas ativas na rotina e ownership do workspace.',
+            label: 'Workspaces',
+            value: availableWorkspaces.length,
+            description: 'Ambientes que o usuário autenticado consegue abrir.',
           },
           {
-            label: 'Canais ativos',
-            value: activeChannels,
-            description: 'Redes e canais habilitados para a operacao.',
+            label: 'Membros ativos',
+            value: activeMembers.length,
+            description: 'Equipe visível no workspace atualmente carregado.',
             tone: 'accent',
           },
           {
-            label: 'Tipos ativos',
-            value: activeContentTypes,
-            description: 'Formatos preparados para briefing e producao.',
+            label: 'Convites pendentes',
+            value: pendingWorkspaceInvitations.length + incomingInvitations.length,
+            description: 'Fila aberta para novos acessos e convites recebidos.',
           },
         ]}
         aside={
           <>
             <div className="rounded-[32px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-6 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Workspace</p>
-              <h2 className="mt-3 text-2xl font-light text-[var(--color-ink)]">{draft.profileName}</h2>
-              <p className="mt-2 text-sm text-[var(--color-text-muted)]">{draft.profileEmail}</p>
-              <p className="mt-1 text-sm text-[var(--color-text-muted)]">{draft.role}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Workspace atual</p>
+              <h2 className="mt-3 text-2xl font-light text-[var(--color-ink)]">{currentWorkspace?.name ?? 'Workspace'}</h2>
+              <p className="mt-2 text-sm text-[var(--color-text-muted)]">
+                Papel atual: {WORKSPACE_ROLE_LABELS[currentWorkspaceRole ?? 'viewer']}
+              </p>
+              <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+                {activeMembers.length} membros ativos neste ambiente
+              </p>
             </div>
 
-            <div className="rounded-[32px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-[0_18px_44px_rgba(173,130,43,0.12)]">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Rotina</p>
-              <p className="mt-3 text-sm text-[var(--color-text-muted)]">Timezone: {draft.timezone}</p>
-              <p className="mt-1 text-sm text-[var(--color-text-muted)]">Digest diario: {draft.notificationDigest}</p>
+            <div className="rounded-[32px] border border-[var(--color-info-border)] bg-[var(--color-info-soft)] p-6 shadow-[0_18px_44px_rgba(76,123,168,0.12)]">
+              <div className="flex items-center gap-2 text-[var(--color-info-ink)]">
+                <ShieldCheck className="h-4 w-4" />
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em]">Segurança</p>
+              </div>
+              <p className="mt-3 text-sm leading-6 text-[var(--color-info-ink)]">
+                Troca de workspace, convites e papéis agora passam por funções protegidas no Supabase, com RLS e validação de papel no banco.
+              </p>
             </div>
           </>
         }
@@ -118,8 +385,8 @@ export default function Configuracoes() {
           <div className="rounded-[30px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-5 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
             <div className="rounded-[24px] bg-[var(--color-surface)] p-5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Resumo</p>
-              <h2 className="mt-3 text-2xl font-light text-[var(--color-ink)]">{state.users.length}</h2>
-              <p className="mt-1 text-sm text-[var(--color-text-muted)]">Responsaveis ativos no workspace</p>
+              <h2 className="mt-3 text-2xl font-light text-[var(--color-ink)]">{availableWorkspaces.length}</h2>
+              <p className="mt-1 text-sm text-[var(--color-text-muted)]">Workspaces acessíveis no login atual</p>
             </div>
 
             <div className="mt-5 space-y-2">
@@ -143,10 +410,299 @@ export default function Configuracoes() {
               ))}
             </div>
           </div>
-
         </aside>
 
         <div className="space-y-5">
+          {activeSection === 'workspace' ? (
+            <>
+              <Card>
+                <div className="flex items-center gap-3">
+                  <div className="rounded-full bg-[var(--color-surface)] p-3 text-[var(--color-text-muted)]">
+                    <Building2 className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-medium text-[var(--color-ink)]">Troca e criação de workspaces</h2>
+                    <p className="mt-1 text-sm text-[var(--color-text-muted)]">Selecione outro ambiente sem misturar dados, ou abra um workspace novo com ownership próprio.</p>
+                  </div>
+                </div>
+
+                <div className="mt-6 grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_320px]">
+                  <div className="space-y-3">
+                    {availableWorkspaces.map((item) => {
+                      const isActive = item.workspace.id === currentWorkspaceId;
+                      return (
+                        <div
+                          key={item.workspace.id}
+                          className={`rounded-[24px] border p-4 transition ${
+                            isActive
+                              ? 'border-[var(--color-ink)] bg-[var(--color-surface-soft)] shadow-sm'
+                              : 'border-[var(--color-border-soft)] bg-white'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <p className="text-lg font-semibold text-[var(--color-ink)]">{item.workspace.name}</p>
+                                <Badge tone={getRoleTone(item.membership.role)}>{WORKSPACE_ROLE_LABELS[item.membership.role]}</Badge>
+                              </div>
+                              <p className="mt-1 text-sm text-[var(--color-text-muted)]">Slug: {item.workspace.slug}</p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void switchWorkspace(item.workspace.id)}
+                              disabled={isActive || isWorkspaceSwitching}
+                              className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                                isActive
+                                  ? 'bg-[var(--color-ink)] text-white'
+                                  : 'border border-[var(--color-border)] bg-white text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)]'
+                              }`}
+                            >
+                              {isActive ? 'Ativo agora' : 'Trocar workspace'}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="rounded-[26px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-5">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Novo workspace</p>
+                    <p className="mt-3 text-sm leading-6 text-[var(--color-text-muted)]">
+                      Cria um ambiente isolado no banco, com membership de admin para o usuário atual e configurações iniciais próprias.
+                    </p>
+                    <label className="mt-5 block space-y-2 text-sm font-medium text-[var(--color-ink)]">
+                      <span>Nome do workspace</span>
+                      <input
+                        value={workspaceName}
+                        onChange={(event) => setWorkspaceName(event.target.value)}
+                        placeholder="Ex.: Operação TechWave"
+                        className="w-full rounded-2xl border border-[var(--color-border)] bg-white px-4 py-3 outline-none transition focus:border-[var(--color-ink)]"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => void handleCreateWorkspace()}
+                      disabled={!workspaceName.trim() || isCreatingWorkspace}
+                      className="mt-4 rounded-full bg-[var(--color-ink)] px-5 py-3 text-sm font-medium text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {isCreatingWorkspace ? 'Criando...' : 'Criar workspace'}
+                    </button>
+                  </div>
+                </div>
+              </Card>
+
+              <Card>
+                <div className="flex items-center gap-3">
+                  <div className="rounded-full bg-[var(--color-surface)] p-3 text-[var(--color-text-muted)]">
+                    <ShieldCheck className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-medium text-[var(--color-ink)]">Convites recebidos</h2>
+                    <p className="mt-1 text-sm text-[var(--color-text-muted)]">Aceite acessos pendentes usando o email autenticado no momento.</p>
+                  </div>
+                </div>
+
+                <div className="mt-6 space-y-3">
+                  {incomingInvitations.length ? (
+                    incomingInvitations.map((invitation) => (
+                      <div key={invitation.id} className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-4">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-semibold text-[var(--color-ink)]">{invitation.workspaceName ?? invitation.workspaceSlug ?? 'Workspace'}</p>
+                            <Badge tone={getRoleTone(invitation.role)}>{WORKSPACE_ROLE_LABELS[invitation.role]}</Badge>
+                            <Badge tone={getInvitationTone(invitation.status)}>{WORKSPACE_INVITATION_STATUS_LABELS[invitation.status]}</Badge>
+                          </div>
+                          <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+                            {invitation.email} • convite criado em {formatDateTime(invitation.invitedAt)}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void acceptWorkspaceInvitation(invitation.id)}
+                          className="rounded-full bg-[var(--color-ink)] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-black"
+                        >
+                          Aceitar convite
+                        </button>
+                      </div>
+                    ))
+                  ) : (
+                    <EmptyState
+                      title="Sem convites recebidos"
+                      description="Quando outro workspace convidar o email autenticado, o aceite vai aparecer aqui."
+                    />
+                  )}
+                </div>
+              </Card>
+            </>
+          ) : null}
+          {activeSection === 'team' ? (
+            <>
+              <Card>
+                <div className="flex items-center gap-3">
+                  <div className="rounded-full bg-[var(--color-surface)] p-3 text-[var(--color-text-muted)]">
+                    <Users2 className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-medium text-[var(--color-ink)]">Membros e papéis</h2>
+                    <p className="mt-1 text-sm text-[var(--color-text-muted)]">Cada alteração de papel e remoção passa por validação no banco para impedir escalada indevida e manter pelo menos um admin ativo.</p>
+                  </div>
+                </div>
+
+                <div className="mt-6 space-y-3">
+                  {activeMembers.map(({ membership, user }) => {
+                    const isSelf = membership.userId === currentUser?.id;
+                    const canEditRole = canChangeWorkspaceRole(currentWorkspaceRole, membership.role, membership.role);
+                    const canRemove = canRemoveWorkspaceMember(currentWorkspaceRole, membership.role);
+
+                    return (
+                      <div key={membership.id} className="flex flex-wrap items-center justify-between gap-4 rounded-[24px] border border-[var(--color-border-soft)] bg-white p-4">
+                        <div className="flex items-center gap-3">
+                          {user?.avatarUrl ? (
+                            <img src={user.avatarUrl} alt={user.name} className="h-12 w-12 rounded-full object-cover" />
+                          ) : (
+                            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-surface-soft)] text-sm font-semibold text-[var(--color-ink)]">
+                              {getInitials(user?.name ?? membership.userId)}
+                            </div>
+                          )}
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="font-semibold text-[var(--color-ink)]">{user?.name ?? membership.userId}</p>
+                              <Badge tone={getRoleTone(membership.role)}>{WORKSPACE_ROLE_LABELS[membership.role]}</Badge>
+                              {isSelf ? <Badge tone="amber">Voce</Badge> : null}
+                            </div>
+                            <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+                              {user?.email ?? 'Email indisponivel'} • entrou em {formatDateTime(membership.joinedAt)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            value={membership.role}
+                            disabled={!canEditRole}
+                            onChange={(event) =>
+                              void updateWorkspaceMemberRole(membership.id, event.target.value as WorkspaceRole)
+                            }
+                            className="rounded-full border border-[var(--color-border)] bg-white px-4 py-2.5 text-sm outline-none transition focus:border-[var(--color-ink)] disabled:cursor-not-allowed disabled:bg-[var(--color-surface)]"
+                          >
+                            {(['admin', 'manager', 'editor', 'contributor', 'viewer'] as WorkspaceRole[]).map((role) => (
+                              <option
+                                key={role}
+                                value={role}
+                                disabled={!canChangeWorkspaceRole(currentWorkspaceRole, membership.role, role)}
+                              >
+                                {WORKSPACE_ROLE_LABELS[role]}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => void archiveWorkspaceMember(membership.id)}
+                            disabled={!canRemove}
+                            className="rounded-full border border-[var(--color-danger-border)] px-4 py-2.5 text-sm font-medium text-[var(--color-danger-ink)] transition hover:bg-[var(--color-danger-soft)] disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            Remover
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Card>
+
+              <Card>
+                <div className="flex items-center gap-3">
+                  <div className="rounded-full bg-[var(--color-surface)] p-3 text-[var(--color-text-muted)]">
+                    <ShieldCheck className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-medium text-[var(--color-ink)]">Convites e fila de acesso</h2>
+                    <p className="mt-1 text-sm text-[var(--color-text-muted)]">Somente papéis com permissão de gestão conseguem abrir novos acessos neste workspace.</p>
+                  </div>
+                </div>
+
+                {canManageInvitations ? (
+                  <div className="mt-6 grid gap-4 rounded-[24px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-5 lg:grid-cols-[minmax(0,1fr)_190px_auto]">
+                    <label className="space-y-2 text-sm font-medium text-[var(--color-ink)]">
+                      <span>Email do membro</span>
+                      <input
+                        value={inviteEmail}
+                        onChange={(event) => setInviteEmail(event.target.value)}
+                        placeholder="time@cliente.com"
+                        className="w-full rounded-2xl border border-[var(--color-border)] bg-white px-4 py-3 outline-none transition focus:border-[var(--color-ink)]"
+                      />
+                    </label>
+                    <label className="space-y-2 text-sm font-medium text-[var(--color-ink)]">
+                      <span>Papel</span>
+                      <select
+                        value={inviteRole}
+                        onChange={(event) => setInviteRole(event.target.value as WorkspaceRole)}
+                        className="w-full rounded-2xl border border-[var(--color-border)] bg-white px-4 py-3 outline-none transition focus:border-[var(--color-ink)]"
+                      >
+                        {(['admin', 'manager', 'editor', 'contributor', 'viewer'] as WorkspaceRole[]).map((role) => (
+                          <option
+                            key={role}
+                            value={role}
+                            disabled={!canInviteWorkspaceRole(currentWorkspaceRole, role)}
+                          >
+                            {WORKSPACE_ROLE_LABELS[role]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <div className="flex items-end">
+                      <button
+                        type="button"
+                        onClick={() => void handleInvite()}
+                        disabled={!inviteEmail.trim() || !canCreateSelectedInvitation || isSubmittingInvite}
+                        className="w-full rounded-full bg-[var(--color-ink)] px-5 py-3 text-sm font-medium text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {isSubmittingInvite ? 'Enviando...' : 'Convidar membro'}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-6 rounded-[24px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-5 text-sm leading-6 text-[var(--color-text-muted)]">
+                    O papel atual pode consultar equipe, mas não consegue abrir ou revogar convites neste workspace.
+                  </div>
+                )}
+
+                <div className="mt-6 space-y-3">
+                  {pendingWorkspaceInvitations.length ? (
+                    pendingWorkspaceInvitations.map((invitation) => (
+                      <div key={invitation.id} className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] border border-[var(--color-border-soft)] bg-white p-4">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-semibold text-[var(--color-ink)]">{invitation.email}</p>
+                            <Badge tone={getRoleTone(invitation.role)}>{WORKSPACE_ROLE_LABELS[invitation.role]}</Badge>
+                            <Badge tone={getInvitationTone(invitation.status)}>{WORKSPACE_INVITATION_STATUS_LABELS[invitation.status]}</Badge>
+                          </div>
+                          <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+                            Criado em {formatDateTime(invitation.invitedAt)}
+                            {invitation.invitedByName ? ` • por ${invitation.invitedByName}` : ''}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void revokeWorkspaceInvitation(invitation.id)}
+                          disabled={!canInviteWorkspaceRole(currentWorkspaceRole, invitation.role) || invitation.status !== 'pending'}
+                          className="rounded-full border border-[var(--color-border)] px-4 py-2.5 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-surface-soft)] disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          Revogar
+                        </button>
+                      </div>
+                    ))
+                  ) : (
+                    <EmptyState
+                      title="Sem convites na fila"
+                      description="Os convites pendentes ou expirados deste workspace aparecem aqui para reabrir ou revogar o acesso."
+                    />
+                  )}
+                </div>
+              </Card>
+            </>
+          ) : null}
+
           {activeSection === 'profile' ? (
             <Card>
               <div className="flex items-center gap-3">
@@ -154,8 +710,56 @@ export default function Configuracoes() {
                   <UserRound className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="text-xl font-medium text-[var(--color-ink)]">Perfil do usuario</h2>
-                  <p className="mt-1 text-sm text-[var(--color-text-muted)]">Informacoes basicas do workspace e do responsavel principal.</p>
+                  <h2 className="text-xl font-medium text-[var(--color-ink)]">Perfil do usuário</h2>
+                  <p className="mt-1 text-sm text-[var(--color-text-muted)]">Informações básicas do workspace e do responsável principal.</p>
+                </div>
+              </div>
+
+              <div className="mt-6 rounded-[24px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-5">
+                <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+                  <div className="flex items-center gap-4">
+                    {avatarPreviewUrl ? (
+                      <img src={avatarPreviewUrl} alt={profileDraft.name} className="h-24 w-24 rounded-full object-cover shadow-sm" />
+                    ) : (
+                      <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[var(--color-surface-soft)] text-2xl font-semibold text-[var(--color-ink)] shadow-sm">
+                        {getInitials(profileDraft.name || currentUser?.name || 'User')}
+                      </div>
+                    )}
+                    <div>
+                      <p className="text-sm font-medium text-[var(--color-ink)]">Foto do perfil</p>
+                      <p className="mt-1 max-w-md text-sm leading-6 text-[var(--color-text-muted)]">
+                        Essa imagem aparece no card do dashboard e nas listas de equipe do workspace.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      ref={avatarInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handleAvatarFileChange}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => avatarInputRef.current?.click()}
+                      disabled={isUpdatingAvatar}
+                      className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-white px-4 py-2.5 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-surface-soft)] disabled:cursor-wait disabled:opacity-60"
+                    >
+                      <ImagePlus className="h-4 w-4" />
+                      {isUpdatingAvatar ? 'Atualizando...' : 'Trocar foto'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleRemoveAvatar()}
+                      disabled={!avatarPreviewUrl || isUpdatingAvatar}
+                      className="inline-flex items-center gap-2 rounded-full border border-[var(--color-danger-border)] bg-white px-4 py-2.5 text-sm font-medium text-[var(--color-danger-ink)] transition hover:bg-[var(--color-danger-soft)] disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      Remover
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -163,31 +767,30 @@ export default function Configuracoes() {
                 <label className="space-y-2 text-sm font-medium text-[var(--color-ink)]">
                   <span>Nome</span>
                   <input
-                    value={draft.profileName}
-                    onChange={(event) => setDraft((current) => ({ ...current, profileName: event.target.value }))}
+                    value={profileDraft.name}
+                    onChange={(event) => setProfileDraft((current) => ({ ...current, name: event.target.value }))}
                     className="w-full rounded-2xl border border-[var(--color-border)] bg-white/80 px-4 py-3 outline-none transition focus:border-[var(--color-ink)]"
                   />
                 </label>
                 <label className="space-y-2 text-sm font-medium text-[var(--color-ink)]">
                   <span>Email</span>
                   <input
-                    value={draft.profileEmail}
-                    onChange={(event) => setDraft((current) => ({ ...current, profileEmail: event.target.value }))}
+                    value={profileDraft.email}
+                    onChange={(event) => setProfileDraft((current) => ({ ...current, email: event.target.value }))}
                     className="w-full rounded-2xl border border-[var(--color-border)] bg-white/80 px-4 py-3 outline-none transition focus:border-[var(--color-ink)]"
                   />
                 </label>
                 <label className="space-y-2 text-sm font-medium text-[var(--color-ink)]">
                   <span>Cargo</span>
                   <input
-                    value={draft.role}
-                    onChange={(event) => setDraft((current) => ({ ...current, role: event.target.value }))}
+                    value={profileDraft.role}
+                    onChange={(event) => setProfileDraft((current) => ({ ...current, role: event.target.value }))}
                     className="w-full rounded-2xl border border-[var(--color-border)] bg-white/80 px-4 py-3 outline-none transition focus:border-[var(--color-ink)]"
                   />
                 </label>
               </div>
             </Card>
           ) : null}
-
           {activeSection === 'preferences' ? (
             <Card>
               <div className="flex items-center gap-3">
@@ -195,8 +798,8 @@ export default function Configuracoes() {
                   <Bell className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="text-xl font-medium text-[var(--color-ink)]">Preferencias operacionais</h2>
-                  <p className="mt-1 text-sm text-[var(--color-text-muted)]">Ajustes que afetam calendario e rotina do time.</p>
+                  <h2 className="text-xl font-medium text-[var(--color-ink)]">Preferências operacionais</h2>
+                  <p className="mt-1 text-sm text-[var(--color-text-muted)]">Ajustes que afetam calendário e rotina do time.</p>
                 </div>
               </div>
 
@@ -210,7 +813,7 @@ export default function Configuracoes() {
                   />
                 </label>
                 <label className="space-y-2 text-sm font-medium text-[var(--color-ink)]">
-                  <span>Digest diario</span>
+                  <span>Digest diário</span>
                   <input
                     type="time"
                     value={draft.notificationDigest}
@@ -219,7 +822,7 @@ export default function Configuracoes() {
                   />
                 </label>
                 <label className="space-y-2 text-sm font-medium text-[var(--color-ink)]">
-                  <span>Inicio da semana</span>
+                  <span>Início da semana</span>
                   <select
                     value={draft.weekStartsOn}
                     onChange={(event) => setDraft((current) => ({ ...current, weekStartsOn: event.target.value as WorkspaceSettings['weekStartsOn'] }))}
@@ -237,89 +840,150 @@ export default function Configuracoes() {
             <Card>
               <div className="flex items-center gap-3">
                 <div className="rounded-full bg-[var(--color-surface)] p-3 text-[var(--color-text-muted)]">
-                  <SlidersHorizontal className="h-5 w-5" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-medium text-[var(--color-ink)]">Canais e tipos de conteudo</h2>
-                  <p className="mt-1 text-sm text-[var(--color-text-muted)]">Deixe a estrutura pronta para expandir sem refatorar o dominio.</p>
-                </div>
-              </div>
-
-              <div className="mt-6 grid gap-6 lg:grid-cols-2">
-                <div>
-                  <h3 className="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Canais</h3>
-                  <div className="mt-4 space-y-3">
-                    {draft.channels.map((channel) => (
-                      <label key={channel.id} className="flex items-center justify-between rounded-[20px] bg-[var(--color-surface)] px-4 py-3 text-sm text-[var(--color-ink)]">
-                        <span>{channel.label}</span>
-                        <input
-                          type="checkbox"
-                          checked={channel.enabled}
-                          onChange={(event) =>
-                            setDraft((current) => ({
-                              ...current,
-                              channels: current.channels.map((item) =>
-                                item.id === channel.id ? { ...item, enabled: event.target.checked } : item,
-                              ),
-                            }))
-                          }
-                        />
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <h3 className="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Tipos de conteudo</h3>
-                  <div className="mt-4 space-y-3">
-                    {draft.contentTypes.map((type) => (
-                      <label key={type.id} className="flex items-center justify-between rounded-[20px] bg-[var(--color-surface)] px-4 py-3 text-sm text-[var(--color-ink)]">
-                        <span>{type.label}</span>
-                        <input
-                          type="checkbox"
-                          checked={type.enabled}
-                          onChange={(event) =>
-                            setDraft((current) => ({
-                              ...current,
-                              contentTypes: current.contentTypes.map((item) =>
-                                item.id === type.id ? { ...item, enabled: event.target.checked } : item,
-                              ),
-                            }))
-                          }
-                        />
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </Card>
-          ) : null}
-
-          {activeSection === 'team' ? (
-            <Card>
-              <div className="flex items-center gap-3">
-                <div className="rounded-full bg-[var(--color-surface)] p-3 text-[var(--color-text-muted)]">
                   <Settings2 className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="text-xl font-medium text-[var(--color-ink)]">Equipe e responsaveis</h2>
-                  <p className="mt-1 text-sm text-[var(--color-text-muted)]">Base de usuarios preparada para distribuicao de tarefas e ownership.</p>
+                  <h2 className="text-xl font-medium text-[var(--color-ink)]">Catálogo de Operação</h2>
+                  <p className="mt-1 text-sm text-[var(--color-text-muted)]">Habilite os canais e formatos que fazem parte da sua rotina de produção.</p>
                 </div>
               </div>
 
-              <div className="mt-6 space-y-3">
-                {state.users.map((user) => (
-                  <div key={user.id} className="flex items-center justify-between rounded-[22px] bg-[var(--color-surface)] p-4">
-                    <div className="flex items-center gap-3">
-                      {user.avatarUrl ? <img src={user.avatarUrl} alt={user.name} className="h-11 w-11 rounded-full object-cover" /> : null}
-                      <div>
-                        <p className="font-medium text-[var(--color-ink)]">{user.name}</p>
-                        <p className="text-sm text-[var(--color-text-muted)]">{user.role}</p>
+              <div className="mt-8">
+                <div className="grid gap-12 lg:grid-cols-2">
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between border-b pb-4">
+                      <div className="flex items-center gap-2">
+                        <Globe className="h-4 w-4 text-[var(--color-text-muted)]" />
+                        <h3 className="text-sm font-bold uppercase tracking-widest text-[var(--color-ink)]">Canais Sociais</h3>
                       </div>
+                      <Badge tone="blue">{draft.channels.filter(c => c.enabled).length} Ativos</Badge>
                     </div>
-                    <p className="text-sm text-[var(--color-text-muted)]">{user.email}</p>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {draft.channels.map((channel) => {
+                        const Icon = {
+                          instagram: Instagram,
+                          facebook: () => (
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
+                          ),
+                          tiktok: () => (
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"/></svg>
+                          ),
+                          linkedin: Linkedin,
+                          youtube: Youtube,
+                          x: Twitter,
+                          other: Globe
+                        }[channel.id] || Globe;
+
+                        return (
+                          <label 
+                            key={channel.id} 
+                            className={`group relative flex cursor-pointer items-center gap-3 rounded-2xl border p-4 transition-all hover:shadow-md ${
+                              channel.enabled 
+                                ? 'border-[var(--color-ink)] bg-[var(--color-surface-soft)] shadow-sm' 
+                                : 'border-[var(--color-border-soft)] bg-white opacity-60 grayscale hover:grayscale-0 hover:opacity-100'
+                            }`}
+                          >
+                            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${
+                              channel.enabled ? 'bg-white text-[var(--color-ink)]' : 'bg-[var(--color-surface)] text-[var(--color-text-muted)]'
+                            }`}>
+                              <Icon className="h-5 w-5" />
+                            </div>
+                            <span className="flex-1 text-sm font-bold text-[var(--color-ink)]">{channel.label}</span>
+                            <div className="relative h-5 w-5">
+                              <input
+                                type="checkbox"
+                                checked={channel.enabled}
+                                onChange={(event) =>
+                                  setDraft((current) => ({
+                                    ...current,
+                                    channels: current.channels.map((item) =>
+                                      item.id === channel.id ? { ...item, enabled: event.target.checked } : item,
+                                    ),
+                                  }))
+                                }
+                                className="peer h-5 w-5 cursor-pointer appearance-none rounded-md border-2 border-[var(--color-border)] transition-all checked:border-[var(--color-ink)] checked:bg-[var(--color-ink)]"
+                              />
+                              <Check className="pointer-events-none absolute left-0 top-0 h-5 w-5 scale-0 text-white transition-transform peer-checked:scale-75" />
+                            </div>
+                          </label>
+                        );
+                      })}
+                    </div>
                   </div>
-                ))}
+
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between border-b pb-4">
+                      <div className="flex items-center gap-2">
+                        <Bookmark className="h-4 w-4 text-[var(--color-text-muted)]" />
+                        <h3 className="text-sm font-bold uppercase tracking-widest text-[var(--color-ink)]">Formatos de Entrega</h3>
+                      </div>
+                      <Badge tone="amber">{draft.contentTypes.filter(t => t.enabled).length} Ativos</Badge>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {draft.contentTypes.map((type) => {
+                        const Icon = {
+                          post: ImagePlus,
+                          carousel: () => (
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                          ),
+                          reels: Play,
+                          story: () => (
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
+                          ),
+                          video: Play,
+                          campaign: FolderKanban,
+                          single: Square
+                        }[type.id] || Square;
+
+                        return (
+                          <label 
+                            key={type.id} 
+                            className={`group relative flex cursor-pointer items-center gap-3 rounded-2xl border p-4 transition-all hover:shadow-md ${
+                              type.enabled 
+                                ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)]/30' 
+                                : 'border-[var(--color-border-soft)] bg-white opacity-60 grayscale hover:grayscale-0 hover:opacity-100'
+                            }`}
+                          >
+                            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${
+                              type.enabled ? 'bg-white text-[var(--color-accent-ink)]' : 'bg-[var(--color-surface)] text-[var(--color-text-muted)]'
+                            }`}>
+                              <Icon className="h-4 w-4" />
+                            </div>
+                            <span className="flex-1 text-sm font-bold text-[var(--color-ink)]">{type.label}</span>
+                            <div className="relative h-5 w-5">
+                              <input
+                                type="checkbox"
+                                checked={type.enabled}
+                                onChange={(event) =>
+                                  setDraft((current) => ({
+                                    ...current,
+                                    contentTypes: current.contentTypes.map((item) =>
+                                      item.id === type.id ? { ...item, enabled: event.target.checked } : item,
+                                    ),
+                                  }))
+                                }
+                                className="peer h-5 w-5 cursor-pointer appearance-none rounded-md border-2 border-[var(--color-border)] transition-all checked:border-[var(--color-accent)] checked:bg-[var(--color-accent)]"
+                              />
+                              <Check className="pointer-events-none absolute left-0 top-0 h-5 w-5 scale-0 text-white transition-transform peer-checked:scale-75" />
+                            </div>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-12 flex items-center gap-6 rounded-[24px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-6">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-sm">
+                    <MessageSquare className="h-5 w-5 text-[var(--color-info-ink)]" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-[var(--color-ink)]">Estrutura Escalonável</p>
+                    <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">O catálogo foi desenhado para aceitar novos identificadores diretamente no banco sem quebras de layout ou regra de negócio.</p>
+                  </div>
+                </div>
               </div>
             </Card>
           ) : null}
@@ -328,5 +992,3 @@ export default function Configuracoes() {
     </div>
   );
 }
-
-

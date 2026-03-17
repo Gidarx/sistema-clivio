@@ -1,27 +1,101 @@
-import React, { createContext, startTransition, useContext, useEffect, useMemo, useState } from 'react';
-import { mockWorkspace } from '../mockData';
+import React, { createContext, startTransition, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  createEmptyWorkspaceState,
+  createLocalStorageWorkspaceRepository,
+  DEFAULT_ACTOR_ID,
+  DEFAULT_WORKSPACE_ID,
+  mergeCurrentUserIntoWorkspace,
+  normalizeWorkspaceState,
+} from '../data/workspaceRepository';
+import {
+  acceptWorkspaceInvitationRemote,
+  archiveWorkspaceMemberRemote,
+  createWorkspaceInvitationRemote,
+  createWorkspaceRemote,
+  ensureWorkspaceAccess,
+  fetchIncomingWorkspaceInvitations,
+  fetchWorkspaceStateFromSupabase,
+  fetchWorkspaceInvitations,
+  listWorkspaceAccessSummaries,
+  persistCampaignMutation,
+  persistClientMutation,
+  persistContentMutation,
+  persistResourceMutation,
+  persistSettingsMutation,
+  persistTaskMutation,
+  revokeWorkspaceInvitationRemote,
+  updateWorkspaceMemberRoleRemote,
+} from '../data/supabase/workspaceService';
+import { resolveResourceUrl, uploadWorkspaceResourceFile } from '../data/supabase/resourceStorage';
+import {
+  ActivityInput,
+  archiveCampaignMutation,
+  archiveClientMutation,
+  archiveContentMutation,
+  createCampaignMutation,
+  createClientMutation,
+  createContentMutation,
+  createResourceMutation,
+  createTaskMutation,
+  duplicateContentMutation,
+  moveContentMutation,
+  MutationResult,
+  updateCampaignMutation,
+  updateClientMutation,
+  updateContentMutation,
+  updateSettingsMutation,
+  updateTaskMutation,
+} from '../domain/workspaceMutations';
+import { WorkspaceValidationError } from '../domain/workspaceValidation';
+import { getSupabaseBrowserClient, isSupabaseConfigured } from '../lib/supabase';
 import {
   Activity,
+  Campaign,
   CampaignFormValues,
+  Client,
   ClientFormValues,
+  Content,
   ContentFormValues,
+  Resource,
   ResourceFormValues,
+  Task,
   TaskFormValues,
   Toast,
   ToastTone,
+  User,
+  WorkspaceAccessSummary,
+  WorkspaceFormValues,
+  WorkspaceInvitation,
+  WorkspaceInvitationFormValues,
+  WorkspaceRole,
   WorkspaceSettings,
   WorkspaceState,
 } from '../types';
-import { CONTENT_STATUS_LABELS, createId } from '../utils/format';
+import { createId } from '../utils/format';
+import { canManageWorkspaceSettings, canMutateWorkspaceData } from '../utils/workspaceAccess';
 
-type ActivityInput = Omit<Activity, 'id' | 'createdAt' | 'userId'> & {
-  userId?: string;
-};
+const ACTIVE_WORKSPACE_STORAGE_KEY = 'crextio-active-workspace-id';
 
 type AppContextValue = {
   state: WorkspaceState;
+  currentUser: User | null;
+  availableWorkspaces: WorkspaceAccessSummary[];
+  workspaceInvitations: WorkspaceInvitation[];
+  incomingInvitations: WorkspaceInvitation[];
+  currentWorkspaceId: string;
+  currentWorkspaceRole: WorkspaceRole | null;
+  currentUserId: string;
   isBooting: boolean;
+  isRemoteSyncing: boolean;
+  isWorkspaceSwitching: boolean;
   toasts: Toast[];
+  switchWorkspace: (workspaceId: string) => Promise<void>;
+  createWorkspace: (values: WorkspaceFormValues) => Promise<string | undefined>;
+  inviteWorkspaceMember: (values: WorkspaceInvitationFormValues) => Promise<string | undefined>;
+  acceptWorkspaceInvitation: (invitationId: string) => Promise<void>;
+  revokeWorkspaceInvitation: (invitationId: string) => Promise<void>;
+  updateWorkspaceMemberRole: (membershipId: string, role: WorkspaceRole) => Promise<void>;
+  archiveWorkspaceMember: (membershipId: string) => Promise<void>;
   addClient: (values: ClientFormValues) => string;
   updateClient: (clientId: string, values: ClientFormValues) => void;
   archiveClient: (clientId: string) => void;
@@ -35,65 +109,99 @@ type AppContextValue = {
   archiveCampaign: (campaignId: string) => void;
   addTask: (values: TaskFormValues) => string;
   updateTask: (taskId: string, values: TaskFormValues) => void;
-  addResource: (values: ResourceFormValues) => string;
+  addResource: (values: ResourceFormValues) => Promise<string | undefined>;
   updateSettings: (values: WorkspaceSettings) => void;
+  openResource: (resource: Resource) => Promise<void>;
   notify: (title: string, tone?: ToastTone) => void;
   dismissToast: (toastId: string) => void;
 };
 
-const STORAGE_KEY = 'crextio-operational-workspace-v1';
-const CURRENT_USER_ID = 'user-1';
+type AppProviderProps = React.PropsWithChildren<{
+  currentUser?: User | null;
+  authEnabled?: boolean;
+}>;
+
+type LocalMutationCommit<TResult> = {
+  outcome: MutationResult<TResult>;
+  nextState: WorkspaceState;
+  activity?: Activity;
+};
+
 const AppContext = createContext<AppContextValue | null>(null);
 
-function loadInitialState(): WorkspaceState {
-  if (typeof window === 'undefined') {
-    return mockWorkspace;
-  }
-
-  const rawState = window.localStorage.getItem(STORAGE_KEY);
-  if (!rawState) {
-    return mockWorkspace;
-  }
-
-  try {
-    return JSON.parse(rawState) as WorkspaceState;
-  } catch {
-    return mockWorkspace;
-  }
+function readPreferredWorkspaceId() {
+  if (typeof window === 'undefined') return undefined;
+  return window.localStorage.getItem(ACTIVE_WORKSPACE_STORAGE_KEY) ?? undefined;
 }
 
-function withActivity(state: WorkspaceState, payload?: ActivityInput): WorkspaceState {
+function persistPreferredWorkspaceId(workspaceId: string) {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(ACTIVE_WORKSPACE_STORAGE_KEY, workspaceId);
+}
+
+function withActivity(state: WorkspaceState, actorId: string, payload?: ActivityInput): WorkspaceState {
   if (!payload) return state;
-  const entry: Activity = {
-    id: createId('activity'),
-    createdAt: new Date().toISOString(),
-    userId: payload.userId ?? CURRENT_USER_ID,
-    ...payload,
-  };
   return {
     ...state,
-    activities: [entry, ...state.activities].slice(0, 120),
+    activities: [
+      {
+        id: createId('activity'),
+        workspaceId: state.workspace?.id ?? DEFAULT_WORKSPACE_ID,
+        createdAt: new Date().toISOString(),
+        userId: payload.userId ?? actorId,
+        ...payload,
+      },
+      ...state.activities,
+    ].slice(0, 160),
   };
 }
 
-function replaceItem<T extends { id: string }>(items: T[], itemId: string, nextItem: T) {
-  return items.map((item) => (item.id === itemId ? nextItem : item));
+function buildLocalWorkspaceAccess(state: WorkspaceState, actorId: string): WorkspaceAccessSummary[] {
+  if (!state.workspace) return [];
+
+  const membership =
+    state.memberships.find(
+      (item) => item.workspaceId === state.workspace?.id && item.userId === actorId && !item.archivedAt,
+    ) ??
+    state.memberships.find((item) => item.workspaceId === state.workspace?.id && !item.archivedAt);
+
+  if (!membership) return [];
+
+  return [{ workspace: state.workspace, membership }];
 }
 
-export function AppProvider({ children }: React.PropsWithChildren) {
-  const [state, setState] = useState<WorkspaceState>(() => loadInitialState());
+export function AppProvider({ children, currentUser = null, authEnabled = false }: AppProviderProps) {
+  const actorId = currentUser?.id ?? DEFAULT_ACTOR_ID;
+  const remoteEnabled = authEnabled && isSupabaseConfigured() && Boolean(currentUser?.id);
+  const repositoryRef = useRef(createLocalStorageWorkspaceRepository());
+  const syncQueueRef = useRef(Promise.resolve<unknown>(undefined));
+  const pendingRemoteMutationsRef = useRef(0);
+  const preferredWorkspaceIdRef = useRef<string | undefined>(readPreferredWorkspaceId());
+  const [state, setState] = useState<WorkspaceState>(() =>
+    remoteEnabled
+      ? createEmptyWorkspaceState(currentUser ?? undefined)
+      : normalizeWorkspaceState(mergeCurrentUserIntoWorkspace(repositoryRef.current.load(), currentUser ?? undefined), actorId),
+  );
+  const stateRef = useRef(state);
+  const [remoteWorkspaceAccess, setRemoteWorkspaceAccess] = useState<WorkspaceAccessSummary[]>([]);
+  const [workspaceInvitations, setWorkspaceInvitations] = useState<WorkspaceInvitation[]>([]);
+  const [incomingInvitations, setIncomingInvitations] = useState<WorkspaceInvitation[]>([]);
   const [isBooting, setIsBooting] = useState(true);
+  const [isRemoteSyncing, setIsRemoteSyncing] = useState(false);
+  const [isWorkspaceSwitching, setIsWorkspaceSwitching] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setIsBooting(false), 180);
-    return () => window.clearTimeout(timer);
-  }, []);
+    stateRef.current = state;
+  }, [state]);
 
   useEffect(() => {
-    if (isBooting || typeof window === 'undefined') return;
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }, [isBooting, state]);
+    if (!currentUser) return;
+
+    const merged = normalizeWorkspaceState(mergeCurrentUserIntoWorkspace(stateRef.current, currentUser), actorId);
+    stateRef.current = merged;
+    startTransition(() => setState(merged));
+  }, [actorId, currentUser]);
 
   const dismissToast = (toastId: string) => {
     setToasts((current) => current.filter((toast) => toast.id !== toastId));
@@ -105,334 +213,541 @@ export function AppProvider({ children }: React.PropsWithChildren) {
     window.setTimeout(() => dismissToast(toastId), 2800);
   };
 
-  const applyUpdate = (updater: (current: WorkspaceState) => WorkspaceState, activity?: ActivityInput) => {
-    startTransition(() => {
-      setState((current) => withActivity(updater(current), activity));
-    });
+  const getCurrentWorkspaceRole = () =>
+    stateRef.current.memberships.find(
+      (membership) =>
+        membership.workspaceId === stateRef.current.workspace?.id &&
+        membership.userId === actorId &&
+        !membership.archivedAt,
+    )?.role ?? null;
+
+  const ensureDataMutationAccess = () => {
+    if (!remoteEnabled) return true;
+    if (canMutateWorkspaceData(getCurrentWorkspaceRole())) return true;
+    notify('Seu papel atual tem acesso somente leitura neste workspace.', 'error');
+    return false;
+  };
+
+  const ensureSettingsMutationAccess = () => {
+    if (!remoteEnabled) return true;
+    if (canManageWorkspaceSettings(getCurrentWorkspaceRole())) return true;
+    notify('Seu papel atual não pode alterar as configurações deste workspace.', 'error');
+    return false;
+  };
+
+  const commitState = (nextState: WorkspaceState) => {
+    const normalized = normalizeWorkspaceState(nextState, actorId);
+    stateRef.current = normalized;
+    repositoryRef.current.save(normalized);
+    if (normalized.workspace?.id) {
+      preferredWorkspaceIdRef.current = normalized.workspace.id;
+      persistPreferredWorkspaceId(normalized.workspace.id);
+    }
+    startTransition(() => setState(normalized));
+    return normalized;
+  };
+
+  const syncRemoteWorkspace = async (preferredWorkspaceId?: string) => {
+    if (!remoteEnabled || !currentUser) {
+      return stateRef.current;
+    }
+
+    const client = getSupabaseBrowserClient();
+    const workspaceAccess = await listWorkspaceAccessSummaries(client, currentUser);
+    const activeAccess =
+      workspaceAccess.find((item) => item.workspace.id === preferredWorkspaceId) ??
+      workspaceAccess.find((item) => item.workspace.id === preferredWorkspaceIdRef.current) ??
+      workspaceAccess[0] ??
+      (await ensureWorkspaceAccess(client, currentUser, preferredWorkspaceId));
+
+    const [remoteState, nextIncomingInvitations, nextWorkspaceInvitations] = await Promise.all([
+      fetchWorkspaceStateFromSupabase(client, activeAccess.workspace.id, currentUser),
+      fetchIncomingWorkspaceInvitations(client, currentUser.email),
+      ['admin', 'manager'].includes(activeAccess.membership.role)
+        ? fetchWorkspaceInvitations(client, activeAccess.workspace.id)
+        : Promise.resolve([]),
+    ]);
+
+    setRemoteWorkspaceAccess(workspaceAccess);
+    setIncomingInvitations(nextIncomingInvitations);
+    setWorkspaceInvitations(nextWorkspaceInvitations);
+    return commitState(mergeCurrentUserIntoWorkspace(remoteState, currentUser));
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    setIsBooting(true);
+
+    const boot = async () => {
+      if (!remoteEnabled || !currentUser) {
+        const localState = normalizeWorkspaceState(
+          mergeCurrentUserIntoWorkspace(repositoryRef.current.load(), currentUser ?? undefined),
+          actorId,
+        );
+        if (!cancelled) {
+          stateRef.current = localState;
+          setState(localState);
+          setRemoteWorkspaceAccess([]);
+          setWorkspaceInvitations([]);
+          setIncomingInvitations([]);
+          setIsBooting(false);
+        }
+        return;
+      }
+
+      try {
+        const normalized = await syncRemoteWorkspace(preferredWorkspaceIdRef.current ?? stateRef.current.workspace?.id);
+
+        if (!cancelled) {
+          stateRef.current = normalized;
+          repositoryRef.current.save(normalized);
+          setState(normalized);
+          setIsBooting(false);
+        }
+      } catch (error) {
+        const fallbackState = createEmptyWorkspaceState(currentUser);
+
+        if (!cancelled) {
+          stateRef.current = fallbackState;
+          setState(fallbackState);
+          setRemoteWorkspaceAccess([]);
+          setWorkspaceInvitations([]);
+          setIncomingInvitations([]);
+          setIsBooting(false);
+          notify(
+            error instanceof Error
+              ? `Supabase indisponível agora: ${error.message}`
+              : 'Supabase indisponível agora. Usando dados locais.',
+            'info',
+          );
+        }
+      }
+    };
+
+    void boot();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [actorId, currentUser, remoteEnabled]);
+
+  useEffect(() => {
+    if (!isBooting) {
+      repositoryRef.current.save(state);
+    }
+  }, [isBooting, state]);
+
+  const enqueueRemoteOperation = <T,>(operation: () => Promise<T>) => {
+    if (!remoteEnabled || !currentUser) {
+      return Promise.resolve(undefined as T);
+    }
+
+    pendingRemoteMutationsRef.current += 1;
+    setIsRemoteSyncing(true);
+
+    const queued = syncQueueRef.current.catch(() => undefined).then(operation);
+    syncQueueRef.current = queued.catch(() => undefined);
+
+    return queued
+      .catch(async (error) => {
+        notify(
+          error instanceof Error ? `Falha ao sincronizar com Supabase: ${error.message}` : 'Falha ao sincronizar com Supabase.',
+          'error',
+        );
+        try {
+          await syncRemoteWorkspace();
+        } catch {
+          // keep optimistic state if remote reconciliation also fails
+        }
+        throw error;
+      })
+      .finally(() => {
+        pendingRemoteMutationsRef.current = Math.max(0, pendingRemoteMutationsRef.current - 1);
+        if (!pendingRemoteMutationsRef.current) {
+          setIsRemoteSyncing(false);
+        }
+      });
+  };
+
+  const applyLocalMutation = <TResult,>(
+    mutation: (current: WorkspaceState) => MutationResult<TResult>,
+  ): LocalMutationCommit<TResult> | undefined => {
+    try {
+      const outcome = mutation(stateRef.current);
+      const nextState = commitState(withActivity(outcome.nextState, actorId, outcome.activity));
+      if (outcome.notification) {
+        notify(outcome.notification.title, outcome.notification.tone);
+      }
+      return {
+        outcome,
+        nextState,
+        activity: outcome.activity ? nextState.activities[0] : undefined,
+      };
+    } catch (error) {
+      if (error instanceof WorkspaceValidationError) {
+        notify(error.message, 'error');
+        return undefined;
+      }
+      notify('Não foi possível concluir a operação.', 'error');
+      throw error;
+    }
+  };
+
+  const switchWorkspace = async (workspaceId: string) => {
+    if (!remoteEnabled || !currentUser) {
+      notify('Troca de workspace exige sessão autenticada no Supabase.', 'info');
+      return;
+    }
+
+    if (workspaceId === stateRef.current.workspace?.id) {
+      return;
+    }
+
+    setIsWorkspaceSwitching(true);
+    try {
+      await syncRemoteWorkspace(workspaceId);
+      notify('Workspace alterado com sucesso.', 'info');
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Não foi possível trocar de workspace.', 'error');
+    } finally {
+      setIsWorkspaceSwitching(false);
+    }
+  };
+
+  const createWorkspace = async (values: WorkspaceFormValues) => {
+    if (!remoteEnabled || !currentUser) {
+      notify('Criação de workspace exige sessão autenticada no Supabase.', 'info');
+      return undefined;
+    }
+
+    setIsWorkspaceSwitching(true);
+    try {
+      const workspaceId = await enqueueRemoteOperation(() =>
+        createWorkspaceRemote(getSupabaseBrowserClient(), values.name),
+      );
+      await syncRemoteWorkspace(workspaceId);
+      notify('Novo workspace criado.', 'success');
+      return workspaceId;
+    } catch {
+      return undefined;
+    } finally {
+      setIsWorkspaceSwitching(false);
+    }
+  };
+
+  const inviteWorkspaceMember = async (values: WorkspaceInvitationFormValues) => {
+    if (!remoteEnabled || !currentUser || !stateRef.current.workspace?.id) {
+      notify('Convites exigem sessão autenticada no Supabase.', 'info');
+      return undefined;
+    }
+
+    try {
+      const invitationId = await enqueueRemoteOperation(() =>
+        createWorkspaceInvitationRemote(
+          getSupabaseBrowserClient(),
+          stateRef.current.workspace!.id,
+          values.email,
+          values.role,
+        ),
+      );
+      await syncRemoteWorkspace(stateRef.current.workspace.id);
+      notify('Convite registrado para este workspace.', 'success');
+      return invitationId;
+    } catch {
+      return undefined;
+    }
+  };
+
+  const acceptWorkspaceInvitation = async (invitationId: string) => {
+    if (!remoteEnabled || !currentUser) {
+      notify('Aceitar convites exige sessão autenticada no Supabase.', 'info');
+      return;
+    }
+
+    setIsWorkspaceSwitching(true);
+    try {
+      const workspaceId = await enqueueRemoteOperation(() =>
+        acceptWorkspaceInvitationRemote(getSupabaseBrowserClient(), invitationId),
+      );
+      await syncRemoteWorkspace(workspaceId);
+      notify('Convite aceito. Workspace liberado para uso.', 'success');
+    } catch {
+    } finally {
+      setIsWorkspaceSwitching(false);
+    }
+  };
+
+  const revokeWorkspaceInvitation = async (invitationId: string) => {
+    if (!remoteEnabled || !currentUser || !stateRef.current.workspace?.id) {
+      notify('Revogar convites exige sessão autenticada no Supabase.', 'info');
+      return;
+    }
+
+    try {
+      await enqueueRemoteOperation(() =>
+        revokeWorkspaceInvitationRemote(getSupabaseBrowserClient(), invitationId),
+      );
+      await syncRemoteWorkspace(stateRef.current.workspace.id);
+      notify('Convite revogado.', 'info');
+    } catch {
+    }
+  };
+
+  const updateWorkspaceMemberRole = async (membershipId: string, role: WorkspaceRole) => {
+    if (!remoteEnabled || !currentUser || !stateRef.current.workspace?.id) {
+      notify('Alterar papéis exige sessão autenticada no Supabase.', 'info');
+      return;
+    }
+
+    try {
+      await enqueueRemoteOperation(() =>
+        updateWorkspaceMemberRoleRemote(getSupabaseBrowserClient(), membershipId, role),
+      );
+      await syncRemoteWorkspace(stateRef.current.workspace.id);
+      notify('Papel do membro atualizado.', 'success');
+    } catch {
+    }
+  };
+
+  const archiveWorkspaceMember = async (membershipId: string) => {
+    if (!remoteEnabled || !currentUser || !stateRef.current.workspace?.id) {
+      notify('Remover membros exige sessão autenticada no Supabase.', 'info');
+      return;
+    }
+
+    try {
+      await enqueueRemoteOperation(() =>
+        archiveWorkspaceMemberRemote(getSupabaseBrowserClient(), membershipId),
+      );
+      await syncRemoteWorkspace(stateRef.current.workspace.id);
+      notify('Membro removido do workspace.', 'info');
+    } catch {
+    }
   };
 
   const addClient = (values: ClientFormValues) => {
-    const clientId = createId('client');
-    applyUpdate(
-      (current) => ({
-        ...current,
-        clients: [{ id: clientId, ...values }, ...current.clients],
-      }),
-      {
-        type: 'client_created',
-        entityType: 'client',
-        entityId: clientId,
-        title: 'Cliente criado',
-        description: `${values.name} entrou no workspace.`,
-      },
-    );
-    notify('Cliente criado com sucesso');
+    if (!ensureDataMutationAccess()) return '';
+    const commit = applyLocalMutation((current) => createClientMutation(current, values, actorId));
+    const clientId = commit?.outcome.result ?? '';
+    const entity = commit?.nextState.clients.find((item) => item.id === clientId);
+    if (entity) {
+      void enqueueRemoteOperation(() => persistClientMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    }
     return clientId;
   };
 
   const updateClient = (clientId: string, values: ClientFormValues) => {
-    applyUpdate(
-      (current) => ({
-        ...current,
-        clients: replaceItem(current.clients, clientId, { id: clientId, ...values }),
-      }),
-      {
-        type: 'client_updated',
-        entityType: 'client',
-        entityId: clientId,
-        title: 'Cliente atualizado',
-        description: `${values.name} teve dados atualizados.`,
-      },
-    );
-    notify('Cliente atualizado');
+    if (!ensureDataMutationAccess()) return;
+    const commit = applyLocalMutation((current) => updateClientMutation(current, clientId, values, actorId));
+    const entity = commit?.nextState.clients.find((item) => item.id === clientId);
+    if (entity) {
+      void enqueueRemoteOperation(() => persistClientMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    }
   };
 
   const archiveClient = (clientId: string) => {
-    const client = state.clients.find((item) => item.id === clientId);
-    if (!client) return;
-    applyUpdate(
-      (current) => ({
-        ...current,
-        clients: replaceItem(current.clients, clientId, { ...client, status: 'archived' }),
-      }),
-      {
-        type: 'client_archived',
-        entityType: 'client',
-        entityId: clientId,
-        title: 'Cliente arquivado',
-        description: `${client.name} foi arquivado da operacao ativa.`,
-      },
-    );
-    notify('Cliente arquivado', 'info');
+    if (!ensureDataMutationAccess()) return;
+    const commit = applyLocalMutation((current) => archiveClientMutation(current, clientId, actorId));
+    const entity = commit?.nextState.clients.find((item) => item.id === clientId);
+    if (entity) {
+      void enqueueRemoteOperation(() => persistClientMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    }
   };
 
   const addContent = (values: ContentFormValues) => {
-    const contentId = createId('content');
-    const now = new Date().toISOString();
-    applyUpdate(
-      (current) => ({
-        ...current,
-        contents: [{ id: contentId, createdAt: now, updatedAt: now, ...values }, ...current.contents],
-      }),
-      {
-        type: 'content_created',
-        entityType: 'content',
-        entityId: contentId,
-        title: 'Conteudo criado',
-        description: `${values.title} entrou na fila de producao.`,
-      },
-    );
-    notify('Conteudo criado com sucesso');
+    if (!ensureDataMutationAccess()) return '';
+    const commit = applyLocalMutation((current) => createContentMutation(current, values, actorId));
+    const contentId = commit?.outcome.result ?? '';
+    const entity = commit?.nextState.contents.find((item) => item.id === contentId);
+    if (entity) {
+      void enqueueRemoteOperation(() => persistContentMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    }
     return contentId;
   };
 
   const updateContent = (contentId: string, values: ContentFormValues) => {
-    const currentContent = state.contents.find((item) => item.id === contentId);
-    if (!currentContent) return;
-    const didStatusChange = currentContent.status !== values.status;
-    applyUpdate(
-      (current) => ({
-        ...current,
-        contents: replaceItem(current.contents, contentId, {
-          id: contentId,
-          createdAt: currentContent.createdAt,
-          updatedAt: new Date().toISOString(),
-          ...values,
-        }),
-      }),
-      {
-        type: didStatusChange ? 'content_status_changed' : 'content_updated',
-        entityType: 'content',
-        entityId: contentId,
-        title: didStatusChange ? 'Status alterado' : 'Conteudo atualizado',
-        description: didStatusChange
-          ? `${values.title} mudou para ${CONTENT_STATUS_LABELS[values.status]}.`
-          : `${values.title} recebeu atualizacoes.`,
-      },
-    );
-    notify(didStatusChange ? 'Status do conteudo atualizado' : 'Conteudo atualizado');
+    if (!ensureDataMutationAccess()) return;
+    const commit = applyLocalMutation((current) => updateContentMutation(current, contentId, values, actorId));
+    const entity = commit?.nextState.contents.find((item) => item.id === contentId);
+    if (entity) {
+      void enqueueRemoteOperation(() => persistContentMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    }
   };
 
   const archiveContent = (contentId: string) => {
-    const currentContent = state.contents.find((item) => item.id === contentId);
-    if (!currentContent) return;
-    applyUpdate(
-      (current) => ({
-        ...current,
-        contents: replaceItem(current.contents, contentId, {
-          ...currentContent,
-          status: 'archived',
-          updatedAt: new Date().toISOString(),
-        }),
-      }),
-      {
-        type: 'content_archived',
-        entityType: 'content',
-        entityId: contentId,
-        title: 'Conteudo arquivado',
-        description: `${currentContent.title} saiu da operacao ativa.`,
-      },
-    );
-    notify('Conteudo arquivado', 'info');
+    if (!ensureDataMutationAccess()) return;
+    const commit = applyLocalMutation((current) => archiveContentMutation(current, contentId, actorId));
+    const entity = commit?.nextState.contents.find((item) => item.id === contentId);
+    if (entity) {
+      void enqueueRemoteOperation(() => persistContentMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    }
   };
 
   const duplicateContent = (contentId: string) => {
-    const currentContent = state.contents.find((item) => item.id === contentId);
-    if (!currentContent) return undefined;
-    const nextId = createId('content');
-    const now = new Date().toISOString();
-    applyUpdate(
-      (current) => ({
-        ...current,
-        contents: [
-          {
-            ...currentContent,
-            id: nextId,
-            title: `${currentContent.title} (copia)`,
-            status: 'idea',
-            deadline: currentContent.deadline,
-            publishDate: currentContent.publishDate,
-            createdAt: now,
-            updatedAt: now,
-          },
-          ...current.contents,
-        ],
-      }),
-      {
-        type: 'content_duplicated',
-        entityType: 'content',
-        entityId: nextId,
-        title: 'Conteudo duplicado',
-        description: `${currentContent.title} foi duplicado para reaproveitamento.`,
-      },
-    );
-    notify('Conteudo duplicado');
+    if (!ensureDataMutationAccess()) return undefined;
+    const commit = applyLocalMutation((current) => duplicateContentMutation(current, contentId, actorId));
+    const nextId = commit?.outcome.result;
+    const entity = commit?.nextState.contents.find((item) => item.id === nextId);
+    if (entity) {
+      void enqueueRemoteOperation(() => persistContentMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    }
     return nextId;
   };
 
   const moveContent = (contentId: string, publishDate: string) => {
-    const currentContent = state.contents.find((item) => item.id === contentId);
-    if (!currentContent) return;
-    applyUpdate(
-      (current) => ({
-        ...current,
-        contents: replaceItem(current.contents, contentId, {
-          ...currentContent,
-          publishDate,
-          updatedAt: new Date().toISOString(),
-        }),
-      }),
-      {
-        type: 'content_updated',
-        entityType: 'content',
-        entityId: contentId,
-        title: 'Conteudo reagendado',
-        description: `${currentContent.title} foi movido no calendario editorial.`,
-      },
-    );
-    notify('Conteudo reagendado');
+    if (!ensureDataMutationAccess()) return;
+    const commit = applyLocalMutation((current) => moveContentMutation(current, contentId, publishDate, actorId));
+    const entity = commit?.nextState.contents.find((item) => item.id === contentId);
+    if (entity) {
+      void enqueueRemoteOperation(() => persistContentMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    }
   };
 
   const addCampaign = (values: CampaignFormValues) => {
-    const campaignId = createId('campaign');
-    applyUpdate(
-      (current) => ({
-        ...current,
-        campaigns: [{ id: campaignId, ...values }, ...current.campaigns],
-      }),
-      {
-        type: 'campaign_created',
-        entityType: 'campaign',
-        entityId: campaignId,
-        title: 'Campanha criada',
-        description: `${values.name} foi adicionada ao planejamento.`,
-      },
-    );
-    notify('Campanha criada');
+    if (!ensureDataMutationAccess()) return '';
+    const commit = applyLocalMutation((current) => createCampaignMutation(current, values, actorId));
+    const campaignId = commit?.outcome.result ?? '';
+    const entity = commit?.nextState.campaigns.find((item) => item.id === campaignId);
+    if (entity) {
+      void enqueueRemoteOperation(() => persistCampaignMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    }
     return campaignId;
   };
 
   const updateCampaign = (campaignId: string, values: CampaignFormValues) => {
-    applyUpdate(
-      (current) => ({
-        ...current,
-        campaigns: replaceItem(current.campaigns, campaignId, { id: campaignId, ...values }),
-      }),
-      {
-        type: 'campaign_updated',
-        entityType: 'campaign',
-        entityId: campaignId,
-        title: 'Campanha atualizada',
-        description: `${values.name} teve dados revisados.`,
-      },
-    );
-    notify('Campanha atualizada');
+    if (!ensureDataMutationAccess()) return;
+    const commit = applyLocalMutation((current) => updateCampaignMutation(current, campaignId, values, actorId));
+    const entity = commit?.nextState.campaigns.find((item) => item.id === campaignId);
+    if (entity) {
+      void enqueueRemoteOperation(() => persistCampaignMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    }
   };
 
   const archiveCampaign = (campaignId: string) => {
-    const campaign = state.campaigns.find((item) => item.id === campaignId);
-    if (!campaign) return;
-    applyUpdate(
-      (current) => ({
-        ...current,
-        campaigns: replaceItem(current.campaigns, campaignId, { ...campaign, status: 'archived' }),
-      }),
-      {
-        type: 'campaign_archived',
-        entityType: 'campaign',
-        entityId: campaignId,
-        title: 'Campanha arquivada',
-        description: `${campaign.name} foi arquivada.`,
-      },
-    );
-    notify('Campanha arquivada', 'info');
+    if (!ensureDataMutationAccess()) return;
+    const commit = applyLocalMutation((current) => archiveCampaignMutation(current, campaignId, actorId));
+    const entity = commit?.nextState.campaigns.find((item) => item.id === campaignId);
+    if (entity) {
+      void enqueueRemoteOperation(() => persistCampaignMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    }
   };
 
   const addTask = (values: TaskFormValues) => {
-    const taskId = createId('task');
-    applyUpdate(
-      (current) => ({
-        ...current,
-        tasks: [{ id: taskId, createdAt: new Date().toISOString(), ...values }, ...current.tasks],
-      }),
-      {
-        type: 'task_created',
-        entityType: 'task',
-        entityId: taskId,
-        title: 'Tarefa criada',
-        description: `${values.title} entrou na fila de demandas.`,
-      },
-    );
-    notify('Tarefa criada');
+    if (!ensureDataMutationAccess()) return '';
+    const commit = applyLocalMutation((current) => createTaskMutation(current, values, actorId));
+    const taskId = commit?.outcome.result ?? '';
+    const entity = commit?.nextState.tasks.find((item) => item.id === taskId);
+    if (entity) {
+      void enqueueRemoteOperation(() => persistTaskMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    }
     return taskId;
   };
 
   const updateTask = (taskId: string, values: TaskFormValues) => {
-    const currentTask = state.tasks.find((item) => item.id === taskId);
-    if (!currentTask) return;
-    const wasCompleted = currentTask.status === 'completed';
-    const isNowCompleted = values.status === 'completed';
-    applyUpdate(
-      (current) => ({
-        ...current,
-        tasks: replaceItem(current.tasks, taskId, {
-          id: taskId,
-          createdAt: currentTask.createdAt,
-          ...values,
-        }),
-      }),
-      {
-        type: !wasCompleted && isNowCompleted ? 'task_completed' : 'task_updated',
-        entityType: 'task',
-        entityId: taskId,
-        title: !wasCompleted && isNowCompleted ? 'Tarefa concluida' : 'Tarefa atualizada',
-        description: !wasCompleted && isNowCompleted ? `${values.title} foi concluida.` : `${values.title} recebeu alteracoes.`,
-      },
-    );
-    notify(!wasCompleted && isNowCompleted ? 'Tarefa concluida' : 'Tarefa atualizada');
+    if (!ensureDataMutationAccess()) return;
+    const commit = applyLocalMutation((current) => updateTaskMutation(current, taskId, values, actorId));
+    const entity = commit?.nextState.tasks.find((item) => item.id === taskId);
+    if (entity) {
+      void enqueueRemoteOperation(() => persistTaskMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    }
   };
 
-  const addResource = (values: ResourceFormValues) => {
+  const addResource = async (values: ResourceFormValues) => {
+    if (!ensureDataMutationAccess()) return undefined;
     const resourceId = createId('resource');
-    applyUpdate(
-      (current) => ({
-        ...current,
-        resources: [{ id: resourceId, createdAt: new Date().toISOString(), ...values }, ...current.resources],
-      }),
-      {
-        type: 'resource_added',
-        entityType: 'resource',
-        entityId: resourceId,
-        title: 'Material vinculado',
-        description: `${values.name} foi salvo em arquivos e referencias.`,
-      },
-    );
-    notify('Arquivo ou link adicionado');
-    return resourceId;
+    let persistableValues: ResourceFormValues = values;
+
+    if (values.kind === 'file' && values.uploadFile) {
+      if (!remoteEnabled || !stateRef.current.workspace?.id) {
+        notify('Upload real exige sessão autenticada no Supabase.', 'error');
+        return undefined;
+      }
+
+      const uploaded = await uploadWorkspaceResourceFile(getSupabaseBrowserClient(), {
+        workspaceId: stateRef.current.workspace.id,
+        entityType: values.entityType,
+        entityId: values.entityId,
+        resourceId,
+        file: values.uploadFile,
+      });
+
+      persistableValues = {
+        ...values,
+        url: uploaded.url,
+        file: uploaded.file,
+        uploadFile: undefined,
+      };
+    }
+
+    const commit = applyLocalMutation((current) => createResourceMutation(current, persistableValues, actorId, resourceId));
+    const entity = commit?.nextState.resources.find((item) => item.id === resourceId);
+
+    if (entity) {
+      await enqueueRemoteOperation(() => persistResourceMutation(getSupabaseBrowserClient(), entity, commit.activity));
+      return resourceId;
+    }
+
+    return undefined;
   };
 
   const updateSettings = (values: WorkspaceSettings) => {
-    applyUpdate(
-      (current) => ({
-        ...current,
-        settings: values,
-      }),
-      {
-        type: 'settings_updated',
-        entityType: 'client',
-        entityId: 'workspace-settings',
-        title: 'Preferencias atualizadas',
-        description: 'Configuracoes do workspace foram salvas.',
-      },
-    );
-    notify('Configuracoes salvas');
+    if (!ensureSettingsMutationAccess()) return;
+    const commit = applyLocalMutation((current) => updateSettingsMutation(current, values, actorId));
+    const workspaceId = commit?.nextState.workspace?.id;
+    if (workspaceId) {
+      void enqueueRemoteOperation(() =>
+        persistSettingsMutation(getSupabaseBrowserClient(), workspaceId, values, actorId, commit.activity),
+      );
+    }
   };
+
+  const openResource = async (resource: Resource) => {
+    try {
+      const href =
+        remoteEnabled && resource.file?.storageProvider === 'supabase'
+          ? await resolveResourceUrl(getSupabaseBrowserClient(), resource)
+          : resource.url;
+      window.open(href, '_blank', 'noopener,noreferrer');
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Não foi possível abrir este material.', 'error');
+    }
+  };
+
+  const effectiveCurrentUser =
+    currentUser ??
+    state.users.find((user) => user.id === actorId) ??
+    state.users[0] ??
+    null;
+
+  const currentWorkspaceRole =
+    state.memberships.find(
+      (membership) => membership.workspaceId === state.workspace?.id && membership.userId === actorId && !membership.archivedAt,
+    )?.role ?? null;
+
+  const availableWorkspaces =
+    remoteEnabled && remoteWorkspaceAccess.length ? remoteWorkspaceAccess : buildLocalWorkspaceAccess(state, actorId);
 
   const value = useMemo<AppContextValue>(
     () => ({
       state,
+      currentUser: effectiveCurrentUser,
+      availableWorkspaces,
+      workspaceInvitations,
+      incomingInvitations,
+      currentWorkspaceId: state.workspace?.id ?? DEFAULT_WORKSPACE_ID,
+      currentWorkspaceRole,
+      currentUserId: actorId,
       isBooting,
+      isRemoteSyncing,
+      isWorkspaceSwitching,
       toasts,
+      switchWorkspace,
+      createWorkspace,
+      inviteWorkspaceMember,
+      acceptWorkspaceInvitation,
+      revokeWorkspaceInvitation,
+      updateWorkspaceMemberRole,
+      archiveWorkspaceMember,
       addClient,
       updateClient,
       archiveClient,
@@ -448,10 +763,48 @@ export function AppProvider({ children }: React.PropsWithChildren) {
       updateTask,
       addResource,
       updateSettings,
+      openResource,
       notify,
       dismissToast,
     }),
-    [isBooting, state, toasts],
+    [
+      actorId,
+      archiveCampaign,
+      archiveClient,
+      archiveContent,
+      archiveWorkspaceMember,
+      availableWorkspaces,
+      createWorkspace,
+      acceptWorkspaceInvitation,
+      addCampaign,
+      addClient,
+      addContent,
+      addResource,
+      addTask,
+      currentWorkspaceRole,
+      dismissToast,
+      duplicateContent,
+      effectiveCurrentUser,
+      incomingInvitations,
+      inviteWorkspaceMember,
+      isBooting,
+      isRemoteSyncing,
+      isWorkspaceSwitching,
+      moveContent,
+      notify,
+      openResource,
+      revokeWorkspaceInvitation,
+      state,
+      switchWorkspace,
+      toasts,
+      updateCampaign,
+      updateClient,
+      updateContent,
+      updateSettings,
+      updateTask,
+      updateWorkspaceMemberRole,
+      workspaceInvitations,
+    ],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

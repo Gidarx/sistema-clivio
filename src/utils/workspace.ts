@@ -109,7 +109,7 @@ export function getEntityLabel(state: WorkspaceState, entityType: EntityType, en
     case 'client':
       return findClient(state.clients, entityId)?.name ?? 'Cliente';
     case 'content':
-      return findContent(state.contents, entityId)?.title ?? 'Conteudo';
+      return findContent(state.contents, entityId)?.title ?? 'Conteúdo';
     case 'campaign':
       return findCampaign(state.campaigns, entityId)?.name ?? 'Campanha';
     case 'task':

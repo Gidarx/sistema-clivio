@@ -1,44 +1,57 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Cloud,
-  CloudDrizzle,
   CloudFog,
   CloudLightning,
   CloudMoon,
-  CloudRain,
   CloudSnow,
   CloudSun,
   LoaderCircle,
   Moon,
+  RefreshCw,
   Sun,
   Wind,
 } from 'lucide-react';
+import {
+  isWeatherSnapshotFresh,
+  readWeatherSnapshot,
+  type WeatherSnapshot,
+  WEATHER_CACHE_REFRESH_MS,
+  writeWeatherSnapshot,
+} from './weatherCardState';
 
-type WeatherState =
-  | { status: 'loading' }
-  | {
-      status: 'ready';
-      temperature: number;
-      windSpeed: number;
-      label: string;
-      description: string;
-      Icon: typeof Sun;
-      theme: {
-        gradient: string;
-        border: string;
-        text: string;
-        muted: string;
-        iconContainer: string;
-        iconAnimate: string;
-        pill: string;
-      };
-    }
-  | {
-      status: 'error';
-      label: string;
-    };
+type WeatherIcon = React.ComponentType<{ className?: string }>;
 
-const FALLBACK_LOCATION = {
+type WeatherTheme = {
+  gradient: string;
+  border: string;
+  text: string;
+  muted: string;
+  iconContainer: string;
+  iconAnimate: string;
+  pill: string;
+};
+
+type ReadyWeatherState = {
+  status: 'ready';
+  temperature: number;
+  windSpeed: number;
+  label: string;
+  description: string;
+  updatedAt: string;
+  Icon: WeatherIcon;
+  theme: WeatherTheme;
+};
+
+type WeatherState = { status: 'loading' } | ReadyWeatherState | { status: 'error'; label: string };
+
+type Coordinates = {
+  latitude: number;
+  longitude: number;
+  label: string;
+};
+
+const FALLBACK_LOCATION: Coordinates = {
   label: 'Sao Paulo',
   latitude: -23.5505,
   longitude: -46.6333,
@@ -214,8 +227,34 @@ function getWeatherPresentation(code: number, isDay: boolean) {
   };
 }
 
+function buildReadyWeather(snapshot: WeatherSnapshot): ReadyWeatherState {
+  const presentation = getWeatherPresentation(snapshot.weatherCode, snapshot.isDay);
+
+  return {
+    status: 'ready',
+    temperature: snapshot.temperature,
+    windSpeed: snapshot.windSpeed,
+    label: snapshot.label,
+    description: presentation.description,
+    updatedAt: snapshot.updatedAt,
+    Icon: presentation.Icon,
+    theme: presentation,
+  };
+}
+
+function isAbortError(error: unknown) {
+  return error instanceof DOMException && error.name === 'AbortError';
+}
+
+function formatUpdatedAt(value: string) {
+  return new Intl.DateTimeFormat('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(value));
+}
+
 function getCoordinates() {
-  return new Promise<{ latitude: number; longitude: number; label: string }>((resolve) => {
+  return new Promise<Coordinates>((resolve) => {
     if (typeof window === 'undefined' || !('geolocation' in navigator)) {
       resolve(FALLBACK_LOCATION);
       return;
@@ -232,123 +271,208 @@ function getCoordinates() {
       {
         enableHighAccuracy: false,
         timeout: 5000,
-        maximumAge: 15 * 60 * 1000,
+        maximumAge: WEATHER_CACHE_REFRESH_MS,
       },
     );
   });
 }
 
+async function fetchWeatherSnapshot(coordinates: Coordinates, signal: AbortSignal): Promise<WeatherSnapshot> {
+  const response = await fetch(
+    `https://api.open-meteo.com/v1/forecast?latitude=${coordinates.latitude}&longitude=${coordinates.longitude}&current=temperature_2m,weather_code,is_day,wind_speed_10m&forecast_days=1&timezone=auto`,
+    { signal },
+  );
+
+  if (!response.ok) {
+    throw new Error('weather_request_failed');
+  }
+
+  const data = (await response.json()) as {
+    current?: {
+      temperature_2m?: number;
+      weather_code?: number;
+      is_day?: number;
+      wind_speed_10m?: number;
+    };
+  };
+
+  if (!data.current || data.current.temperature_2m === undefined || data.current.weather_code === undefined) {
+    throw new Error('weather_payload_invalid');
+  }
+
+  return {
+    temperature: Math.round(data.current.temperature_2m),
+    windSpeed: Math.round(data.current.wind_speed_10m ?? 0),
+    label: coordinates.label,
+    weatherCode: data.current.weather_code,
+    isDay: Boolean(data.current.is_day),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export function HeaderWeatherCard() {
-  const [weather, setWeather] = useState<WeatherState>({ status: 'loading' });
+  const [weather, setWeather] = useState<WeatherState>(() => {
+    const cachedSnapshot = readWeatherSnapshot();
+    return cachedSnapshot ? buildReadyWeather(cachedSnapshot) : { status: 'loading' };
+  });
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const isMountedRef = useRef(true);
+  const activeRequestRef = useRef<AbortController | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
+  async function loadWeather(force = false) {
+    const cachedSnapshot = readWeatherSnapshot();
 
-    async function loadWeather() {
-      try {
-        const coordinates = await getCoordinates();
-        const response = await fetch(
-          `https://api.open-meteo.com/v1/forecast?latitude=${coordinates.latitude}&longitude=${coordinates.longitude}&current=temperature_2m,weather_code,is_day,wind_speed_10m&forecast_days=1&timezone=auto`,
-        );
-
-        if (!response.ok) {
-          throw new Error('weather_request_failed');
-        }
-
-        const data = (await response.json()) as {
-          current?: {
-            temperature_2m?: number;
-            weather_code?: number;
-            is_day?: number;
-            wind_speed_10m?: number;
-          };
-        };
-
-        if (!data.current || data.current.temperature_2m === undefined || data.current.weather_code === undefined) {
-          throw new Error('weather_payload_invalid');
-        }
-
-        const presentation = getWeatherPresentation(data.current.weather_code, Boolean(data.current.is_day));
-
-        if (!cancelled) {
-          setWeather({
-            status: 'ready',
-            temperature: Math.round(data.current.temperature_2m),
-            windSpeed: Math.round(data.current.wind_speed_10m ?? 0),
-            label: coordinates.label,
-            description: presentation.description,
-            Icon: presentation.Icon,
-            theme: presentation,
-          });
-        }
-      } catch {
-        if (!cancelled) {
-          setWeather({
-            status: 'error',
-            label: 'Clima indisponivel',
-          });
-        }
-      }
+    if (!force && cachedSnapshot && isWeatherSnapshotFresh(cachedSnapshot)) {
+      setWeather(buildReadyWeather(cachedSnapshot));
+      setIsRefreshing(false);
+      return;
     }
 
+    activeRequestRef.current?.abort();
+    const controller = new AbortController();
+    activeRequestRef.current = controller;
+
+    if (cachedSnapshot) {
+      setWeather(buildReadyWeather(cachedSnapshot));
+    } else {
+      setWeather({ status: 'loading' });
+    }
+    setIsRefreshing(true);
+
+    try {
+      const coordinates = await getCoordinates();
+      if (controller.signal.aborted) return;
+
+      const snapshot = await fetchWeatherSnapshot(coordinates, controller.signal);
+      writeWeatherSnapshot(snapshot);
+
+      if (!isMountedRef.current || controller.signal.aborted) return;
+      setWeather(buildReadyWeather(snapshot));
+    } catch (error) {
+      if (!isMountedRef.current || isAbortError(error)) return;
+
+      if (cachedSnapshot) {
+        setWeather(buildReadyWeather(cachedSnapshot));
+      } else {
+        setWeather({
+          status: 'error',
+          label: 'Clima indisponivel',
+        });
+      }
+    } finally {
+      const isLatestRequest = activeRequestRef.current === controller;
+
+      if (isLatestRequest) {
+        activeRequestRef.current = null;
+      }
+
+      if (isMountedRef.current && isLatestRequest && !controller.signal.aborted) {
+        setIsRefreshing(false);
+      }
+    }
+  }
+
+  useEffect(() => {
+    isMountedRef.current = true;
     void loadWeather();
 
+    const intervalId = window.setInterval(() => {
+      void loadWeather(true);
+    }, WEATHER_CACHE_REFRESH_MS);
+
+    const handleOnline = () => {
+      void loadWeather(true);
+    };
+
+    window.addEventListener('online', handleOnline);
+
     return () => {
-      cancelled = true;
+      isMountedRef.current = false;
+      activeRequestRef.current?.abort();
+      window.clearInterval(intervalId);
+      window.removeEventListener('online', handleOnline);
     };
   }, []);
 
   if (weather.status === 'loading') {
     return (
-      <div className="flex h-10 min-w-[220px] items-center gap-3 rounded-full border border-[var(--header-shell-border)] bg-[var(--header-shell-bg)] px-3.5 shadow-sm backdrop-blur-md">
-        <div className="flex h-7 w-7 items-center justify-center rounded-full bg-white/70 text-[var(--color-text-muted)]">
-          <LoaderCircle className="h-4 w-4 animate-spin" />
-        </div>
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-[var(--color-ink)]">Carregando clima...</p>
-        </div>
+      <div className="flex h-[46px] w-[46px] items-center justify-center rounded-full border border-[var(--header-shell-border)] bg-[var(--header-shell-bg)] shadow-sm backdrop-blur-md transition-all">
+        <LoaderCircle className="h-4 w-4 animate-spin text-[var(--color-text-muted)]" />
       </div>
     );
   }
 
   if (weather.status === 'error') {
     return (
-      <div className="flex h-10 min-w-[220px] items-center gap-3 rounded-full border border-[var(--header-shell-border)] bg-[var(--header-shell-bg)] px-3.5 shadow-sm backdrop-blur-md">
-        <div className="flex h-7 w-7 items-center justify-center rounded-full bg-white/70 text-[var(--color-text-muted)]">
-          <Cloud className="h-4 w-4" />
+      <button
+        type="button"
+        onClick={() => void loadWeather(true)}
+        className="group relative flex h-[46px] w-[84px] cursor-pointer items-center overflow-hidden rounded-full border border-[var(--header-shell-border)] bg-[var(--header-shell-bg)] shadow-sm backdrop-blur-md transition-all duration-500 ease-in-out hover:w-[220px] focus:w-[220px] focus-visible:w-[220px]"
+        title="Tentar atualizar o clima novamente"
+        aria-label="Clima indisponivel. Clique para tentar novamente."
+      >
+        <div className="relative flex w-full items-center gap-2.5 px-2.5">
+          <div className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full bg-white/80 text-[var(--color-text-muted)]">
+            <Cloud className="h-4 w-4" />
+          </div>
+          <div className="min-w-0 flex-1 overflow-hidden opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus:opacity-100 group-focus-visible:opacity-100">
+            <span className="truncate whitespace-nowrap text-xs font-semibold text-[var(--color-text-muted)]">{weather.label}</span>
+          </div>
+          <RefreshCw className="h-3.5 w-3.5 shrink-0 text-[var(--color-text-muted)] opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus:opacity-100 group-focus-visible:opacity-100" />
         </div>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-[var(--color-ink)]">{weather.label}</p>
-        </div>
-      </div>
+      </button>
     );
   }
 
   const WeatherIcon = weather.Icon;
   const t = weather.theme;
+  const weatherSummary = `${weather.label} | ${weather.description} | ${weather.windSpeed} km/h`;
+  const title = `${weatherSummary}. Atualizado as ${formatUpdatedAt(weather.updatedAt)}. Clique para atualizar.`;
 
   return (
-    <div className={`group relative flex h-[46px] min-w-[240px] items-center gap-3 overflow-hidden rounded-full border ${t.border} px-4 shadow-sm transition-all hover:scale-[1.02] hover:shadow-md cursor-default`}>
+    <button
+      type="button"
+      onClick={() => {
+        if (isRefreshing) return;
+        void loadWeather(true);
+      }}
+      className={`group relative flex h-[46px] w-[84px] items-center overflow-hidden rounded-full border ${t.border} shadow-sm transition-all duration-500 ease-in-out ${isRefreshing ? 'cursor-wait' : 'cursor-pointer'} hover:w-[240px] focus:w-[240px] focus-visible:w-[240px]`}
+      title={title}
+      aria-label={title}
+      aria-busy={isRefreshing}
+    >
       <div className={`absolute inset-0 bg-gradient-to-tr ${t.gradient} opacity-90 transition-opacity group-hover:opacity-100`} />
       <div className={`absolute inset-0 bg-gradient-to-r ${t.gradient} animate-[pulse_4s_ease-in-out_infinite] opacity-40 mix-blend-overlay`} />
-      
-      <div className="relative flex w-full items-center gap-3">
-        <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full backdrop-blur-sm ${t.iconContainer}`}>
+
+      <div className="relative flex w-full items-center px-2.5">
+        <div className={`flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full backdrop-blur-sm ${t.iconContainer}`}>
           <WeatherIcon className={`h-4 w-4 ${t.iconAnimate}`} />
         </div>
-        
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className={`text-[15px] font-bold tracking-tight ${t.text}`}>{weather.temperature}°</span>
-            <span className={`truncate text-xs font-semibold ${t.muted}`}>{weather.description}</span>
-          </div>
+
+        <span className={`ml-2.5 shrink-0 text-[14px] font-bold tracking-tight ${t.text}`}>
+          {weather.temperature}
+          {'\u00B0'}
+        </span>
+
+        <div className="pointer-events-none absolute left-[62px] right-10 overflow-hidden opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus:opacity-100 group-focus-visible:opacity-100">
+          <span className={`flex items-center gap-2 whitespace-nowrap text-xs font-semibold ${t.muted}`}>
+            <span className="truncate">{weather.label}</span>
+            <span className="h-1 w-1 shrink-0 rounded-full bg-current/40" />
+            <span className="shrink-0">{weather.description}</span>
+            <span className="h-1 w-1 shrink-0 rounded-full bg-current/40" />
+            <span className="inline-flex shrink-0 items-center gap-1">
+              <Wind className="h-3 w-3" />
+              {weather.windSpeed}
+              {' '}
+              km/h
+            </span>
+          </span>
         </div>
 
-        <div className={`hidden items-center gap-1.5 rounded-full ${t.pill} backdrop-blur-sm px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${t.text} xl:flex`}>
-          <Wind className="h-3 w-3 opacity-70 border-[var(--color-ink)]" />
-          {weather.windSpeed} km/h
+        <div className={`pointer-events-none absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full ${t.pill} opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus:opacity-100 group-focus-visible:opacity-100`}>
+          {isRefreshing ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
         </div>
       </div>
-    </div>
+    </button>
   );
 }
