@@ -19,38 +19,12 @@ import {
   sortByDateDesc,
 } from '../utils/workspace';
 
-function getStatusTone(status: Client['status']): 'slate' | 'amber' | 'green' {
+function getStatusTone(status: Client['status']): 'slate' | 'amber' | 'green' | 'red' {
   if (status === 'active') return 'green';
   if (status === 'onboarding') return 'amber';
+  if (status === 'paused') return 'red';
   return 'slate';
 }
-
-const clientHeroPalette = {
-  '--hero-metric-positive-bg': 'rgba(248, 251, 255, 0.08)',
-  '--hero-metric-positive-border': 'rgba(156, 207, 190, 0.3)',
-  '--hero-metric-positive-text': '#ffffff',
-  '--hero-metric-positive-label': '#9bc8b8',
-  '--hero-metric-positive-description': 'rgba(255, 255, 255, 0.68)',
-  '--hero-metric-positive-shadow': '0 10px 24px rgba(12, 20, 31, 0.14)',
-  '--hero-metric-positive-icon-bg': 'rgba(255, 255, 255, 0.1)',
-  '--hero-metric-positive-icon-text': '#9bc8b8',
-  '--hero-metric-accent-bg': 'rgba(248, 251, 255, 0.08)',
-  '--hero-metric-accent-border': 'rgba(169, 191, 233, 0.28)',
-  '--hero-metric-accent-text': '#ffffff',
-  '--hero-metric-accent-label': '#a9bfe9',
-  '--hero-metric-accent-description': 'rgba(255, 255, 255, 0.68)',
-  '--hero-metric-accent-shadow': '0 10px 24px rgba(12, 20, 31, 0.14)',
-  '--hero-metric-accent-icon-bg': 'rgba(255, 255, 255, 0.1)',
-  '--hero-metric-accent-icon-text': '#a9bfe9',
-  '--hero-metric-alert-bg': 'rgba(248, 251, 255, 0.08)',
-  '--hero-metric-alert-border': 'rgba(213, 222, 232, 0.24)',
-  '--hero-metric-alert-text': '#ffffff',
-  '--hero-metric-alert-label': '#c4d0dd',
-  '--hero-metric-alert-description': 'rgba(255, 255, 255, 0.64)',
-  '--hero-metric-alert-shadow': '0 10px 24px rgba(12, 20, 31, 0.14)',
-  '--hero-metric-alert-icon-bg': 'rgba(255, 255, 255, 0.1)',
-  '--hero-metric-alert-icon-text': '#c4d0dd',
-} as React.CSSProperties;
 
 export default function Clientes() {
   const { clientId } = useParams();
@@ -144,7 +118,7 @@ export default function Clientes() {
     <div className="space-y-8">
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_296px]">
         <div className="min-w-0 space-y-8">
-          <div style={clientHeroPalette}>
+          <div>
             <OperationalHero
               eyebrow="Diretório operacional"
               title="Clientes"

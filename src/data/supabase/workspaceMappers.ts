@@ -2,6 +2,8 @@ import {
   Activity,
   Campaign,
   Client,
+  NotificationPreferences,
+  NotificationRead,
   Workspace,
   WorkspaceInvitation,
   WorkspaceInvitationStatus,
@@ -17,6 +19,7 @@ import {
   User,
   WorkspaceSettings,
 } from '../../types';
+import { normalizeNotificationPreferences } from '../../domain/workspaceNotifications';
 
 type ChannelMap = Partial<Record<SocialChannel, string>>;
 
@@ -220,10 +223,21 @@ export type SettingsRow = {
   timezone: string;
   week_starts_on: WorkspaceSettings['weekStartsOn'];
   notification_digest: string;
+  notification_preferences_json?: NotificationPreferences | null;
   channels_json: WorkspaceSettings['channels'];
   content_types_json: WorkspaceSettings['contentTypes'];
   updated_at: string;
   updated_by_id: string | null;
+};
+
+export type NotificationReadRow = {
+  id: string;
+  workspace_id: string;
+  user_id: string;
+  notification_key: string;
+  read_at: string;
+  created_at: string;
+  updated_at: string;
 };
 
 function toChannelMap(value: unknown): ChannelMap {
@@ -464,8 +478,21 @@ export function mapSettingsRow(row: SettingsRow): WorkspaceSettings {
     timezone: row.timezone,
     weekStartsOn: row.week_starts_on,
     notificationDigest: row.notification_digest,
+    notificationPreferences: normalizeNotificationPreferences(row.notification_preferences_json),
     channels: Array.isArray(row.channels_json) ? row.channels_json : [],
     contentTypes: Array.isArray(row.content_types_json) ? row.content_types_json : [],
+  };
+}
+
+export function mapNotificationReadRow(row: NotificationReadRow): NotificationRead {
+  return {
+    id: row.id,
+    workspaceId: row.workspace_id,
+    userId: row.user_id,
+    notificationKey: row.notification_key,
+    readAt: row.read_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   };
 }
 
@@ -669,9 +696,22 @@ export function toSettingsRow(settings: WorkspaceSettings, workspaceId: string, 
     timezone: settings.timezone,
     week_starts_on: settings.weekStartsOn,
     notification_digest: settings.notificationDigest,
+    notification_preferences_json: normalizeNotificationPreferences(settings.notificationPreferences),
     channels_json: settings.channels,
     content_types_json: settings.contentTypes,
     updated_at: new Date().toISOString(),
     updated_by_id: updatedById ?? null,
+  };
+}
+
+export function toNotificationReadRow(item: NotificationRead): NotificationReadRow {
+  return {
+    id: item.id,
+    workspace_id: item.workspaceId,
+    user_id: item.userId,
+    notification_key: item.notificationKey,
+    read_at: item.readAt,
+    created_at: item.createdAt,
+    updated_at: item.updatedAt ?? item.readAt,
   };
 }

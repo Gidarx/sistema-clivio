@@ -2,6 +2,7 @@ import {
   Campaign,
   Client,
   Content,
+  NotificationRead,
   Resource,
   Task,
   User,
@@ -11,6 +12,7 @@ import {
   WorkspaceState,
 } from '../types';
 import { mockWorkspace } from '../mockData';
+import { createDefaultNotificationPreferences, normalizeNotificationPreferences } from '../domain/workspaceNotifications';
 
 export const WORKSPACE_STORAGE_KEY = 'crextio-operational-workspace-v3';
 export const DEFAULT_ACTOR_ID = 'user-1';
@@ -82,6 +84,7 @@ export function createDefaultWorkspaceSettings(currentUser?: User): WorkspaceSet
     timezone: 'America/Sao_Paulo',
     weekStartsOn: 'monday',
     notificationDigest: '09:00',
+    notificationPreferences: createDefaultNotificationPreferences(),
     channels: DEFAULT_WORKSPACE_CHANNELS.map((channel) => ({ ...channel })),
     contentTypes: DEFAULT_WORKSPACE_CONTENT_TYPES.map((contentType) => ({ ...contentType })),
   };
@@ -113,12 +116,25 @@ export function createEmptyWorkspaceState(currentUser?: User): WorkspaceState {
         tasks: [],
         resources: [],
         activities: [],
+        notificationReads: [],
         settings: createDefaultWorkspaceSettings(currentUser),
       },
       currentUser,
     ),
     actorId,
   );
+}
+
+function normalizeNotificationRead(read: NotificationRead, workspaceId: string, actorId: string): NotificationRead {
+  const createdAt = read.createdAt ?? read.readAt ?? getNow();
+  return {
+    ...read,
+    workspaceId: read.workspaceId ?? workspaceId,
+    userId: read.userId ?? actorId,
+    readAt: read.readAt ?? createdAt,
+    createdAt,
+    updatedAt: read.updatedAt ?? read.readAt ?? createdAt,
+  };
 }
 
 function normalizeWorkspace(workspace: Workspace | null | undefined, actorId: string): Workspace {
@@ -323,6 +339,7 @@ export function normalizeWorkspaceState(state: WorkspaceState, actorId = DEFAULT
   const tasks = state.tasks ?? [];
   const resources = state.resources ?? [];
   const activities = state.activities ?? [];
+  const notificationReads = state.notificationReads ?? [];
   const fallbackMemberships =
     memberships.length > 0
       ? memberships
@@ -350,6 +367,7 @@ export function normalizeWorkspaceState(state: WorkspaceState, actorId = DEFAULT
     tasks: tasks.map((task) => ({ ...task, workspaceId: task.workspaceId ?? workspaceId })),
     resources: resources.map((resource) => ({ ...resource, workspaceId: resource.workspaceId ?? workspaceId })),
     activities: activities.map((activity) => ({ ...activity, workspaceId: activity.workspaceId ?? workspaceId })),
+    notificationReads: notificationReads.map((item) => ({ ...item, workspaceId: item.workspaceId ?? workspaceId })),
   };
 
   const withCurrentActor = withActorId(withScopedEntities, actorId);
@@ -364,6 +382,11 @@ export function normalizeWorkspaceState(state: WorkspaceState, actorId = DEFAULT
     contents: withCurrentActor.contents.map(normalizeContent),
     tasks: withCurrentActor.tasks.map(normalizeTask),
     resources: withCurrentActor.resources.map(normalizeResource),
+    notificationReads: withCurrentActor.notificationReads.map((item) => normalizeNotificationRead(item, workspaceId, actorId)),
+    settings: {
+      ...withCurrentActor.settings,
+      notificationPreferences: normalizeNotificationPreferences(withCurrentActor.settings.notificationPreferences),
+    },
   };
 }
 

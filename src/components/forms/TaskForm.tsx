@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Campaign, Client, Content, Task, TaskFormValues, User } from '../../types';
 import { fromInputDateTimeValue, PRIORITY_LABELS, toInputDateTimeValue } from '../../utils/format';
 import { Field, Input, Select, SubmitBar, Textarea } from './FormPrimitives';
+import { DatePicker } from './DatePicker';
 
 type TaskFormProps = {
   initialValues?: Task;
@@ -120,10 +121,10 @@ export function TaskForm({ initialValues, users, clients, campaigns, contents, o
           </Select>
         </Field>
         <Field label="Prazo">
-          <Input
-            type="datetime-local"
-            value={toInputDateTimeValue(values.deadline)}
-            onChange={(event) => setValues((current) => ({ ...current, deadline: fromInputDateTimeValue(event.target.value) }))}
+          <DatePicker
+            value={values.deadline}
+            onChange={(date) => setValues((current) => ({ ...current, deadline: date || undefined }))}
+            enableTime
           />
         </Field>
         <Field label="Prioridade">

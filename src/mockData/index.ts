@@ -672,6 +672,7 @@ export const mockWorkspace: WorkspaceState = {
       createdAt: '2026-03-10T08:00:00.000Z',
     },
   ],
+  notificationReads: [],
   settings: {
     profileName: 'Thayla Coutinho',
     profileEmail: 'thayla@crextio.com',
@@ -679,6 +680,12 @@ export const mockWorkspace: WorkspaceState = {
     timezone: 'America/Sao_Paulo',
     weekStartsOn: 'monday',
     notificationDigest: '09:00',
+    notificationPreferences: {
+      digestEnabled: true,
+      deadlineAlertsEnabled: true,
+      activityAlertsEnabled: true,
+      invitationAlertsEnabled: true,
+    },
     channels: [
       { id: 'instagram', label: 'Instagram', enabled: true },
       { id: 'facebook', label: 'Facebook', enabled: true },

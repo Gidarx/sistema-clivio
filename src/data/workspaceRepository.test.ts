@@ -16,9 +16,11 @@ describe('createEmptyWorkspaceState', () => {
     expect(state.tasks).toHaveLength(0);
     expect(state.resources).toHaveLength(0);
     expect(state.activities).toHaveLength(0);
+    expect(state.notificationReads).toHaveLength(0);
     expect(state.users).toHaveLength(1);
     expect(state.settings.profileName).toBe('Ana Paula');
     expect(state.settings.profileEmail).toBe('ana@studio.com');
+    expect(state.settings.notificationPreferences.digestEnabled).toBe(true);
     expect(state.settings.channels.length).toBeGreaterThan(0);
     expect(state.settings.contentTypes.length).toBeGreaterThan(0);
   });
@@ -57,6 +59,7 @@ describe('normalizeWorkspaceState', () => {
       tasks: [],
       resources: [],
       activities: [],
+      notificationReads: [],
       settings: {
         profileName: 'Ana',
         profileEmail: 'ana@studio.com',
@@ -64,6 +67,12 @@ describe('normalizeWorkspaceState', () => {
         timezone: 'America/Sao_Paulo',
         weekStartsOn: 'monday',
         notificationDigest: '09:00',
+        notificationPreferences: {
+          digestEnabled: true,
+          deadlineAlertsEnabled: true,
+          activityAlertsEnabled: true,
+          invitationAlertsEnabled: true,
+        },
         channels: [],
         contentTypes: [],
       },
@@ -73,5 +82,6 @@ describe('normalizeWorkspaceState', () => {
     expect(normalized.memberships).toHaveLength(1);
     expect(normalized.memberships[0]?.role).toBe('admin');
     expect(normalized.clients[0]?.workspaceId).toBe('workspace-demo');
+    expect(normalized.settings.notificationPreferences.deadlineAlertsEnabled).toBe(true);
   });
 });

@@ -1,4 +1,4 @@
-import React, { createContext, startTransition, useContext, useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { createContext, startTransition, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createEmptyWorkspaceState,
   createLocalStorageWorkspaceRepository,
@@ -20,6 +20,7 @@ import {
   persistCampaignMutation,
   persistClientMutation,
   persistContentMutation,
+  persistNotificationReads,
   persistResourceMutation,
   persistSettingsMutation,
   persistTaskMutation,
@@ -56,6 +57,8 @@ import {
   ClientFormValues,
   Content,
   ContentFormValues,
+  NotificationItem,
+  NotificationRead,
   Resource,
   ResourceFormValues,
   Task,
@@ -73,8 +76,11 @@ import {
 } from '../types';
 import { createId } from '../utils/format';
 import { canManageWorkspaceSettings, canMutateWorkspaceData } from '../utils/workspaceAccess';
+import { buildWorkspaceNotifications } from '../domain/workspaceNotifications';
 
 const ACTIVE_WORKSPACE_STORAGE_KEY = 'crextio-active-workspace-id';
+const BROWSER_NOTIFICATIONS_STORAGE_KEY = 'crextio-browser-notifications';
+const DELIVERED_NOTIFICATIONS_STORAGE_KEY = 'crextio-delivered-notifications';
 
 type AppContextValue = {
   state: WorkspaceState;
@@ -89,6 +95,10 @@ type AppContextValue = {
   isRemoteSyncing: boolean;
   isWorkspaceSwitching: boolean;
   toasts: Toast[];
+  notifications: NotificationItem[];
+  unreadNotificationCount: number;
+  browserNotificationsEnabled: boolean;
+  browserNotificationPermission: NotificationPermission | 'unsupported';
   switchWorkspace: (workspaceId: string) => Promise<void>;
   createWorkspace: (values: WorkspaceFormValues) => Promise<string | undefined>;
   inviteWorkspaceMember: (values: WorkspaceInvitationFormValues) => Promise<string | undefined>;
@@ -114,6 +124,9 @@ type AppContextValue = {
   openResource: (resource: Resource) => Promise<void>;
   notify: (title: string, tone?: ToastTone) => void;
   dismissToast: (toastId: string) => void;
+  markNotificationRead: (notificationKey: string) => void;
+  markAllNotificationsRead: () => void;
+  setBrowserNotificationsEnabled: (enabled: boolean) => Promise<void>;
 };
 
 type AppProviderProps = React.PropsWithChildren<{
@@ -137,6 +150,41 @@ function readPreferredWorkspaceId() {
 function persistPreferredWorkspaceId(workspaceId: string) {
   if (typeof window === 'undefined') return;
   window.localStorage.setItem(ACTIVE_WORKSPACE_STORAGE_KEY, workspaceId);
+}
+
+function buildBrowserNotificationsPreferenceKey(workspaceId: string, userId: string) {
+  return `${BROWSER_NOTIFICATIONS_STORAGE_KEY}:${workspaceId}:${userId}`;
+}
+
+function buildDeliveredNotificationsKey(workspaceId: string, userId: string) {
+  return `${DELIVERED_NOTIFICATIONS_STORAGE_KEY}:${workspaceId}:${userId}`;
+}
+
+function readBrowserNotificationsPreference(workspaceId: string, userId: string) {
+  if (typeof window === 'undefined') return false;
+  return window.localStorage.getItem(buildBrowserNotificationsPreferenceKey(workspaceId, userId)) === 'true';
+}
+
+function persistBrowserNotificationsPreference(workspaceId: string, userId: string, enabled: boolean) {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(buildBrowserNotificationsPreferenceKey(workspaceId, userId), String(enabled));
+}
+
+function readDeliveredNotifications(workspaceId: string, userId: string) {
+  if (typeof window === 'undefined') return new Set<string>();
+
+  try {
+    const raw = window.localStorage.getItem(buildDeliveredNotificationsKey(workspaceId, userId));
+    const parsed = raw ? (JSON.parse(raw) as string[]) : [];
+    return new Set(Array.isArray(parsed) ? parsed : []);
+  } catch {
+    return new Set<string>();
+  }
+}
+
+function persistDeliveredNotifications(workspaceId: string, userId: string, values: Set<string>) {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(buildDeliveredNotificationsKey(workspaceId, userId), JSON.stringify([...values]));
 }
 
 function withActivity(state: WorkspaceState, actorId: string, payload?: ActivityInput): WorkspaceState {
@@ -177,6 +225,8 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
   const syncQueueRef = useRef(Promise.resolve<unknown>(undefined));
   const pendingRemoteMutationsRef = useRef(0);
   const preferredWorkspaceIdRef = useRef<string | undefined>(readPreferredWorkspaceId());
+  const deliveredNotificationsRef = useRef<Set<string>>(new Set());
+  const hasInitializedBrowserNotificationsRef = useRef(false);
   const [state, setState] = useState<WorkspaceState>(() =>
     remoteEnabled
       ? createEmptyWorkspaceState(currentUser ?? undefined)
@@ -190,6 +240,10 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
   const [isRemoteSyncing, setIsRemoteSyncing] = useState(false);
   const [isWorkspaceSwitching, setIsWorkspaceSwitching] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [browserNotificationsEnabled, setBrowserNotificationsEnabledState] = useState(false);
+  const [browserNotificationPermission, setBrowserNotificationPermission] = useState<NotificationPermission | 'unsupported'>(
+    () => (typeof window !== 'undefined' && 'Notification' in window ? window.Notification.permission : 'unsupported'),
+  );
 
   useEffect(() => {
     stateRef.current = state;
@@ -202,6 +256,21 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     stateRef.current = merged;
     startTransition(() => setState(merged));
   }, [actorId, currentUser]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const workspaceId = state.workspace?.id ?? DEFAULT_WORKSPACE_ID;
+    setBrowserNotificationsEnabledState(readBrowserNotificationsPreference(workspaceId, actorId));
+    deliveredNotificationsRef.current = readDeliveredNotifications(workspaceId, actorId);
+    hasInitializedBrowserNotificationsRef.current = false;
+
+    if ('Notification' in window) {
+      setBrowserNotificationPermission(window.Notification.permission);
+    } else {
+      setBrowserNotificationPermission('unsupported');
+    }
+  }, [actorId, state.workspace?.id]);
 
   const dismissToast = (toastId: string) => {
     setToasts((current) => current.filter((toast) => toast.id !== toastId));
@@ -713,6 +782,75 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     }
   };
 
+  const persistNotificationReadState = (notificationKeys: string[]) => {
+    if (!notificationKeys.length) return;
+
+    const workspaceId = stateRef.current.workspace?.id ?? DEFAULT_WORKSPACE_ID;
+    const now = new Date().toISOString();
+    const nextReads = new Map<string, NotificationRead>(
+      stateRef.current.notificationReads.map((item) => [item.notificationKey, item]),
+    );
+
+    for (const notificationKey of notificationKeys) {
+      const existing = nextReads.get(notificationKey);
+      if (existing?.readAt) continue;
+
+      nextReads.set(notificationKey, {
+        id: existing?.id ?? createId('notification-read'),
+        workspaceId,
+        userId: actorId,
+        notificationKey,
+        readAt: now,
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      });
+    }
+
+    const changed = notificationKeys
+      .map((notificationKey) => nextReads.get(notificationKey))
+      .filter(Boolean) as NotificationRead[];
+
+    commitState({
+      ...stateRef.current,
+      notificationReads: [...nextReads.values()],
+    });
+
+    if (remoteEnabled && currentUser) {
+      void enqueueRemoteOperation(() => persistNotificationReads(getSupabaseBrowserClient(), changed));
+    }
+  };
+
+  const markNotificationRead = (notificationKey: string) => {
+    persistNotificationReadState([notificationKey]);
+  };
+
+  const setBrowserNotificationsEnabled = async (enabled: boolean) => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      setBrowserNotificationPermission('unsupported');
+      notify('Este navegador não suporta notificações do sistema.', 'error');
+      return;
+    }
+
+    if (enabled && window.Notification.permission !== 'granted') {
+      const permission = await window.Notification.requestPermission();
+      setBrowserNotificationPermission(permission);
+
+      if (permission !== 'granted') {
+        persistBrowserNotificationsPreference(state.workspace?.id ?? DEFAULT_WORKSPACE_ID, actorId, false);
+        setBrowserNotificationsEnabledState(false);
+        notify('Permissão do navegador negada para notificações.', 'info');
+        return;
+      }
+    } else {
+      setBrowserNotificationPermission(window.Notification.permission);
+    }
+
+    const workspaceId = state.workspace?.id ?? DEFAULT_WORKSPACE_ID;
+    persistBrowserNotificationsPreference(workspaceId, actorId, enabled);
+    setBrowserNotificationsEnabledState(enabled);
+    notify(enabled ? 'Notificações do navegador ativadas.' : 'Notificações do navegador desativadas.', 'info');
+  };
+
   const effectiveCurrentUser =
     currentUser ??
     state.users.find((user) => user.id === actorId) ??
@@ -723,6 +861,67 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     state.memberships.find(
       (membership) => membership.workspaceId === state.workspace?.id && membership.userId === actorId && !membership.archivedAt,
     )?.role ?? null;
+
+  const notifications = useMemo(
+    () =>
+      buildWorkspaceNotifications({
+        state,
+        currentUserId: actorId,
+        currentWorkspaceRole,
+        incomingInvitations,
+      }),
+    [actorId, currentWorkspaceRole, incomingInvitations, state],
+  );
+
+  const unreadNotificationCount = notifications.filter((item) => !item.readAt).length;
+
+  const markAllNotificationsRead = () => {
+    persistNotificationReadState(notifications.filter((item) => !item.readAt).map((item) => item.key));
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    if (!browserNotificationsEnabled || browserNotificationPermission !== 'granted') return;
+
+    const workspaceId = state.workspace?.id ?? DEFAULT_WORKSPACE_ID;
+    const delivered = deliveredNotificationsRef.current;
+    const unreadUndelivered = notifications.filter((item) => !item.readAt && !delivered.has(item.key));
+
+    if (!hasInitializedBrowserNotificationsRef.current) {
+      unreadUndelivered.forEach((item) => delivered.add(item.key));
+      persistDeliveredNotifications(workspaceId, actorId, delivered);
+      hasInitializedBrowserNotificationsRef.current = true;
+      return;
+    }
+
+    if (typeof document !== 'undefined' && document.visibilityState !== 'hidden') {
+      return;
+    }
+
+    unreadUndelivered.slice(0, 3).forEach((item) => {
+      const notification = new window.Notification(item.title, {
+        body: item.description,
+        tag: item.key,
+      });
+
+      notification.onclick = () => {
+        window.focus();
+        notification.close();
+      };
+
+      delivered.add(item.key);
+    });
+
+    if (unreadUndelivered.length) {
+      persistDeliveredNotifications(workspaceId, actorId, delivered);
+    }
+  }, [
+    actorId,
+    browserNotificationPermission,
+    browserNotificationsEnabled,
+    notifications,
+    state.workspace?.id,
+  ]);
 
   const availableWorkspaces =
     remoteEnabled && remoteWorkspaceAccess.length ? remoteWorkspaceAccess : buildLocalWorkspaceAccess(state, actorId);
@@ -741,6 +940,10 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
       isRemoteSyncing,
       isWorkspaceSwitching,
       toasts,
+      notifications,
+      unreadNotificationCount,
+      browserNotificationsEnabled,
+      browserNotificationPermission,
       switchWorkspace,
       createWorkspace,
       inviteWorkspaceMember,
@@ -766,6 +969,9 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
       openResource,
       notify,
       dismissToast,
+      markNotificationRead,
+      markAllNotificationsRead,
+      setBrowserNotificationsEnabled,
     }),
     [
       actorId,
@@ -781,6 +987,8 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
       addContent,
       addResource,
       addTask,
+      browserNotificationPermission,
+      browserNotificationsEnabled,
       currentWorkspaceRole,
       dismissToast,
       duplicateContent,
@@ -790,13 +998,18 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
       isBooting,
       isRemoteSyncing,
       isWorkspaceSwitching,
+      markAllNotificationsRead,
+      markNotificationRead,
       moveContent,
+      notifications,
       notify,
       openResource,
       revokeWorkspaceInvitation,
       state,
       switchWorkspace,
+      setBrowserNotificationsEnabled,
       toasts,
+      unreadNotificationCount,
       updateCampaign,
       updateClient,
       updateContent,
@@ -817,3 +1030,4 @@ export function useAppContext() {
   }
   return context;
 }
+

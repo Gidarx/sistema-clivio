@@ -9,6 +9,7 @@ import {
   Campaign,
   Client,
   Content,
+  NotificationRead,
   Resource,
   Task,
   User,
@@ -28,6 +29,7 @@ import {
   mapCampaignRow,
   mapClientRow,
   mapContentRow,
+  mapNotificationReadRow,
   mapResourceRow,
   mapSettingsRow,
   mapTaskRow,
@@ -35,6 +37,7 @@ import {
   mapWorkspaceMemberRow,
   mapWorkspaceInvitationRow,
   mapWorkspaceRow,
+  NotificationReadRow,
   ResourceRow,
   SettingsRow,
   TaskRow,
@@ -42,6 +45,7 @@ import {
   toCampaignRow,
   toClientRow,
   toContentRow,
+  toNotificationReadRow,
   toResourceRow,
   toSettingsRow,
   toTaskRow,
@@ -263,7 +267,7 @@ export async function fetchWorkspaceStateFromSupabase(
   workspaceId: string,
   currentUser?: User | null,
 ): Promise<WorkspaceState> {
-  const [workspace, memberships, clients, campaigns, contents, tasks, resources, activities, settings] = await Promise.all([
+  const [workspace, memberships, clients, campaigns, contents, tasks, resources, activities, settings, notificationReads] = await Promise.all([
     unwrapSingle(client.from('workspaces').select('*').eq('id', workspaceId).maybeSingle(), 'load workspace'),
     unwrapList(
       client
@@ -281,6 +285,17 @@ export async function fetchWorkspaceStateFromSupabase(
     unwrapList(client.from('resources').select('*').eq('workspace_id', workspaceId).order('created_at', { ascending: false }), 'load resources'),
     unwrapList(client.from('activities').select('*').eq('workspace_id', workspaceId).order('created_at', { ascending: false }), 'load activities'),
     unwrapSingle(client.from('settings').select('*').eq('workspace_id', workspaceId).maybeSingle(), 'load settings'),
+    currentUser
+      ? unwrapList(
+          client
+            .from('notification_reads')
+            .select('*')
+            .eq('workspace_id', workspaceId)
+            .eq('user_id', currentUser.id)
+            .order('updated_at', { ascending: false }),
+          'load notification reads',
+        )
+      : Promise.resolve([]),
   ]);
 
   const mappedMembershipRows = (memberships as Array<WorkspaceMemberRow & { user?: UserRow | UserRow[] | null }>).map((membership) => ({
@@ -297,6 +312,7 @@ export async function fetchWorkspaceStateFromSupabase(
     tasks: (tasks as TaskRow[]).map(mapTaskRow),
     resources: (resources as ResourceRow[]).map(mapResourceRow),
     activities: (activities as ActivityRow[]).map(mapActivityRow),
+    notificationReads: (notificationReads as NotificationReadRow[]).map(mapNotificationReadRow),
     settings: settings ? mapSettingsRow(settings as SettingsRow) : createDefaultWorkspaceSettings(currentUser ?? undefined),
   };
 
@@ -389,6 +405,12 @@ export async function seedWorkspaceStateToSupabase(
   await upsertRows(client, 'tasks', normalized.tasks.map((item) => toTaskRow({ ...item, workspaceId })));
   await upsertRows(client, 'resources', normalized.resources.map((item) => toResourceRow({ ...item, workspaceId })));
   await upsertRows(client, 'activities', normalized.activities.map((item) => toActivityRow({ ...item, workspaceId })));
+  await upsertRows(
+    client,
+    'notification_reads',
+    normalized.notificationReads.map((item) => toNotificationReadRow({ ...item, workspaceId })),
+    'workspace_id,user_id,notification_key',
+  );
   await upsertRows(client, 'settings', [toSettingsRow(normalized.settings, workspaceId, options?.updatedById)], 'workspace_id');
 }
 
@@ -431,6 +453,10 @@ export async function persistSettingsMutation(
 ) {
   await upsertRows(client, 'settings', [toSettingsRow(settings, workspaceId, updatedById)], 'workspace_id');
   await persistActivity(client, activity);
+}
+
+export async function persistNotificationReads(client: SupabaseClient, items: NotificationRead[]) {
+  await upsertRows(client, 'notification_reads', items.map(toNotificationReadRow), 'workspace_id,user_id,notification_key');
 }
 
 export async function createWorkspaceRemote(client: SupabaseClient, name: string) {

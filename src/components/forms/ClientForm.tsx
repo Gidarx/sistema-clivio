@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Client, ClientFormValues, User } from '../../types';
 import { fromInputDateTimeValue, toInputDateTimeValue } from '../../utils/format';
 import { Field, Input, Select, SubmitBar, Textarea } from './FormPrimitives';
+import { DatePicker } from './DatePicker';
 
 type ClientFormProps = {
   initialValues?: Client;
@@ -102,22 +103,17 @@ export function ClientForm({ initialValues, users, onSubmit, onCancel }: ClientF
           />
         </Field>
         <Field label="Data de entrada">
-          <Input
-            type="datetime-local"
-            value={toInputDateTimeValue(values.startDate)}
-            onChange={(event) => setValues((current) => ({ ...current, startDate: fromInputDateTimeValue(event.target.value) }))}
+          <DatePicker
+            value={values.startDate}
+            onChange={(date) => setValues((current) => ({ ...current, startDate: date?.toISOString() || '' }))}
+            enableTime
           />
         </Field>
         <Field label="Próxima entrega">
-          <Input
-            type="datetime-local"
-            value={toInputDateTimeValue(values.nextDelivery)}
-            onChange={(event) =>
-              setValues((current) => ({
-                ...current,
-                nextDelivery: event.target.value ? fromInputDateTimeValue(event.target.value) : '',
-              }))
-            }
+          <DatePicker
+            value={values.nextDelivery}
+            onChange={(date) => setValues((current) => ({ ...current, nextDelivery: date?.toISOString() || '' }))}
+            enableTime
           />
         </Field>
       </div>

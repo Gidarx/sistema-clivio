@@ -114,6 +114,15 @@ alter table public.tasks
 alter table public.settings alter column id drop default;
 alter table public.settings drop constraint if exists settings_workspace_unique;
 alter table public.settings add constraint settings_workspace_unique unique (workspace_id);
+alter table public.settings add column if not exists notification_preferences_json jsonb;
+update public.settings
+set notification_preferences_json = coalesce(
+  notification_preferences_json,
+  '{"digestEnabled":true,"deadlineAlertsEnabled":true,"activityAlertsEnabled":true,"invitationAlertsEnabled":true}'::jsonb
+)
+where notification_preferences_json is null;
+alter table public.settings alter column notification_preferences_json set default '{"digestEnabled":true,"deadlineAlertsEnabled":true,"activityAlertsEnabled":true,"invitationAlertsEnabled":true}'::jsonb;
+alter table public.settings alter column notification_preferences_json set not null;
 alter table public.settings alter column channels_json set default '[
   {"id":"instagram","label":"Instagram","enabled":true},
   {"id":"facebook","label":"Facebook","enabled":true},
@@ -170,6 +179,17 @@ alter table public.tasks
   add constraint tasks_campaign_workspace_fkey
   foreign key (workspace_id, campaign_id) references public.campaigns(workspace_id, id) on delete set null;
 
+create table if not exists public.notification_reads (
+  id text primary key,
+  workspace_id text not null references public.workspaces(id) on delete cascade,
+  user_id text not null references public.users(id) on delete cascade,
+  notification_key text not null,
+  read_at timestamptz not null,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now()),
+  constraint notification_reads_workspace_user_key_unique unique (workspace_id, user_id, notification_key)
+);
+
 create index if not exists idx_workspace_members_workspace on public.workspace_members(workspace_id, joined_at desc);
 create index if not exists idx_workspace_members_user on public.workspace_members(user_id, workspace_id);
 create index if not exists idx_clients_workspace_status on public.clients(workspace_id, status);
@@ -181,6 +201,7 @@ create index if not exists idx_tasks_workspace_assignee_status on public.tasks(w
 create index if not exists idx_resources_workspace_entity on public.resources(workspace_id, entity_type, entity_id);
 create index if not exists idx_activities_workspace_entity on public.activities(workspace_id, entity_type, entity_id, created_at desc);
 create index if not exists idx_settings_workspace on public.settings(workspace_id);
+create index if not exists idx_notification_reads_workspace_user on public.notification_reads(workspace_id, user_id, updated_at desc);
 
 drop trigger if exists trg_workspaces_set_updated_at on public.workspaces;
 create trigger trg_workspaces_set_updated_at
@@ -191,6 +212,12 @@ execute function public.set_row_updated_at();
 drop trigger if exists trg_workspace_members_set_updated_at on public.workspace_members;
 create trigger trg_workspace_members_set_updated_at
 before update on public.workspace_members
+for each row
+execute function public.set_row_updated_at();
+
+drop trigger if exists trg_notification_reads_set_updated_at on public.notification_reads;
+create trigger trg_notification_reads_set_updated_at
+before update on public.notification_reads
 for each row
 execute function public.set_row_updated_at();
 
@@ -399,6 +426,7 @@ alter table public.tasks enable row level security;
 alter table public.resources enable row level security;
 alter table public.activities enable row level security;
 alter table public.settings enable row level security;
+alter table public.notification_reads enable row level security;
 
 drop policy if exists authenticated_workspace_access_users on public.users;
 drop policy if exists authenticated_workspace_access_clients on public.clients;
@@ -408,6 +436,7 @@ drop policy if exists authenticated_workspace_access_tasks on public.tasks;
 drop policy if exists authenticated_workspace_access_resources on public.resources;
 drop policy if exists authenticated_workspace_access_activities on public.activities;
 drop policy if exists authenticated_workspace_access_settings on public.settings;
+drop policy if exists authenticated_workspace_access_notification_reads on public.notification_reads;
 
 drop policy if exists workspace_users_can_view_profiles on public.users;
 create policy workspace_users_can_view_profiles
@@ -591,6 +620,40 @@ for all
 to authenticated
 using (public.can_manage_workspace_settings(workspace_id))
 with check (public.can_manage_workspace_settings(workspace_id));
+
+drop policy if exists workspace_members_can_view_own_notification_reads on public.notification_reads;
+drop policy if exists workspace_members_can_insert_own_notification_reads on public.notification_reads;
+drop policy if exists workspace_members_can_update_own_notification_reads on public.notification_reads;
+create policy workspace_members_can_view_own_notification_reads
+on public.notification_reads
+for select
+to authenticated
+using (
+  public.is_workspace_member(workspace_id)
+  and user_id = auth.uid()::text
+);
+
+create policy workspace_members_can_insert_own_notification_reads
+on public.notification_reads
+for insert
+to authenticated
+with check (
+  public.is_workspace_member(workspace_id)
+  and user_id = auth.uid()::text
+);
+
+create policy workspace_members_can_update_own_notification_reads
+on public.notification_reads
+for update
+to authenticated
+using (
+  public.is_workspace_member(workspace_id)
+  and user_id = auth.uid()::text
+)
+with check (
+  public.is_workspace_member(workspace_id)
+  and user_id = auth.uid()::text
+);
 
 drop policy if exists workspace_assets_bucket_visible on storage.buckets;
 create policy workspace_assets_bucket_visible

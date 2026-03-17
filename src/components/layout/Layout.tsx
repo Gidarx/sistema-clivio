@@ -1,12 +1,14 @@
-import React, { Suspense } from 'react';
-import { Outlet, NavLink } from 'react-router-dom';
+import React, { Suspense, useState } from 'react';
+import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { Bell, LogOut, Settings } from 'lucide-react';
 import { HeaderWeatherCard } from './HeaderWeatherCard';
+import { NotificationsCenter } from './NotificationsCenter';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 import { useAppContext } from '../../context/AppContext';
 import { useAuthContext } from '../../context/AuthContext';
 import { ToastViewport } from '../ui/ToastViewport';
 import { RouteLoadingState } from '../ui/RouteLoadingState';
+import { NotificationItem } from '../../types';
 
 const navItems = [
   { name: 'Dashboard', path: '/' },
@@ -19,8 +21,21 @@ const navItems = [
 ];
 
 export function Layout() {
-  const { toasts, dismissToast, notify } = useAppContext();
+  const {
+    toasts,
+    dismissToast,
+    notify,
+    notifications,
+    unreadNotificationCount,
+    markNotificationRead,
+    markAllNotificationsRead,
+    browserNotificationsEnabled,
+    browserNotificationPermission,
+    setBrowserNotificationsEnabled,
+  } = useAppContext();
   const { isEnabled, signOut } = useAuthContext();
+  const navigate = useNavigate();
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const headerControlClass =
     'border border-[var(--header-shell-border)] bg-[var(--header-control-bg)] text-[var(--color-ink)] shadow-sm backdrop-blur-sm transition-colors hover:bg-[var(--header-control-hover-bg)]';
 
@@ -29,6 +44,15 @@ export function Layout() {
       await signOut();
     } catch {
       notify('Não foi possível encerrar a sessão.', 'error');
+    }
+  };
+
+  const handleNotificationClick = (item: NotificationItem) => {
+    markNotificationRead(item.key);
+    setIsNotificationsOpen(false);
+
+    if (item.href) {
+      navigate(item.href);
     }
   };
 
@@ -73,9 +97,18 @@ export function Layout() {
               >
                 <Settings className="h-[18px] w-[18px]" />
               </NavLink>
-              <button className={`relative flex h-[46px] w-[46px] items-center justify-center rounded-full ${headerControlClass}`}>
+              <button
+                type="button"
+                onClick={() => setIsNotificationsOpen(true)}
+                className={`relative flex h-[46px] w-[46px] items-center justify-center rounded-full ${headerControlClass}`}
+                aria-label="Notificações"
+              >
                 <Bell className="h-[18px] w-[18px]" />
-                <span className="absolute right-3.5 top-3.5 h-2 w-2 rounded-full border-2 border-white bg-[var(--color-accent)] animate-pulse" />
+                {unreadNotificationCount ? (
+                  <span className="absolute -right-1 -top-1 inline-flex min-w-[20px] items-center justify-center rounded-full bg-[var(--color-accent)] px-1.5 py-0.5 text-[10px] font-bold text-black shadow-sm">
+                    {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
+                  </span>
+                ) : null}
               </button>
               {isEnabled && (
                 <button
@@ -99,6 +132,18 @@ export function Layout() {
       </div>
 
       <ToastViewport toasts={toasts} onDismiss={dismissToast} />
+      <NotificationsCenter
+        open={isNotificationsOpen}
+        onClose={() => setIsNotificationsOpen(false)}
+        notifications={notifications}
+        unreadCount={unreadNotificationCount}
+        browserNotificationsEnabled={browserNotificationsEnabled}
+        browserNotificationPermission={browserNotificationPermission}
+        onNotificationClick={handleNotificationClick}
+        onMarkRead={markNotificationRead}
+        onMarkAllRead={markAllNotificationsRead}
+        onToggleBrowserNotifications={(enabled) => void setBrowserNotificationsEnabled(enabled)}
+      />
     </div>
   );
 }

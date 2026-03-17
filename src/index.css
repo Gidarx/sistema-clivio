@@ -79,30 +79,30 @@
   --hero-metric-neutral-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
   --hero-metric-neutral-icon-bg: rgba(255, 255, 255, 0.1);
   --hero-metric-neutral-icon-text: rgba(255, 255, 255, 0.74);
-  --hero-metric-accent-bg: #fbe6dc;
-  --hero-metric-accent-border: #efc1b0;
-  --hero-metric-accent-text: #9a5a46;
-  --hero-metric-accent-label: #b56f59;
-  --hero-metric-accent-description: #8a5747;
-  --hero-metric-accent-shadow: 0 4px 20px rgba(255, 158, 122, 0.15);
-  --hero-metric-accent-icon-bg: rgba(255, 255, 255, 0.6);
-  --hero-metric-accent-icon-text: var(--hero-metric-accent-label);
-  --hero-metric-alert-bg: #ffe6e8;
-  --hero-metric-alert-border: #f2b1b8;
-  --hero-metric-alert-text: #ae5560;
-  --hero-metric-alert-label: #c16670;
-  --hero-metric-alert-description: #99545c;
-  --hero-metric-alert-shadow: 0 4px 20px rgba(255, 100, 100, 0.15);
-  --hero-metric-alert-icon-bg: rgba(255, 255, 255, 0.6);
-  --hero-metric-alert-icon-text: var(--hero-metric-alert-label);
-  --hero-metric-positive-bg: #e4f2ec;
-  --hero-metric-positive-border: #acd5c7;
-  --hero-metric-positive-text: #2f6d59;
-  --hero-metric-positive-label: #4d8b77;
-  --hero-metric-positive-description: #466e61;
-  --hero-metric-positive-shadow: 0 4px 20px rgba(45, 108, 88, 0.15);
-  --hero-metric-positive-icon-bg: rgba(255, 255, 255, 0.6);
-  --hero-metric-positive-icon-text: var(--hero-metric-positive-label);
+  --hero-metric-accent-bg: rgba(255, 158, 122, 0.06);
+  --hero-metric-accent-border: rgba(245, 186, 164, 0.25);
+  --hero-metric-accent-text: #ffffff;
+  --hero-metric-accent-label: #f5baa4;
+  --hero-metric-accent-description: rgba(255, 255, 255, 0.65);
+  --hero-metric-accent-shadow: 0 10px 24px rgba(12, 20, 31, 0.14);
+  --hero-metric-accent-icon-bg: rgba(255, 158, 122, 0.15);
+  --hero-metric-accent-icon-text: #f5baa4;
+  --hero-metric-alert-bg: rgba(241, 168, 171, 0.06);
+  --hero-metric-alert-border: rgba(241, 168, 171, 0.25);
+  --hero-metric-alert-text: #ffffff;
+  --hero-metric-alert-label: #f1a8ab;
+  --hero-metric-alert-description: rgba(255, 255, 255, 0.65);
+  --hero-metric-alert-shadow: 0 10px 24px rgba(12, 20, 31, 0.14);
+  --hero-metric-alert-icon-bg: rgba(241, 168, 171, 0.15);
+  --hero-metric-alert-icon-text: #f1a8ab;
+  --hero-metric-positive-bg: rgba(156, 207, 190, 0.06);
+  --hero-metric-positive-border: rgba(156, 207, 190, 0.25);
+  --hero-metric-positive-text: #ffffff;
+  --hero-metric-positive-label: #9ccfbe;
+  --hero-metric-positive-description: rgba(255, 255, 255, 0.65);
+  --hero-metric-positive-shadow: 0 10px 24px rgba(12, 20, 31, 0.14);
+  --hero-metric-positive-icon-bg: rgba(156, 207, 190, 0.15);
+  --hero-metric-positive-icon-text: #9ccfbe;
   --header-shell-bg: rgba(248, 251, 255, 0.88);
   --header-shell-border: rgba(201, 214, 229, 0.94);
   --header-item-text: #5f6d7c;
@@ -135,6 +135,118 @@ textarea {
   font: inherit;
 }
 
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--color-border);
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-text-muted);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+
+/* -------------------------------------
+   Flatpickr Custom Theme Overrides
+   ------------------------------------- */
+.flatpickr-calendar {
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  box-shadow: 0 14px 40px rgba(33, 33, 33, 0.12) !important;
+  border-radius: 20px !important;
+  padding: 8px !important;
+  font-family: inherit !important;
+}
+
+.flatpickr-calendar::before,
+.flatpickr-calendar::after {
+  display: none !important;
+}
+
+.flatpickr-months .flatpickr-month {
+  background: transparent !important;
+  color: var(--color-ink) !important;
+  fill: var(--color-ink) !important;
+  height: 48px !important;
+}
+
+.flatpickr-current-month .flatpickr-monthDropdown-months {
+  font-weight: 600 !important;
+  border-radius: 6px !important;
+  padding: 4px;
+}
+
+.flatpickr-current-month .flatpickr-monthDropdown-months:hover {
+  background: var(--color-surface-soft) !important;
+}
+
+.flatpickr-current-month input.cur-year {
+  font-weight: 600 !important;
+}
+
+span.flatpickr-weekday {
+  background: transparent !important;
+  color: var(--color-text-muted) !important;
+  font-weight: 600 !important;
+  font-size: 12px !important;
+}
+
+.flatpickr-day {
+  border-radius: 10px !important;
+  color: var(--color-ink) !important;
+  border: none !important;
+  transition: all 0.2s ease !important;
+  font-weight: 500;
+}
+
+.flatpickr-day:hover {
+  background: var(--color-surface-soft) !important;
+  color: var(--color-ink) !important;
+}
+
+.flatpickr-day.today {
+  border: 1px solid var(--color-border) !important;
+  background: transparent !important;
+}
+
+.flatpickr-day.selected {
+  background: var(--color-ink) !important;
+  color: white !important;
+  box-shadow: 0 4px 12px var(--color-ink-faint) !important;
+  font-weight: 600 !important;
+  border-color: transparent !important;
+}
+
+.flatpickr-day.selected:hover {
+  background: var(--color-ink) !important;
+}
+
+.flatpickr-time {
+  border-top: 1px dashed var(--color-border) !important;
+}
+
+.flatpickr-time input:hover,
+.flatpickr-time .flatpickr-am-pm:hover,
+.flatpickr-time input:focus,
+.flatpickr-time .flatpickr-am-pm:focus {
+  background: var(--color-surface-soft) !important;
+  border-radius: 6px !important;
+}
+
 @keyframes shimmer {
   0% {
     transform: translateX(-150%) skewX(-20deg);
@@ -143,3 +255,32 @@ textarea {
     transform: translateX(150%) skewX(-20deg);
   }
 }
+
+@keyframes modal-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-modal-backdrop {
+  animation: modal-fade-in 0.25s ease-out forwards;
+}
+
+.animate-modal-content {
+  animation: modal-scale-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+

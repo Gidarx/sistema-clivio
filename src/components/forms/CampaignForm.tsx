@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Campaign, CampaignFormValues, Client, User } from '../../types';
 import { fromInputDateTimeValue, toInputDateTimeValue } from '../../utils/format';
 import { Field, Input, Select, SubmitBar, Textarea } from './FormPrimitives';
+import { DatePicker } from './DatePicker';
 
 type CampaignFormProps = {
   initialValues?: Campaign;
@@ -62,17 +63,17 @@ export function CampaignForm({ initialValues, clients, users, onSubmit, onCancel
           </Select>
         </Field>
         <Field label="Período inicial">
-          <Input
-            type="datetime-local"
-            value={toInputDateTimeValue(values.startDate)}
-            onChange={(event) => setValues((current) => ({ ...current, startDate: fromInputDateTimeValue(event.target.value) }))}
+          <DatePicker
+            value={values.startDate}
+            onChange={(date) => setValues((current) => ({ ...current, startDate: date?.toISOString() || '' }))}
+            enableTime
           />
         </Field>
         <Field label="Período final">
-          <Input
-            type="datetime-local"
-            value={toInputDateTimeValue(values.endDate)}
-            onChange={(event) => setValues((current) => ({ ...current, endDate: fromInputDateTimeValue(event.target.value) }))}
+          <DatePicker
+            value={values.endDate}
+            onChange={(date) => setValues((current) => ({ ...current, endDate: date?.toISOString() || '' }))}
+            enableTime
           />
         </Field>
         <Field label="Status">

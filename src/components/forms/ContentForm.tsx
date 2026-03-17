@@ -8,6 +8,7 @@ import {
   toInputDateTimeValue,
 } from '../../utils/format';
 import { Field, Input, Select, SubmitBar, Textarea } from './FormPrimitives';
+import { DatePicker } from './DatePicker';
 
 type ContentFormProps = {
   initialValues?: Content;
@@ -127,20 +128,17 @@ export function ContentForm({ initialValues, users, clients, campaigns, onSubmit
           <Input value={values.format} onChange={(event) => setValues((current) => ({ ...current, format: event.target.value }))} />
         </Field>
         <Field label="Prazo">
-          <Input
-            type="datetime-local"
-            required
-            value={toInputDateTimeValue(values.deadline)}
-            onChange={(event) => setValues((current) => ({ ...current, deadline: fromInputDateTimeValue(event.target.value) }))}
+          <DatePicker
+            value={values.deadline}
+            onChange={(date) => setValues((current) => ({ ...current, deadline: date?.toISOString() || '' }))}
+            enableTime
           />
         </Field>
         <Field label="Data prevista de publicação">
-          <Input
-            type="datetime-local"
-            value={toInputDateTimeValue(values.publishDate)}
-            onChange={(event) =>
-              setValues((current) => ({ ...current, publishDate: event.target.value ? fromInputDateTimeValue(event.target.value) : '' }))
-            }
+          <DatePicker
+            value={values.publishDate}
+            onChange={(date) => setValues((current) => ({ ...current, publishDate: date?.toISOString() || '' }))}
+            enableTime
           />
         </Field>
         <Field label="Responsável">

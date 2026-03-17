@@ -13,6 +13,8 @@ export type SortDirection = 'asc' | 'desc';
 export type WorkspaceRole = 'admin' | 'manager' | 'editor' | 'contributor' | 'viewer';
 export type WorkspaceInvitationStatus = 'pending' | 'accepted' | 'revoked' | 'expired';
 export type FileStorageProvider = 'mock' | 'local' | 'supabase' | 's3' | 'cloudinary' | 'external';
+export type NotificationSource = 'digest' | 'invitation' | 'deadline' | 'activity';
+export type NotificationPriority = 'low' | 'medium' | 'high';
 
 export type QueryPagination = {
   page?: number;
@@ -99,6 +101,35 @@ export type WorkspaceInvitation = AuditMetadata & {
 
 type WorkspaceScopedEntity = {
   workspaceId: string;
+};
+
+export type NotificationPreferences = {
+  digestEnabled: boolean;
+  deadlineAlertsEnabled: boolean;
+  activityAlertsEnabled: boolean;
+  invitationAlertsEnabled: boolean;
+};
+
+export type NotificationRead = WorkspaceScopedEntity & {
+  id: string;
+  userId: string;
+  notificationKey: string;
+  readAt: string;
+  createdAt: string;
+  updatedAt?: string;
+};
+
+export type NotificationItem = {
+  key: string;
+  source: NotificationSource;
+  priority: NotificationPriority;
+  title: string;
+  description: string;
+  createdAt: string;
+  readAt?: string;
+  href?: string;
+  entityType?: EntityType | 'workspace';
+  entityId?: string;
 };
 
 export type Client = WorkspaceScopedEntity & AuditMetadata & {
@@ -218,6 +249,7 @@ export type WorkspaceSettings = {
   timezone: string;
   weekStartsOn: 'monday' | 'sunday';
   notificationDigest: string;
+  notificationPreferences: NotificationPreferences;
   channels: Array<{ id: SocialChannel; label: string; enabled: boolean }>;
   contentTypes: Array<{ id: ContentType; label: string; enabled: boolean }>;
 };
@@ -232,6 +264,7 @@ export type WorkspaceState = {
   tasks: Task[];
   resources: Resource[];
   activities: Activity[];
+  notificationReads: NotificationRead[];
   settings: WorkspaceSettings;
 };
 
