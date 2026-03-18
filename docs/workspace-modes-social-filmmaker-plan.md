@@ -1,31 +1,31 @@
-# Plano de Implementacao: Modos de Workspace para Social Media e Filmmaker
+# Plano de Implementação: Modos de Workspace para Social Media e Filmmaker
 
 ## Objetivo
 
-Expandir o produto atual, hoje focado em operacao de social media, para suportar dois perfis principais de uso:
+Expandir o produto atual, hoje focado em operação de social media, para suportar dois perfis principais de uso:
 
 - `social_media`
 - `filmmaker`
 
-Sem transformar o sistema em uma ferramenta generica demais. A estrategia correta e manter um `core compartilhado` e habilitar `modulos, navegação e copy` conforme o perfil do workspace.
+Sem transformar o sistema em uma ferramenta genérica demais. A estratégia correta é manter um `core compartilhado` e habilitar `módulos, navegação e copy` conforme o perfil do workspace.
 
 ---
 
-## Visao do produto
+## Visão do produto
 
 ### Posicionamento proposto
 
-O produto deixa de ser apenas um painel operacional de social media e passa a ser uma plataforma de gestao criativa para:
+O produto deixa de ser apenas um painel operacional de social media e passa a ser uma plataforma de gestão criativa para:
 
-- operacoes de social media
+- operações de social media
 - produtoras e freelancers audiovisuais
-- times hibridos que produzem conteudo e audiovisual
+- times híbridos que produzem conteúdo e audiovisual
 
-### Estrategia
+### Estratégia
 
-Nao misturar tudo em uma unica interface.
+Não misturar tudo em uma única interface.
 
-O produto deve operar por `modo de workspace`, definido no onboarding e editavel nas configuracoes:
+O produto deve operar por `modo de workspace`, definido no onboarding e editável nas configurações:
 
 - `social_media`
 - `filmmaker`
@@ -33,52 +33,52 @@ O produto deve operar por `modo de workspace`, definido no onboarding e editavel
 
 ---
 
-## Situacao atual do sistema
+## Situação atual do sistema
 
-Hoje o sistema esta estruturado principalmente para social media.
+Hoje o sistema está estruturado principalmente para social media.
 
-### Modulos atuais
+### Módulos atuais
 
 - Dashboard
 - Clientes
-- Conteudos
+- Conteúdos
 - Campanhas
 - Tarefas
-- Calendario
+- Calendário
 - Arquivos
-- Configuracoes
-- Notificacoes
+- Configurações
+- Notificações
 
-### Pontos que ja servem para os dois perfis
+### Pontos que já servem para os dois perfis
 
 - clientes
 - tarefas
-- calendario
+- calendário
 - arquivos
 - equipe/workspace
-- notificacoes
-- autenticacao
-- permissoes por workspace
+- notificações
+- autenticação
+- permissões por workspace
 
-### Pontos fortemente especificos de social media
+### Pontos fortemente específicos de social media
 
-- conteudos
+- conteúdos
 - campanhas
-- calendario editorial
-- campos como canal, legenda, publicacao, tipo de post
+- calendário editorial
+- campos como canal, legenda, publicação, tipo de post
 
-Conclusao: a base atual suporta a expansao, mas a navegacao, o modelo de dados e parte da linguagem precisam ser modularizados.
+Conclusão: a base atual suporta a expansão, mas a navegação, o modelo de dados e parte da linguagem precisam ser modularizados.
 
 ---
 
-## Principios de implementacao
+## Princípios de implementação
 
 1. Manter um `core compartilhado`.
-2. Tratar `social_media` como modo nativo inicial, sem quebrar o que ja existe.
-3. Adicionar `filmmaker` como novo perfil real, nao como gambiarra em cima de `conteudos`.
-4. Deixar `hybrid` para uma fase posterior, reaproveitando os dois conjuntos de modulos.
-5. Evitar renomeacoes amplas logo no inicio se isso aumentar muito o risco.
-6. Fazer rollout em fases pequenas, com migracoes seguras e cobertura de testes.
+2. Tratar `social_media` como modo nativo inicial, sem quebrar o que já existe.
+3. Adicionar `filmmaker` como novo perfil real, não como gambiarra em cima de `conteudos`.
+4. Deixar `hybrid` para uma fase posterior, reaproveitando os dois conjuntos de módulos.
+5. Evitar renomeações amplas logo no início se isso aumentar muito o risco.
+6. Fazer rollout em fases pequenas, com migrações seguras e cobertura de testes.
 
 ---
 
@@ -86,28 +86,28 @@ Conclusao: a base atual suporta a expansao, mas a navegacao, o modelo de dados e
 
 ## Core compartilhado
 
-Esses modulos permanecem comuns aos tres modos:
+Esses módulos permanecem comuns aos três modos:
 
 - Dashboard
 - Clientes
 - Tarefas
-- Calendario
+- Calendário
 - Arquivos
 - Equipe / membros
-- Notificacoes
-- Configuracoes
+- Notificações
+- Configurações
 
 ### Responsabilidade do core
 
-- gestao de workspace
-- autenticacao e perfis
-- permissoes por papel
+- gestão de workspace
+- autenticação e perfis
+- permissões por papel
 - clientes
 - tarefas gerais
 - arquivos e links
-- notificacoes
-- configuracoes
-- atividade/historico
+- notificações
+- configurações
+- atividade/histórico
 
 ---
 
@@ -117,26 +117,26 @@ Esses modulos permanecem comuns aos tres modos:
 
 ### Objetivo
 
-Atender agencias, social medias e times de conteudo recorrente.
+Atender agências, social medias e times de conteúdo recorrente.
 
-### Navegacao proposta
+### Navegação proposta
 
 - Dashboard
 - Clientes
 - Campanhas
-- Conteudos
-- Calendario Editorial
+- Conteúdos
+- Calendário Editorial
 - Tarefas
 - Arquivos
-- Configuracoes
+- Configurações
 
-### Recursos especificos
+### Recursos específicos
 
-- planejamento de conteudo
+- planejamento de conteúdo
 - pauta
 - briefing
 - copy/legenda
-- data de publicacao
+- data de publicação
 - canal/plataforma
 - status editorial
 - campanha relacionada
@@ -147,57 +147,57 @@ Atender agencias, social medias e times de conteudo recorrente.
 
 Indicadores principais:
 
-- conteudos em producao
-- conteudos atrasados
-- publicacoes da semana
+- conteúdos em produção
+- conteúdos atrasados
+- publicações da semana
 - campanhas ativas
 - entregas por cliente
 - alertas operacionais
 
 #### Clientes
 
-Mantem a estrutura atual com foco em:
+Mantém a estrutura atual com foco em:
 
 - dados do cliente
 - plano
-- responsavel
-- proxima entrega
-- campanhas e conteudos relacionados
+- responsável
+- próxima entrega
+- campanhas e conteúdos relacionados
 
 #### Campanhas
 
-Mantem o conceito atual:
+Mantém o conceito atual:
 
 - objetivo
-- periodo
+- período
 - cliente
-- responsavel
-- conteudos relacionados
+- responsável
+- conteúdos relacionados
 - status
 
-#### Conteudos
+#### Conteúdos
 
-Mantem a tela atual, com evolucoes:
+Mantém a tela atual, com evoluções:
 
-- tipo de conteudo
+- tipo de conteúdo
 - canal
 - briefing
 - caption/legenda
 - prazo
-- data de publicacao
+- data de publicação
 - prioridade
-- responsavel
+- responsável
 - status
-- aprovacao
+- aprovação
 
-#### Calendario Editorial
+#### Calendário Editorial
 
 Visual orientado a:
 
-- publicacoes
+- publicações
 - deadlines
 - pauta da semana
-- visao por cliente ou canal
+- visão por cliente ou canal
 
 ---
 
@@ -205,30 +205,30 @@ Visual orientado a:
 
 ### Objetivo
 
-Atender produtoras, videomakers, filmmakers independentes e times de producao audiovisual.
+Atender produtoras, videomakers, filmmakers independentes e times de produção audiovisual.
 
-### Navegacao proposta
+### Navegação proposta
 
 - Dashboard
 - Clientes
 - Projetos
-- Producao
-- Calendario
+- Produção
+- Calendário
 - Tarefas
 - Arquivos
-- Configuracoes
+- Configurações
 
-### Recursos especificos
+### Recursos específicos
 
 - projeto audiovisual
-- pre-producao
+- pré-produção
 - roteiro
 - shot list
-- diaria de gravacao
-- locacoes
-- equipe tecnica
+- diária de gravação
+- locações
+- equipe técnica
 - equipamentos
-- pos-producao
+- pós-produção
 - entrega final
 
 ### Estrutura das telas
@@ -238,11 +238,11 @@ Atender produtoras, videomakers, filmmakers independentes e times de producao au
 Indicadores principais:
 
 - projetos ativos
-- gravacoes agendadas
-- edicoes em andamento
+- gravações agendadas
+- edições em andamento
 - entregas pendentes
 - projetos atrasados
-- alertas de aprovacao
+- alertas de aprovação
 
 #### Clientes
 
@@ -251,7 +251,7 @@ Quase igual ao modo social, mas com copy adaptada:
 - briefing principal
 - tipo de projeto
 - contato
-- proxima diaria ou entrega
+- próxima diária ou entrega
 
 #### Projetos
 
@@ -264,25 +264,25 @@ Cada projeto deve conter:
 - tipo de entrega
 - objetivo
 - briefing
-- data de inicio
+- data de início
 - data final
-- responsavel
+- responsável
 - status
-- observacoes
+- observações
 
 #### Detalhe do Projeto
 
 Abas internas sugeridas:
 
-- Visao Geral
-- Pre-producao
-- Gravacao
-- Pos-producao
+- Visão Geral
+- Pré-produção
+- Gravação
+- Pós-produção
 - Entregas
 - Arquivos
-- Aprovacoes
+- Aprovações
 
-#### Producao
+#### Produção
 
 Tela operacional do pipeline audiovisual.
 
@@ -290,23 +290,23 @@ Ela pode listar cards ou linhas por fase:
 
 - roteiro
 - shot list
-- locacoes
+- locações
 - equipe
 - equipamentos
-- captacao
-- edicao
+- captação
+- edição
 - cor
 - sound design
 - entrega
 
-#### Calendario
+#### Calendário
 
-O calendario deixa de ser editorial e passa a aceitar:
+O calendário deixa de ser editorial e passa a aceitar:
 
-- gravacoes
-- reunioes
-- aprovacoes
-- prazos de edicao
+- gravações
+- reuniões
+- aprovações
+- prazos de edição
 - datas de entrega
 
 ---
@@ -315,36 +315,36 @@ O calendario deixa de ser editorial e passa a aceitar:
 
 ### Objetivo
 
-Atender operacoes que fazem conteudo recorrente e producao audiovisual.
+Atender operações que fazem conteúdo recorrente e produção audiovisual.
 
-### Navegacao proposta
+### Navegação proposta
 
 - Dashboard
 - Clientes
 - Projetos
-- Operacao
-- Calendario
+- Operação
+- Calendário
 - Arquivos
-- Configuracoes
+- Configurações
 
 ### Estrutura sugerida
 
 Em vez de lotar o menu superior, criar agrupamentos:
 
-- `Projetos`: visao ampla do trabalho por cliente
+- `Projetos`: visão ampla do trabalho por cliente
 - `Operacao`: abas internas
 
 Abas internas de `Operacao`:
 
-- Conteudos
-- Producao
+- Conteúdos
+- Produção
 - Tarefas
 
 O modo hybrid deve entrar apenas depois de social e filmmaker estarem estabilizados.
 
 ---
 
-## Mudancas no modelo de dados
+## Mudanças no modelo de dados
 
 ## Ajustes em WorkspaceSettings
 
@@ -354,7 +354,7 @@ Adicionar em `WorkspaceSettings`:
 - `enabledModules: string[]`
 - `projectTerminology?: { campaignLabel?: string; projectLabel?: string }`
 
-Tambem sera util adicionar preferencias de interface:
+Também será útil adicionar preferências de interface:
 
 - `defaultCalendarView`
 - `defaultDashboardLayout`
@@ -365,11 +365,11 @@ Tambem sera util adicionar preferencias de interface:
 Adicionar colunas ou json em `public.settings` para suportar:
 
 - modo do workspace
-- modulos habilitados
-- configuracao de estagios de producao
-- taxonomias especificas por perfil
+- módulos habilitados
+- configuração de estágios de produção
+- taxonomias específicas por perfil
 
-### Recomendacao
+### Recomendação
 
 Se a equipe quiser manter flexibilidade com baixo impacto inicial, usar jsonb em `settings` para:
 
@@ -377,13 +377,13 @@ Se a equipe quiser manter flexibilidade com baixo impacto inicial, usar jsonb em
 - `enabled_modules_json`
 - `production_stages_json`
 
-Se o produto ficar mais maduro e essas estruturas virarem regra de negocio forte, migrar depois para tabelas dedicadas.
+Se o produto ficar mais maduro e essas estruturas virarem regra de negócio forte, migrar depois para tabelas dedicadas.
 
 ---
 
-## Novas entidades necessarias para Filmmaker
+## Novas entidades necessárias para Filmmaker
 
-## Opcao A: evolucao incremental
+## Opção A: evolução incremental
 
 Criar primeiro uma entidade nova `Project`, sem desmontar `Campaign`.
 
@@ -409,7 +409,7 @@ Campos sugeridos:
 
 ### ProjectStage
 
-Para pipeline de producao:
+Para pipeline de produção:
 
 - `id`
 - `workspaceId`
@@ -440,46 +440,46 @@ Opcional nesta fase. Pode ser adiado se `resources` atuais forem suficientes.
 Usar depois para:
 
 - equipamentos
-- locacoes
+- locações
 - fornecedores
-- referencias de cena
+- referências de cena
 
-## Opcao B: generalizacao mais profunda
+## Opção B: generalização mais profunda
 
 Transformar `Campaign` em um conceito mais amplo de `Project`.
 
-Essa opcao reduz duplicidade no futuro, mas aumenta o risco agora.
+Essa opção reduz duplicidade no futuro, mas aumenta o risco agora.
 
-### Recomendacao
+### Recomendação
 
 Executar primeiro a `Opcao A`.
 
 Motivo:
 
 - menor impacto no front atual
-- menor risco de regressao
-- social media continua estavel
-- filmmaker entra como expansao controlada
+- menor risco de regressão
+- social media continua estável
+- filmmaker entra como expansão controlada
 
 ---
 
-## Mapeamento de modulos atuais para a nova arquitetura
+## Mapeamento de módulos atuais para a nova arquitetura
 
-## Modulos mantidos
+## Módulos mantidos
 
 - `Clientes`: mantido
 - `Tarefas`: mantido
 - `Arquivos`: mantido
-- `Calendario`: mantido com comportamento adaptavel
-- `Configuracoes`: mantido, com escolha de modo e modulos
+- `Calendario`: mantido com comportamento adaptável
+- `Configuracoes`: mantido, com escolha de modo e módulos
 
-## Modulos adaptados
+## Módulos adaptados
 
 - `Dashboard`: adaptar widgets por modo
 - `Calendario`: variar labels e filtros por modo
 - `Notificacoes`: variar origem e copy por modo
 
-## Modulos especificos
+## Módulos específicos
 
 ### Social Media
 
@@ -497,16 +497,16 @@ Motivo:
 
 ## Impacto no frontend
 
-## Navegacao
+## Navegação
 
-Hoje a navegacao e fixa. Ela precisa passar a ser dinamica com base em `workspaceMode`.
+Hoje a navegação é fixa. Ela precisa passar a ser dinâmica com base em `workspaceMode`.
 
 ### O que mudar
 
 - criar um `navigation builder`
 - ler o modo ativo do workspace
 - renderizar menu diferente por perfil
-- ajustar labels, icones e rotas visiveis
+- ajustar labels, ícones e rotas visíveis
 
 ### Exemplo
 
@@ -538,24 +538,24 @@ Criar widgets por perfil.
 
 ### Social Media
 
-- conteudos em producao
-- publicacoes desta semana
+- conteúdos em produção
+- publicações desta semana
 - campanhas ativas
-- clientes com entrega proxima
+- clientes com entrega próxima
 
 ### Filmmaker
 
 - projetos ativos
-- gravacoes da semana
-- edicoes em andamento
+- gravações da semana
+- edições em andamento
 - entregas pendentes
 
 ### Hybrid
 
 - cards compostos
-- filtro rapido por tipo de operacao
+- filtro rápido por tipo de operação
 
-## Formularios
+## Formulários
 
 ### Social Media
 
@@ -585,11 +585,11 @@ Reaproveitar:
 - filtros
 - date picker
 - upload de arquivos
-- notificacoes
+- notificações
 
 ---
 
-## Impacto no backend e persistencia
+## Impacto no backend e persistência
 
 ## Banco
 
@@ -597,19 +597,19 @@ Criar migrations para:
 
 1. adicionar `workspace_mode` e configs associadas em `settings`
 2. criar tabelas `projects`, `project_stages`, `project_deliverables`
-3. criar indices por `workspace_id`, `client_id`, `status`, `delivery_date`
-4. criar RLS seguindo o mesmo modelo de permissao por workspace
+3. criar índices por `workspace_id`, `client_id`, `status`, `delivery_date`
+4. criar RLS seguindo o mesmo modelo de permissão por workspace
 
-## Servicos e repositorios
+## Serviços e repositórios
 
 Adicionar suporte em:
 
 - mappers
-- repositorios
-- servicos do Supabase
+- repositórios
+- serviços do Supabase
 - fallback local/mock
 
-## Atividade e notificacoes
+## Atividade e notificações
 
 Adicionar novos eventos de atividade:
 
@@ -620,18 +620,18 @@ Adicionar novos eventos de atividade:
 - `deliverable_ready`
 - `deliverable_approved`
 
-Adicionar novas notificacoes:
+Adicionar novas notificações:
 
-- gravacao agendada
-- entrega proxima
-- aprovacao pendente
+- gravação agendada
+- entrega próxima
+- aprovação pendente
 - etapa atrasada
 
 ---
 
-## Permissoes
+## Permissões
 
-Reaproveitar a estrutura atual de papeis:
+Reaproveitar a estrutura atual de papéis:
 
 - admin
 - manager
@@ -647,27 +647,27 @@ Reaproveitar a estrutura atual de papeis:
 - `contributor`: colabora em tarefas e arquivos
 - `viewer`: somente leitura
 
-As policies de `projects`, `project_stages` e `project_deliverables` devem seguir o mesmo padrao aplicado hoje nas demais entidades do workspace.
+As policies de `projects`, `project_stages` e `project_deliverables` devem seguir o mesmo padrão aplicado hoje nas demais entidades do workspace.
 
 ---
 
-## Onboarding e configuracoes
+## Onboarding e configurações
 
-## Criacao de workspace
+## Criação de workspace
 
-Na criacao de um novo workspace, adicionar o passo:
+Na criação de um novo workspace, adicionar o passo:
 
 `Qual perfil melhor descreve seu trabalho?`
 
-Opcoes:
+Opções:
 
 - Social Media
 - Filmmaker
-- Hibrido
+- Híbrido
 
-## Configuracoes do workspace
+## Configurações do workspace
 
-Adicionar uma secao nova:
+Adicionar uma seção nova:
 
 - `Modo do workspace`
 - `Modulos habilitados`
@@ -675,15 +675,15 @@ Adicionar uma secao nova:
 
 ### Regras
 
-- trocar o modo deve pedir confirmacao
-- a troca nao deve apagar dados existentes
-- alguns modulos podem ser ocultados, nao deletados
+- trocar o modo deve pedir confirmação
+- a troca não deve apagar dados existentes
+- alguns módulos podem ser ocultados, não deletados
 
 ---
 
-## Estrategia de rollout
+## Estratégia de rollout
 
-## Fase 1: Fundacao
+## Fase 1: Fundação
 
 ### Objetivo
 
@@ -693,19 +693,19 @@ Preparar a arquitetura sem quebrar o produto atual.
 
 - adicionar `workspaceMode` em settings e tipos
 - criar helpers de feature flag por modo
-- tornar a navegacao dinamica
-- adaptar dashboard com variacao por modo
+- tornar a navegação dinâmica
+- adaptar dashboard com variação por modo
 - adicionar onboarding de modo no workspace
 
 ### Resultado esperado
 
-O sistema continua funcionando como social media, mas ja suporta workspaces com configuracao diferente.
+O sistema continua funcionando como social media, mas já suporta workspaces com configuração diferente.
 
-## Fase 2: Filmmaker minimo viavel
+## Fase 2: Filmmaker mínimo viável
 
 ### Objetivo
 
-Lancar o primeiro workspace filmmaker utilizavel.
+Lançar o primeiro workspace filmmaker utilizável.
 
 ### Entregas
 
@@ -713,110 +713,110 @@ Lancar o primeiro workspace filmmaker utilizavel.
 - criar tela `Projetos`
 - criar detalhe do projeto com abas
 - criar tela `Producao`
-- adaptar calendario para gravacoes e entregas
-- criar formularios basicos de projeto e etapa
+- adaptar calendário para gravações e entregas
+- criar formulários básicos de projeto e etapa
 
 ### Resultado esperado
 
-Um filmmaker ja consegue organizar clientes, projetos, cronograma e pipeline de producao.
+Um filmmaker já consegue organizar clientes, projetos, cronograma e pipeline de produção.
 
-## Fase 3: Operacao audiovisual completa
+## Fase 3: Operação audiovisual completa
 
 ### Entregas
 
 - entregas/versionamento
-- aprovacoes
-- estagios configuraveis
-- notificacoes especificas
+- aprovações
+- estágios configuráveis
+- notificações específicas
 - dashboard filmmaker refinado
 
 ## Fase 4: Modo hybrid
 
 ### Entregas
 
-- combinacao de modulos
-- agrupamento de navegacao
-- dashboard hibrido
+- combinação de módulos
+- agrupamento de navegação
+- dashboard híbrido
 - filtros globais por contexto
 
 ---
 
-## Ordem tecnica recomendada
+## Ordem técnica recomendada
 
 1. Adicionar `workspaceMode` em tipos, settings, mappers e banco.
 2. Criar um `navigation config` por modo.
-3. Adaptar `Layout` para usar navegacao dinamica.
-4. Adaptar `Dashboard` para renderizacao por modo.
+3. Adaptar `Layout` para usar navegação dinâmica.
+4. Adaptar `Dashboard` para renderização por modo.
 5. Criar modelos e tabelas de `Project`.
-6. Criar repositorio e servico de `Project`.
-7. Criar pagina `Projetos`.
+6. Criar repositório e serviço de `Project`.
+7. Criar página `Projetos`.
 8. Criar detalhe do projeto com abas.
-9. Criar pagina `Producao`.
-10. Conectar calendario, arquivos e tarefas ao novo contexto.
-11. Adicionar notificacoes e atividades especificas.
-12. Implementar onboarding e configuracoes do modo.
+9. Criar página `Producao`.
+10. Conectar calendário, arquivos e tarefas ao novo contexto.
+11. Adicionar notificações e atividades específicas.
+12. Implementar onboarding e configurações do modo.
 13. Criar cobertura de testes para cada perfil.
 
 ---
 
 ## Impacto em testes
 
-## Unitarios
+## Unitários
 
 Adicionar testes para:
 
-- resolucao de navegacao por modo
-- resolucao de modulos habilitados
-- validacoes de Project e ProductionStage
-- notificacoes por modo
+- resolução de navegação por modo
+- resolução de módulos habilitados
+- validações de Project e ProductionStage
+- notificações por modo
 
-## Integracao
+## Integração
 
 Cobrir:
 
-- criacao de workspace com modo
+- criação de workspace com modo
 - troca de modo
-- renderizacao condicional de telas
-- persistencia de configuracoes
+- renderização condicional de telas
+- persistência de configurações
 
 ## E2E
 
-Adicionar cenarios:
+Adicionar cenários:
 
 - fluxo completo de social media
 - fluxo completo de filmmaker
-- workspace hybrid com navegacao correta
-- protecao de permissao por papel
+- workspace hybrid com navegação correta
+- proteção de permissão por papel
 
 ---
 
 ## Riscos principais
 
 1. Misturar demais os conceitos e perder clareza de produto.
-2. Tentar generalizar `Campaign` cedo demais e quebrar o modulo atual.
+2. Tentar generalizar `Campaign` cedo demais e quebrar o módulo atual.
 3. Criar menu grande demais no modo hybrid.
-4. Duplicar componentes sem criterio e aumentar manutencao.
-5. Nao alinhar notificacoes, dashboard e calendario ao perfil do workspace.
+4. Duplicar componentes sem critério e aumentar manutenção.
+5. Não alinhar notificações, dashboard e calendário ao perfil do workspace.
 
 ---
 
-## Decisoes recomendadas
+## Decisões recomendadas
 
-1. Tratar `social_media` como baseline e nao reescrever esse fluxo agora.
+1. Tratar `social_media` como baseline e não reescrever esse fluxo agora.
 2. Criar `filmmaker` como segundo perfil real.
-3. Adiar `hybrid` para depois do filmmaker minimo viavel.
+3. Adiar `hybrid` para depois do filmmaker mínimo viável.
 4. Introduzir `Project` como entidade nova, sem matar `Campaign` na primeira fase.
-5. Centralizar a logica de modo em `settings`, nao em condicionais espalhadas pelo front.
+5. Centralizar a lógica de modo em `settings`, não em condicionais espalhadas pelo front.
 
 ---
 
-## Checklist resumido de implementacao
+## Checklist resumido de implementação
 
 ### Produto
 
 - definir nomes oficiais dos modos
-- definir navegacao por perfil
-- definir quais modulos pertencem a cada modo
+- definir navegação por perfil
+- definir quais módulos pertencem a cada modo
 - definir copy por perfil
 
 ### Frontend
@@ -825,30 +825,30 @@ Adicionar cenarios:
 - menu dinamico
 - dashboard adaptativo
 - novas telas de filmmaker
-- onboarding e configuracoes
+- onboarding e configurações
 
 ### Backend
 
-- migracoes de settings
+- migrações de settings
 - tabelas de projetos
-- RLS e indices
-- mappers e repositorios
+- RLS e índices
+- mappers e repositórios
 
 ### Testes
 
-- unitarios
-- integracao
+- unitários
+- integração
 - E2E por perfil
 
 ---
 
-## Recomendacao final
+## Recomendação final
 
 O caminho de menor risco e maior clareza e:
 
 1. consolidar o sistema atual como `modo Social Media`
 2. introduzir `workspaceMode`
 3. implementar `Filmmaker` com `Projetos` e `Producao`
-4. lancar `Hybrid` apenas depois que os dois fluxos estiverem estaveis
+4. lançar `Hybrid` apenas depois que os dois fluxos estiverem estáveis
 
-Isso preserva o que ja funciona, evita regressao no core atual e permite abrir um novo mercado sem descaracterizar o produto.
+Isso preserva o que já funciona, evita regressão no core atual e permite abrir um novo mercado sem descaracterizar o produto.

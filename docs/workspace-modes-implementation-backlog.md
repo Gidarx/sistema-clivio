@@ -1,8 +1,8 @@
-# Backlog de Implementacao: Social Media + Filmmaker
+# Backlog de Implementação: Social Media + Filmmaker
 
 ## Objetivo
 
-Traduzir o plano de modos de workspace em um backlog pratico, com ordem de execucao, impacto tecnico e criterio de aceite.
+Traduzir o plano de modos de workspace em um backlog prático, com ordem de execução, impacto técnico e critério de aceite.
 
 Este documento parte da arquitetura atual do projeto e organiza o trabalho para expandir o sistema sem quebrar o fluxo existente de social media.
 
@@ -14,15 +14,15 @@ Documento base relacionado:
 
 ## Resultado esperado
 
-Ao final da implementacao, o produto deve:
+Ao final da implementação, o produto deve:
 
 - suportar workspaces com modo `social_media`
 - suportar workspaces com modo `filmmaker`
 - preservar o fluxo atual de social media
-- adaptar navegacao, dashboard, calendario e copy por perfil
+- adaptar navegação, dashboard, calendário e copy por perfil
 - oferecer um primeiro fluxo operacional de filmmaker baseado em `Projetos` e `Producao`
 
-O modo `hybrid` fica previsto, mas nao precisa ser entregue no primeiro ciclo.
+O modo `hybrid` fica previsto, mas não precisa ser entregue no primeiro ciclo.
 
 ---
 
@@ -32,44 +32,44 @@ O modo `hybrid` fica previsto, mas nao precisa ser entregue no primeiro ciclo.
 
 - `workspaceMode` persistido em settings
 - onboarding com escolha de perfil
-- navegacao dinamica por modo
-- dashboard com variacao por perfil
+- navegação dinâmica por modo
+- dashboard com variação por perfil
 - entidade `Project`
-- pagina `Projetos`
-- pagina `Producao`
-- calendario adaptado para filmmaker
-- notificacoes e atividade basicas para filmmaker
-- testes de regressao para social media e testes basicos do novo fluxo filmmaker
+- página `Projetos`
+- página `Producao`
+- calendário adaptado para filmmaker
+- notificações e atividade básicas para filmmaker
+- testes de regressão para social media e testes básicos do novo fluxo filmmaker
 
 ## Fora do escopo do primeiro ciclo
 
 - modo `hybrid` completo
 - versionamento sofisticado de entregas
-- gestao detalhada de equipamentos
-- folha de diaria completa
-- modulo financeiro
+- gestão detalhada de equipamentos
+- folha de diária completa
+- módulo financeiro
 - app mobile
 
 ---
 
-## Mapa de epicos
+## Mapa de épicos
 
-- `EPIC-01` Fundacao de modos de workspace
-- `EPIC-02` Navegacao e IA de interface por perfil
+- `EPIC-01` Fundação de modos de workspace
+- `EPIC-02` Navegação e IA de interface por perfil
 - `EPIC-03` Dashboard adaptativo por modo
-- `EPIC-04` Dominio e persistencia de filmmaker
+- `EPIC-04` Domínio e persistência de filmmaker
 - `EPIC-05` Telas de filmmaker
-- `EPIC-06` Integracao de calendario, tarefas, arquivos e notificacoes
-- `EPIC-07` Onboarding e configuracoes do workspace
+- `EPIC-06` Integração de calendário, tarefas, arquivos e notificações
+- `EPIC-07` Onboarding e configurações do workspace
 - `EPIC-08` Testes, rollout e endurecimento
 
 ---
 
-## EPIC-01 Fundacao de modos de workspace
+## EPIC-01 Fundação de modos de workspace
 
 ### Objetivo
 
-Adicionar a nocao formal de modo do workspace no dominio, settings e persistencia.
+Adicionar a noção formal de modo do workspace no domínio, settings e persistência.
 
 ### Tarefas
 
@@ -85,7 +85,7 @@ Entregas:
 - adicionar `workspaceMode` em `WorkspaceSettings`
 - adicionar `enabledModules` em `WorkspaceSettings`
 
-Criterio de aceite:
+Critério de aceite:
 
 - o front compila com os novos tipos
 - o `WorkspaceSettings` passa a descrever o perfil do workspace
@@ -106,7 +106,7 @@ Entregas:
 - adicionar `enabled_modules_json`
 - mapear ida e volta entre banco, local mock e estado da aplicacao
 
-Criterio de aceite:
+Critério de aceite:
 
 - novos workspaces salvam o modo corretamente
 - leitura do workspace retorna o modo configurado
@@ -121,33 +121,33 @@ Arquivos alvo:
 
 Entregas:
 
-- helper para resolver modulos habilitados por `workspaceMode`
+- helper para resolver módulos habilitados por `workspaceMode`
 - helper para checar visibilidade de rotas e telas
 - helper para labels por perfil
 
-Criterio de aceite:
+Critério de aceite:
 
-- a logica nao fica espalhada em condicionais avulsas
+- a lógica não fica espalhada em condicionais avulsas
 - o sistema consegue responder perguntas como:
-  - este workspace ve `Campanhas`?
-  - este workspace ve `Projetos`?
-  - este calendario e editorial ou de producao?
+  - este workspace vê `Campanhas`?
+  - este workspace vê `Projetos`?
+  - este calendário é editorial ou de produção?
 
-### Dependencias
+### Dependências
 
 - nenhuma
 
 ---
 
-## EPIC-02 Navegacao e IA de interface por perfil
+## EPIC-02 Navegação e IA de interface por perfil
 
 ### Objetivo
 
-Fazer o sistema renderizar menus, rotas e rotulos conforme o perfil do workspace.
+Fazer o sistema renderizar menus, rotas e rótulos conforme o perfil do workspace.
 
 ### Tarefas
 
-#### `TASK-02.01` Criar configuracao central de navegacao
+#### `TASK-02.01` Criar configuração central de navegação
 
 Arquivos alvo:
 
@@ -157,31 +157,31 @@ Arquivos alvo:
 Entregas:
 
 - remover lista fixa de itens do header
-- construir navegacao por `workspaceMode`
-- permitir icones, labels e paths por perfil
+- construir navegação por `workspaceMode`
+- permitir ícones, labels e paths por perfil
 
-Criterio de aceite:
+Critério de aceite:
 
 - `social_media` mostra `Campanhas` e `Conteudos`
 - `filmmaker` mostra `Projetos` e `Producao`
 - `hybrid` pode ser preparado com lista combinada simplificada
 
-#### `TASK-02.02` Proteger rotas por modulo habilitado
+#### `TASK-02.02` Proteger rotas por módulo habilitado
 
 Arquivos alvo:
 
 - `src/App.tsx`
-- possivel helper novo em `src/utils/`
+- possível helper novo em `src/utils/`
 
 Entregas:
 
-- rotas de social media nao aparecem para filmmaker
-- rotas de filmmaker nao aparecem para social media
-- fallback claro para rota nao disponivel
+- rotas de social media não aparecem para filmmaker
+- rotas de filmmaker não aparecem para social media
+- fallback claro para rota não disponivel
 
-Criterio de aceite:
+Critério de aceite:
 
-- o usuario nao acessa modulo desligado via URL direta
+- o usuário não acessa módulo desligado via URL direta
 
 #### `TASK-02.03` Ajustar labels globais por perfil
 
@@ -196,11 +196,11 @@ Entregas:
 - abstrair labels que mudam de acordo com o perfil
 - evitar hardcode de nomenclatura de social media em telas compartilhadas
 
-Criterio de aceite:
+Critério de aceite:
 
 - telas compartilhadas usam a terminologia correta do modo ativo
 
-### Dependencias
+### Dependências
 
 - `EPIC-01`
 
@@ -210,7 +210,7 @@ Criterio de aceite:
 
 ### Objetivo
 
-Trocar o dashboard unico por uma estrutura orientada ao tipo de operacao do workspace.
+Trocar o dashboard único por uma estrutura orientada ao tipo de operação do workspace.
 
 ### Tarefas
 
@@ -226,48 +226,48 @@ Arquivos alvo:
 Entregas:
 
 - extrair o dashboard atual de social media
-- criar dashboard especifico para filmmaker
+- criar dashboard específico para filmmaker
 - deixar `Dashboard.tsx` como roteador de modo
 
-Criterio de aceite:
+Critério de aceite:
 
 - social media continua com sua leitura atual
-- filmmaker recebe indicadores coerentes com producao audiovisual
+- filmmaker recebe indicadores coerentes com produção audiovisual
 
-#### `TASK-03.02` Definir metricas de filmmaker
+#### `TASK-03.02` Definir métricas de filmmaker
 
 Arquivos alvo:
 
 - `src/utils/workspace.ts`
-- possivel novo arquivo em `src/domain/`
+- possível novo arquivo em `src/domain/`
 
 Entregas:
 
-- metricas de projetos ativos
+- métricas de projetos ativos
 - etapas atrasadas
-- gravacoes da semana
+- gravações da semana
 - entregas pendentes
 
-Criterio de aceite:
+Critério de aceite:
 
-- dashboard filmmaker nao depende de campos de conteudo/publicacao
+- dashboard filmmaker não depende de campos de conteúdo/publicação
 
-### Dependencias
+### Dependências
 
 - `EPIC-01`
 - `EPIC-04`
 
 ---
 
-## EPIC-04 Dominio e persistencia de filmmaker
+## EPIC-04 Domínio e persistência de filmmaker
 
 ### Objetivo
 
 Adicionar o novo modelo de dados de filmmaker sem quebrar `Campaign` e `Content`.
 
-### Estrategia
+### Estratégia
 
-Criar `Project` como entidade nova e separada do modulo atual de `Campaign`.
+Criar `Project` como entidade nova e separada do módulo atual de `Campaign`.
 
 ### Tarefas
 
@@ -285,7 +285,7 @@ Entregas:
 - criar `ProductionStageStatus`
 - criar `ProjectDeliverable` se entrar no primeiro ciclo
 
-Criterio de aceite:
+Critério de aceite:
 
 - tipos cobrem minimamente o fluxo filmmaker
 
@@ -301,33 +301,33 @@ Entregas:
 - tabela `projects`
 - tabela `project_stages`
 - opcionalmente `project_deliverables`
-- indices por workspace, status, cliente e datas
-- policies de leitura e escrita seguindo o padrao ja usado no workspace
+- índices por workspace, status, cliente e datas
+- policies de leitura e escrita seguindo o padrão já usado no workspace
 
-Criterio de aceite:
+Critério de aceite:
 
 - `viewer` continua somente leitura
-- papeis autorizados conseguem CRUD nas entidades novas
+- papéis autorizados conseguem CRUD nas entidades novas
 
-#### `TASK-04.03` Criar mappers e servicos
+#### `TASK-04.03` Criar mappers e serviços
 
 Arquivos alvo:
 
 - `src/data/supabase/workspaceMappers.ts`
 - `src/data/supabase/workspaceService.ts`
 - `src/data/workspaceRepository.ts`
-- possiveis testes em `src/data/*.test.ts`
+- possíveis testes em `src/data/*.test.ts`
 
 Entregas:
 
 - suporte a carregar e persistir projetos e etapas
 - suporte a mock/local mode
 
-Criterio de aceite:
+Critério de aceite:
 
 - os dados aparecem corretamente tanto em ambiente Supabase quanto em fallback local
 
-#### `TASK-04.04` Adicionar mutacoes e validacoes de dominio
+#### `TASK-04.04` Adicionar mutacoes e validações de domínio
 
 Arquivos alvo:
 
@@ -338,13 +338,13 @@ Entregas:
 
 - criar, editar, arquivar projeto
 - criar, editar, mover etapa
-- validacoes de datas, cliente e campos obrigatorios
+- validações de datas, cliente e campos obrigatorios
 
-Criterio de aceite:
+Critério de aceite:
 
-- regras invalidas sao bloqueadas antes da persistencia
+- regras invalidas sao bloqueadas antes da persistência
 
-### Dependencias
+### Dependências
 
 - `EPIC-01`
 
@@ -358,20 +358,20 @@ Entregar o primeiro conjunto de telas reais do perfil filmmaker.
 
 ### Tarefas
 
-#### `TASK-05.01` Criar pagina `Projetos`
+#### `TASK-05.01` Criar página `Projetos`
 
 Arquivos alvo:
 
 - novo arquivo: `src/pages/Projetos.tsx`
-- novo formulario: `src/components/forms/ProjectForm.tsx`
+- novo formulário: `src/components/forms/ProjectForm.tsx`
 
 Entregas:
 
 - listagem de projetos
-- filtros por cliente, status, periodo e responsavel
-- criacao e edicao de projeto
+- filtros por cliente, status, período e responsável
+- criação e edição de projeto
 
-Criterio de aceite:
+Critério de aceite:
 
 - um workspace filmmaker consegue abrir, criar e editar projetos
 
@@ -384,32 +384,32 @@ Arquivos alvo:
 Entregas:
 
 - abas:
-  - visao geral
-  - pre-producao
-  - gravacao
-  - pos-producao
+  - visão geral
+  - pré-produção
+  - gravação
+  - pós-produção
   - arquivos
 
-Criterio de aceite:
+Critério de aceite:
 
-- o usuario consegue navegar pelo projeto sem sair para varias telas soltas
+- o usuário consegue navegar pelo projeto sem sair para várias telas soltas
 
-#### `TASK-05.03` Criar pagina `Producao`
+#### `TASK-05.03` Criar página `Producao`
 
 Arquivos alvo:
 
 - novo arquivo: `src/pages/Producao.tsx`
-- novo formulario: `src/components/forms/ProductionStageForm.tsx`
+- novo formulário: `src/components/forms/ProductionStageForm.tsx`
 
 Entregas:
 
-- visao operacional por etapas
+- visão operacional por etapas
 - colunas ou filas por fase
 - atualizacao de status de etapa
 
-Criterio de aceite:
+Critério de aceite:
 
-- o time consegue acompanhar gargalos de producao em uma tela dedicada
+- o time consegue acompanhar gargalos de produção em uma tela dedicada
 
 #### `TASK-05.04` Registrar rotas novas
 
@@ -423,26 +423,26 @@ Entregas:
 - novas rotas `/producao`
 - comportamento condicionado ao modo de workspace
 
-Criterio de aceite:
+Critério de aceite:
 
 - filmmaker acessa as telas novas pelo header e por URL
 
-### Dependencias
+### Dependências
 
 - `EPIC-02`
 - `EPIC-04`
 
 ---
 
-## EPIC-06 Integracao de calendario, tarefas, arquivos e notificacoes
+## EPIC-06 Integração de calendário, tarefas, arquivos e notificações
 
 ### Objetivo
 
-Conectar o novo dominio filmmaker aos modulos compartilhados.
+Conectar o novo domínio filmmaker aos módulos compartilhados.
 
 ### Tarefas
 
-#### `TASK-06.01` Adaptar calendario por modo
+#### `TASK-06.01` Adaptar calendário por modo
 
 Arquivos alvo:
 
@@ -453,11 +453,11 @@ Arquivos alvo:
 Entregas:
 
 - no modo social: foco editorial
-- no modo filmmaker: foco em gravacoes, aprovacoes e entregas
+- no modo filmmaker: foco em gravações, aprovações e entregas
 
-Criterio de aceite:
+Critério de aceite:
 
-- o calendario mostra eventos coerentes com o perfil do workspace
+- o calendário mostra eventos coerentes com o perfil do workspace
 
 #### `TASK-06.02` Integrar tarefas a `Project`
 
@@ -473,9 +473,9 @@ Entregas:
 - permitir tarefas relacionadas a projeto
 - filtros por projeto no modo filmmaker
 
-Criterio de aceite:
+Critério de aceite:
 
-- tarefas podem apontar para projeto sem quebrar conteudos e campanhas atuais
+- tarefas podem apontar para projeto sem quebrar conteúdos e campanhas atuais
 
 #### `TASK-06.03` Integrar arquivos a `Project`
 
@@ -491,11 +491,11 @@ Entregas:
 - permitir anexos e links em projetos
 - filtros por projeto
 
-Criterio de aceite:
+Critério de aceite:
 
 - arquivos de projeto aparecem no lugar correto
 
-#### `TASK-06.04` Integrar atividades e notificacoes
+#### `TASK-06.04` Integrar atividades e notificações
 
 Arquivos alvo:
 
@@ -511,24 +511,24 @@ Entregas:
   - project_updated
   - stage_updated
   - deliverable_ready
-- novas notificacoes:
-  - gravacao proxima
+- novas notificações:
+  - gravação próxima
   - etapa atrasada
   - entrega pendente
-  - aprovacao pendente
+  - aprovação pendente
 
-Criterio de aceite:
+Critério de aceite:
 
-- o sino de notificacoes reflete eventos de filmmaker
+- o sino de notificações reflete eventos de filmmaker
 
-### Dependencias
+### Dependências
 
 - `EPIC-04`
 - `EPIC-05`
 
 ---
 
-## EPIC-07 Onboarding e configuracoes do workspace
+## EPIC-07 Onboarding e configurações do workspace
 
 ### Objetivo
 
@@ -536,7 +536,7 @@ Permitir escolher e alterar o perfil do workspace de maneira segura.
 
 ### Tarefas
 
-#### `TASK-07.01` Adicionar escolha de modo na criacao de workspace
+#### `TASK-07.01` Adicionar escolha de modo na criação de workspace
 
 Arquivos alvo:
 
@@ -546,14 +546,14 @@ Arquivos alvo:
 
 Entregas:
 
-- criacao de workspace com seletor de perfil
-- valor padrao `social_media` para preservar o comportamento atual
+- criação de workspace com seletor de perfil
+- valor padrão `social_media` para preservar o comportamento atual
 
-Criterio de aceite:
+Critério de aceite:
 
 - novos workspaces saem configurados com o modo certo
 
-#### `TASK-07.02` Adicionar secao `Modo do workspace`
+#### `TASK-07.02` Adicionar seção `Modo do workspace`
 
 Arquivos alvo:
 
@@ -563,15 +563,15 @@ Entregas:
 
 - visualizar modo atual
 - editar modo
-- mostrar modulos habilitados
-- pedir confirmacao para mudanca de perfil
+- mostrar módulos habilitados
+- pedir confirmação para mudança de perfil
 
-Criterio de aceite:
+Critério de aceite:
 
-- troca de modo nao apaga dados
-- troca de modo atualiza navegacao e dashboard
+- troca de modo não apaga dados
+- troca de modo atualiza navegação e dashboard
 
-#### `TASK-07.03` Customizacao de modulos
+#### `TASK-07.03` Customização de módulos
 
 Arquivos alvo:
 
@@ -580,14 +580,14 @@ Arquivos alvo:
 
 Entregas:
 
-- habilitar/desabilitar modulos visiveis
-- travar desativacoes invalidas quando houver dependencia forte
+- habilitar/desabilitar módulos visíveis
+- travar desativações invalidas quando houver dependência forte
 
-Criterio de aceite:
+Critério de aceite:
 
-- configuracoes do workspace controlam a experiencia sem corromper dados
+- configurações do workspace controlam a experiência sem corromper dados
 
-### Dependencias
+### Dependências
 
 - `EPIC-01`
 - `EPIC-02`
@@ -598,11 +598,11 @@ Criterio de aceite:
 
 ### Objetivo
 
-Garantir que a expansao nao cause regressao no produto atual.
+Garantir que a expansão não cause regressão no produto atual.
 
 ### Tarefas
 
-#### `TASK-08.01` Cobertura unitaria
+#### `TASK-08.01` Cobertura unitária
 
 Arquivos alvo:
 
@@ -610,13 +610,13 @@ Arquivos alvo:
 - `src/data/*.test.ts`
 - `src/utils/*.test.ts`
 
-Cobertura minima:
+Cobertura mínima:
 
-- resolucao de modo do workspace
-- feature flags de navegacao
-- validacoes de projeto
-- serializacao dos novos settings
-- notificacoes por modo
+- resolução de modo do workspace
+- feature flags de navegação
+- validações de projeto
+- serialização dos novos settings
+- notificações por modo
 
 #### `TASK-08.02` Cobertura E2E social media
 
@@ -628,11 +628,11 @@ Entregas:
 
 - garantir que o fluxo atual segue funcional em `social_media`
 
-Fluxos minimos:
+Fluxos mínimos:
 
 - abrir dashboard
-- navegar em clientes, campanhas, conteudos
-- criar ou editar item basico
+- navegar em clientes, campanhas, conteúdos
+- criar ou editar item básico
 
 #### `TASK-08.03` Cobertura E2E filmmaker
 
@@ -645,26 +645,26 @@ Entregas:
 - criar workspace filmmaker
 - abrir `Projetos`
 - criar projeto
-- mover etapa de producao
-- verificar calendario ou notificacao basica
+- mover etapa de produção
+- verificar calendário ou notificação básica
 
 #### `TASK-08.04` Rollout gradual
 
 Entregas:
 
 - liberar primeiro apenas o modo `social_media` com a nova arquitetura
-- liberar `filmmaker` atras de configuracao ou workspace novo
-- monitorar erros e regressao antes de abrir para todos
+- liberar `filmmaker` atrás de configuração ou workspace novo
+- monitorar erros e regressão antes de abrir para todos
 
-### Dependencias
+### Dependências
 
-- todos os epicos anteriores
+- todos os épicos anteriores
 
 ---
 
 ## Sequenciamento recomendado
 
-## Fase A - Fundacao
+## Fase A - Fundação
 
 - `EPIC-01`
 - `EPIC-02`
@@ -673,24 +673,24 @@ Entregas:
 Meta:
 
 - sistema entende `workspaceMode`
-- navegacao e configuracao reagem a isso
+- navegação e configuração reagem a isso
 
-## Fase B - Dominio filmmaker
+## Fase B - Domínio filmmaker
 
 - `EPIC-04`
 
 Meta:
 
-- banco e repositorios suportam `Project`
+- banco e repositórios suportam `Project`
 
-## Fase C - UI filmmaker minima
+## Fase C - UI filmmaker mínima
 
 - `EPIC-05`
 - `EPIC-06` parcial
 
 Meta:
 
-- filmmaker ja consegue usar o sistema
+- filmmaker já consegue usar o sistema
 
 ## Fase D - Endurecimento
 
@@ -700,7 +700,7 @@ Meta:
 
 Meta:
 
-- experiencia refinada, com testes e observabilidade
+- experiência refinada, com testes e observabilidade
 
 ---
 
@@ -726,7 +726,7 @@ Meta:
 - `src/data/supabase/workspaceService.ts`
 - `src/data/supabase/workspaceMappers.ts`
 
-## Novos arquivos provaveis
+## Novos arquivos prováveis
 
 - `src/config/workspaceNavigation.ts`
 - `src/utils/workspaceMode.ts`
@@ -750,61 +750,61 @@ Meta:
 
 ---
 
-## Criterios de pronto para o primeiro release filmmaker
+## Critérios de pronto para o primeiro release filmmaker
 
 - workspace pode ser criado como `filmmaker`
-- header mostra navegacao correta
-- `Projetos` funciona com CRUD basico
+- header mostra navegação correta
+- `Projetos` funciona com CRUD básico
 - `Producao` funciona com etapas e status
-- calendario mostra eventos relevantes de filmmaker
+- calendário mostra eventos relevantes de filmmaker
 - tarefas e arquivos podem ser ligados a projetos
-- notificacoes basicas do fluxo filmmaker aparecem
+- notificações básicas do fluxo filmmaker aparecem
 - o fluxo atual de social media continua funcionando
-- build, lint, unitarios e E2E principais passam
+- build, lint, unitários e E2E principais passam
 
 ---
 
-## Riscos de implementacao
+## Riscos de implementação
 
 ### Risco 1
 
-Generalizar cedo demais o dominio e travar a entrega.
+Generalizar cedo demais o domínio e travar a entrega.
 
-Mitigacao:
+Mitigação:
 
 - manter `Campaign` intacto no primeiro ciclo
-- introduzir `Project` como dominio paralelo
+- introduzir `Project` como domínio paralelo
 
 ### Risco 2
 
-Espalhar condicionais de `workspaceMode` em varias telas.
+Espalhar condicionais de `workspaceMode` em várias telas.
 
-Mitigacao:
+Mitigação:
 
 - centralizar em helpers e configs
 
 ### Risco 3
 
-Quebrar o fluxo atual de social media durante a expansao.
+Quebrar o fluxo atual de social media durante a expansão.
 
-Mitigacao:
+Mitigação:
 
-- manter `social_media` como padrao
-- cobrir regressao com E2E
+- manter `social_media` como padrão
+- cobrir regressão com E2E
 
 ### Risco 4
 
 Criar uma UX confusa no modo hybrid.
 
-Mitigacao:
+Mitigação:
 
 - adiar o hybrid completo ate o filmmaker estar estabilizado
 
 ---
 
-## Recomendacao operacional
+## Recomendação operacional
 
-Se a equipe for pequena, a melhor divisao pratica e:
+Se a equipe for pequena, a melhor divisão prática é:
 
 ### Sprint 1
 
@@ -829,14 +829,14 @@ Se a equipe for pequena, a melhor divisao pratica e:
 
 ---
 
-## Proximo documento recomendado
+## Próximo documento recomendado
 
-Depois deste backlog, o proximo artefato util e uma especificacao tecnica com:
+Depois deste backlog, o próximo artefato útil e uma especificação técnica com:
 
 - schema exato das novas tabelas
 - tipos TypeScript finais
 - fluxos de tela
-- migracoes SQL
-- contratos do repositorio
+- migrações SQL
+- contratos do repositório
 
-Esse deve ser o documento que guia a implementacao de codigo.
+Esse deve ser o documento que guia a implementação de código.

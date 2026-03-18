@@ -435,7 +435,7 @@ export default function Producao() {
                 <div>
                   <p className="text-sm font-semibold text-[var(--color-ink)]">Projetos em fluxo</p>
                   <p className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">
-                    Ajuste o recorte do pipeline sem sair da operacao.
+                    Ajuste o recorte do pipeline sem sair da operação.
                   </p>
                 </div>
                 <FolderKanban className="h-5 w-5 text-[var(--color-text-muted)]" />
