@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Cloud,
   LoaderCircle,
   RefreshCw,
 } from 'lucide-react';
@@ -56,12 +55,14 @@ type Coordinates = {
   latitude: number;
   longitude: number;
   label: string;
+  source: 'geolocation' | 'fallback';
 };
 
 const FALLBACK_LOCATION: Coordinates = {
   label: 'Sao Paulo',
   latitude: -23.5505,
   longitude: -46.6333,
+  source: 'fallback',
 };
 
 
@@ -232,11 +233,12 @@ function getCoordinates() {
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
           label: 'Clima local',
+          source: 'geolocation',
         }),
       () => resolve(FALLBACK_LOCATION),
       {
-        enableHighAccuracy: true,
-        timeout: 5000,
+        enableHighAccuracy: false,
+        timeout: 10000,
         maximumAge: WEATHER_CACHE_REFRESH_MS,
       },
     );
@@ -274,6 +276,7 @@ async function fetchWeatherSnapshot(coordinates: Coordinates, signal: AbortSigna
     humidity: Math.round(data.current.relative_humidity_2m ?? 0),
     windSpeed: Math.round(data.current.wind_speed_10m ?? 0),
     label: coordinates.label,
+    locationSource: coordinates.source,
     weatherCode: data.current.weather_code,
     isDay: Boolean(data.current.is_day),
     updatedAt: new Date().toISOString(),
@@ -292,8 +295,13 @@ export function HeaderWeatherCard() {
 
   async function loadWeather(force = false) {
     const cachedSnapshot = readWeatherSnapshot();
+    const canReuseFreshSnapshot = Boolean(
+      cachedSnapshot &&
+      isWeatherSnapshotFresh(cachedSnapshot) &&
+      cachedSnapshot.locationSource === 'geolocation',
+    );
 
-    if (!force && cachedSnapshot && isWeatherSnapshotFresh(cachedSnapshot)) {
+    if (!force && canReuseFreshSnapshot) {
       setWeather(buildReadyWeather(cachedSnapshot));
       setIsRefreshing(false);
       return;

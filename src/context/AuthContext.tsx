@@ -1,6 +1,6 @@
 import React, { createContext, startTransition, useContext, useEffect, useMemo, useState } from 'react';
 import { AuthChangeEvent, Session, User as SupabaseAuthUser } from '@supabase/supabase-js';
-import { getPasswordRecoveryRedirectUrl, isRecoverySearch } from './authHelpers';
+import { getEmailConfirmationRedirectUrl, getPasswordRecoveryRedirectUrl, isRecoverySearch } from './authHelpers';
 import { getSupabaseBrowserClient, isSupabaseConfigured } from '../lib/supabase';
 import { User } from '../types';
 import { clearOperationalBrowserStateFromWindow } from '../utils/operationalStorage';
@@ -236,10 +236,12 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
 
     setAuthError(null);
     const client = getSupabaseBrowserClient();
+    const emailRedirectTo = typeof window !== 'undefined' ? getEmailConfirmationRedirectUrl(window.location.origin) : undefined;
     const { data, error } = await client.auth.signUp({
       email,
       password,
       options: {
+        emailRedirectTo,
         data: {
           full_name: name,
           role: 'manager',

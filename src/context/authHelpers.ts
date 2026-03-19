@@ -6,3 +6,7 @@ export function isRecoverySearch(search: string) {
 export function getPasswordRecoveryRedirectUrl(origin: string) {
   return `${origin.replace(/\/$/, '')}/auth?mode=recovery`;
 }
+
+export function getEmailConfirmationRedirectUrl(origin: string) {
+  return `${origin.replace(/\/$/, '')}/auth/confirmar-email`;
+}

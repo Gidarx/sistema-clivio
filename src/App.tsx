@@ -8,6 +8,7 @@ import { WorkspaceModule } from "./types";
 import { isWorkspaceModuleEnabled } from "./utils/workspaceMode";
 
 const AuthPage = lazy(() => import("./pages/Auth"));
+const EmailConfirmationPage = lazy(() => import("./pages/EmailConfirmation"));
 const Landing = lazy(() => import("./pages/Landing"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Clientes = lazy(() => import("./pages/Clientes"));
@@ -79,6 +80,20 @@ function AuthRoute() {
   );
 }
 
+function EmailConfirmationRoute() {
+  const { isEnabled } = useAuthContext();
+
+  if (!isEnabled) {
+    return <Navigate to="/app" replace />;
+  }
+
+  return (
+    <Suspense fallback={<LoadingScreen />}>
+      <EmailConfirmationPage />
+    </Suspense>
+  );
+}
+
 function RootRoute() {
   const { isEnabled, isLoading, isRecoveryMode, profile } = useAuthContext();
 
@@ -130,6 +145,7 @@ export default function App() {
             {workspaceRoutes}
           </Route>
           <Route path="/auth" element={<AuthRoute />} />
+          <Route path="/auth/confirmar-email" element={<EmailConfirmationRoute />} />
           <Route path="/app" element={<ProtectedWorkspace />}>
             {workspaceRoutes}
           </Route>

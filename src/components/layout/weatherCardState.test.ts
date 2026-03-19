@@ -31,6 +31,7 @@ const snapshot: WeatherSnapshot = {
   humidity: 60,
   windSpeed: 11,
   label: 'Clima local',
+  locationSource: 'geolocation',
   weatherCode: 1,
   isDay: true,
   updatedAt: '2026-03-16T12:00:00.000Z',

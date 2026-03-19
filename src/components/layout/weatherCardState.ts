@@ -4,6 +4,7 @@ export type WeatherSnapshot = {
   humidity: number;
   windSpeed: number;
   label: string;
+  locationSource: 'geolocation' | 'fallback';
   weatherCode: number;
   isDay: boolean;
   updatedAt: string;
@@ -40,6 +41,7 @@ function isWeatherSnapshot(value: unknown): value is WeatherSnapshot {
     Number.isFinite(snapshot.windSpeed) &&
     typeof snapshot.label === 'string' &&
     snapshot.label.length > 0 &&
+    (snapshot.locationSource === 'geolocation' || snapshot.locationSource === 'fallback') &&
     typeof snapshot.weatherCode === 'number' &&
     Number.isFinite(snapshot.weatherCode) &&
     typeof snapshot.isDay === 'boolean' &&
@@ -61,7 +63,10 @@ export function readWeatherSnapshot(storage: StorageLike | null = getDefaultStor
     if (!raw) return null;
 
     const parsed = JSON.parse(raw) as unknown;
-    if (!isWeatherSnapshot(parsed)) return null;
+    if (!isWeatherSnapshot(parsed)) {
+      storage.removeItem?.(WEATHER_CACHE_KEY);
+      return null;
+    }
 
     const updatedAt = Date.parse(parsed.updatedAt);
     if (!Number.isFinite(updatedAt) || now - updatedAt > WEATHER_CACHE_MAX_AGE_MS) {
