@@ -4,6 +4,7 @@ import {
   createDefaultWorkspaceSettings,
   normalizeWorkspaceState,
 } from '../workspaceRepository';
+import { DEFAULT_WORKSPACE_MODE } from '../../utils/workspaceMode';
 import {
   Activity,
   Campaign,
@@ -254,6 +255,7 @@ export async function ensureWorkspaceAccess(
   if (!memberships.length) {
     const { error } = await client.rpc('bootstrap_workspace', {
       requested_name: `${currentUser.name} Workspace`,
+      requested_mode: DEFAULT_WORKSPACE_MODE,
     });
     if (error) {
       throw new Error(`Supabase bootstrap workspace: ${error.message}`);
