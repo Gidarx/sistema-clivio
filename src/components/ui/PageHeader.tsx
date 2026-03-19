@@ -12,7 +12,7 @@ export function PageHeader({ title, description, action }: PageHeaderProps) {
       <div className="space-y-2">
         <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[var(--color-text-muted)]">Operação</p>
         <div>
-          <h1 className="text-4xl font-light tracking-tight text-[var(--color-ink)]">{title}</h1>
+          <h1 className="text-3xl md:text-4xl font-light tracking-tight text-[var(--color-ink)]">{title}</h1>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--color-text-muted)]">{description}</p>
         </div>
       </div>

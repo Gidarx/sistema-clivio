@@ -72,7 +72,7 @@ export function LandingHeroAlt() {
 
         <div className="relative mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-end">
           <div className="max-w-4xl">
-            <h1 className="text-5xl font-semibold tracking-[-0.07em] text-[var(--color-ink)] sm:text-6xl xl:text-7xl">
+            <h1 className="text-4xl sm:text-5xl font-semibold tracking-[-0.07em] text-[var(--color-ink)] xl:text-7xl">
               Centralize a operação criativa
                     <span className="block bg-[linear-gradient(90deg,#6c7f97_0%,#8ba4c7_52%,#b58d83_100%)] bg-clip-text text-transparent">
                       sem quebrar o fluxo do time
@@ -123,7 +123,7 @@ export function LandingHeroAlt() {
                 <span className="h-3 w-3 rounded-full bg-[#ffbd2e] border border-[#ffbd2e]/50" />
                 <span className="h-3 w-3 rounded-full bg-[#27c93f] border border-[#27c93f]/50" />
               </div>
-              <div className="flex w-[280px] sm:w-[350px] items-center justify-center rounded-full border border-[var(--color-border-soft)] bg-[var(--color-surface-soft)] px-3 py-1.5 text-[11px] font-semibold text-[var(--color-text-muted)] shadow-sm">
+              <div className="flex w-full sm:w-[280px] md:w-[350px] max-w-[60%] truncate items-center justify-center rounded-full border border-[var(--color-border-soft)] bg-[var(--color-surface-soft)] px-3 py-1.5 text-[11px] font-semibold text-[var(--color-text-muted)] shadow-sm">
                 <ShieldCheck className="mr-1.5 h-3.5 w-3.5 text-[var(--color-success-ink)]" /> workspace.clivio.com
               </div>
               <div className="flex items-center gap-2">

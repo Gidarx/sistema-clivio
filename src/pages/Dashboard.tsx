@@ -364,7 +364,7 @@ function FilmmakerDashboard({ state, currentUser, currentDisplayName, currentDis
         <div className="flex-1 space-y-6">
           <div>
             <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--color-text-muted)]">Modo filmmaker</p>
-            <h1 className="text-5xl font-light tracking-tight">
+            <h1 className="text-4xl md:text-5xl font-light tracking-tight">
               Bem-vindo, <span className="font-normal">{currentDisplayName.split(' ')[0]}</span>
             </h1>
           </div>
@@ -400,32 +400,32 @@ function FilmmakerDashboard({ state, currentUser, currentDisplayName, currentDis
           </div>
         </div>
 
-        <div className="flex items-center gap-8 xl:pt-[5.75rem]">
-          <div className="flex items-center gap-3">
-            <div className="rounded-full bg-white/40 p-2">
+        <div className="flex flex-wrap items-center justify-between sm:justify-start gap-4 sm:gap-8 xl:pt-[5.75rem]">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <div className="hidden sm:block rounded-full bg-white/40 p-2">
               <Users className="h-5 w-5 text-[var(--color-text-muted)]" />
             </div>
             <div>
-              <div className="text-5xl font-light leading-none">{activeClients}</div>
-              <div className="mt-1 text-sm font-medium text-[var(--color-text-muted)]">Clientes Ativos</div>
+              <div className="text-3xl sm:text-4xl md:text-5xl font-light leading-none">{activeClients}</div>
+              <div className="mt-1 text-xs sm:text-sm font-medium text-[var(--color-text-muted)]">Clientes Ativos</div>
             </div>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="rounded-full bg-white/40 p-2">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <div className="hidden sm:block rounded-full bg-white/40 p-2">
               <Clapperboard className="h-5 w-5 text-[var(--color-text-muted)]" />
             </div>
             <div>
-              <div className="text-5xl font-light leading-none">{productionProjects.length}</div>
-              <div className="mt-1 text-sm font-medium text-[var(--color-text-muted)]">Em Produção</div>
+              <div className="text-3xl sm:text-4xl md:text-5xl font-light leading-none">{productionProjects.length}</div>
+              <div className="mt-1 text-xs sm:text-sm font-medium text-[var(--color-text-muted)]">Em Produção</div>
             </div>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="rounded-full bg-white/40 p-2">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <div className="hidden sm:block rounded-full bg-white/40 p-2">
               <Clock className="h-5 w-5 text-red-500" />
             </div>
             <div>
-              <div className="text-5xl font-light leading-none text-red-500">{criticalProjectIds.size}</div>
-              <div className="mt-1 text-sm font-medium text-[var(--color-text-muted)]">Alertas</div>
+              <div className="text-3xl sm:text-4xl md:text-5xl font-light leading-none text-red-500">{criticalProjectIds.size}</div>
+              <div className="mt-1 text-xs sm:text-sm font-medium text-[var(--color-text-muted)]">Alertas</div>
             </div>
           </div>
         </div>
@@ -511,8 +511,8 @@ function FilmmakerDashboard({ state, currentUser, currentDisplayName, currentDis
                 </div>
 
                 <div className="mb-8 flex items-end gap-3">
-                  <div className="text-5xl font-light">{visibleProjects.length}</div>
-                  <div className="pb-1 text-sm font-medium leading-tight text-[var(--color-text-muted)]">
+                  <div className="text-4xl md:text-5xl font-light">{visibleProjects.length}</div>
+                  <div className="pb-1 text-xs sm:text-sm font-medium leading-tight text-[var(--color-text-muted)]">
                     Projetos
                     <br />
                     ativos e entregues
@@ -520,11 +520,11 @@ function FilmmakerDashboard({ state, currentUser, currentDisplayName, currentDis
                 </div>
               </div>
 
-              <div className="relative mt-auto flex h-36 items-end justify-between px-1">
+              <div className="relative mt-auto flex h-40 items-end justify-between sm:justify-around gap-4 px-1 overflow-x-auto pb-4 snap-x scroll-smooth [&::-webkit-scrollbar]:hidden">
                 {projectStatusMetrics.map((item) => {
                   const height = `${Math.max((item.value / Math.max(visibleProjects.length, 1)) * 100, item.value ? 14 : 0)}%`;
                   return (
-                    <div key={item.status} className="group relative flex h-full w-10 cursor-pointer flex-col items-center justify-end">
+                    <div key={item.status} className="group relative flex h-full w-12 sm:w-14 shrink-0 cursor-pointer flex-col items-center justify-end">
                       <div className="absolute -top-6 rounded-md border border-[var(--dashboard-panel-soft-border)] bg-white px-2 py-0.5 text-xs font-semibold text-[var(--color-ink)] opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
                         {item.value}
                       </div>
@@ -534,8 +534,8 @@ function FilmmakerDashboard({ state, currentUser, currentDisplayName, currentDis
                           style={{ height }}
                         />
                       </div>
-                      <div className={`text-center text-[11px] font-medium leading-tight ${dashboardProjectStatusLabelClassByStatus[item.status]}`}>
-                        {PROJECT_STATUS_LABELS[item.status]}
+                      <div className={`mt-2 text-center text-[10px] sm:text-[11px] leading-tight flex-1 flex items-end ${dashboardProjectStatusLabelClassByStatus[item.status]}`}>
+                        <span className="line-clamp-2">{PROJECT_STATUS_LABELS[item.status]}</span>
                       </div>
                     </div>
                   );
@@ -904,7 +904,7 @@ function SocialMediaDashboard({ state, currentUser, currentDisplayName, currentD
     <>
       <section className="flex flex-col gap-8 pt-4 xl:flex-row xl:items-start xl:justify-between">
         <div className="flex-1 space-y-6">
-          <h1 className="text-5xl font-light tracking-tight">
+          <h1 className="text-4xl md:text-5xl font-light tracking-tight">
             Bem-vindo, <span className="font-normal">{currentDisplayName.split(' ')[0]}</span>
           </h1>
 
@@ -966,32 +966,32 @@ function SocialMediaDashboard({ state, currentUser, currentDisplayName, currentD
           </div>
         </div>
 
-        <div className="flex items-center gap-8 xl:pt-[5.75rem]">
-          <div className="flex items-center gap-3">
-            <div className="rounded-full bg-white/40 p-2">
+        <div className="flex flex-wrap items-center justify-between sm:justify-start gap-4 sm:gap-8 xl:pt-[5.75rem]">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <div className="hidden sm:block rounded-full bg-white/40 p-2">
               <Users className="h-5 w-5 text-[var(--color-text-muted)]" />
             </div>
             <div>
-              <div className="text-5xl font-light leading-none">{summary.activeClients}</div>
-              <div className="mt-1 text-sm font-medium text-[var(--color-text-muted)]">Clientes Ativos</div>
+              <div className="text-3xl sm:text-4xl md:text-5xl font-light leading-none">{summary.activeClients}</div>
+              <div className="mt-1 text-xs sm:text-sm font-medium text-[var(--color-text-muted)]">Clientes Ativos</div>
             </div>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="rounded-full bg-white/40 p-2">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <div className="hidden sm:block rounded-full bg-white/40 p-2">
               <Play className="h-5 w-5 text-[var(--color-text-muted)]" />
             </div>
             <div>
-              <div className="text-5xl font-light leading-none">{summary.contentsInProgress}</div>
-              <div className="mt-1 text-sm font-medium text-[var(--color-text-muted)]">Em Andamento</div>
+              <div className="text-3xl sm:text-4xl md:text-5xl font-light leading-none">{summary.contentsInProgress}</div>
+              <div className="mt-1 text-xs sm:text-sm font-medium text-[var(--color-text-muted)]">Em Andamento</div>
             </div>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="rounded-full bg-white/40 p-2">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <div className="hidden sm:block rounded-full bg-white/40 p-2">
               <Clock className="h-5 w-5 text-red-500" />
             </div>
             <div>
-              <div className="text-5xl font-light leading-none text-red-500">{summary.lateContents}</div>
-              <div className="mt-1 text-sm font-medium text-[var(--color-text-muted)]">Atrasados</div>
+              <div className="text-3xl sm:text-4xl md:text-5xl font-light leading-none text-red-500">{summary.lateContents}</div>
+              <div className="mt-1 text-xs sm:text-sm font-medium text-[var(--color-text-muted)]">Atrasados</div>
             </div>
           </div>
         </div>
@@ -1067,8 +1067,8 @@ function SocialMediaDashboard({ state, currentUser, currentDisplayName, currentD
                 </div>
 
                 <div className="mb-8 flex items-end gap-3">
-                  <div className="text-5xl font-light">{activeContents.length}</div>
-                  <div className="pb-1 text-sm font-medium leading-tight text-[var(--color-text-muted)]">
+                  <div className="text-4xl md:text-5xl font-light">{activeContents.length}</div>
+                  <div className="pb-1 text-xs sm:text-sm font-medium leading-tight text-[var(--color-text-muted)]">
                     Este mês
                     <br />
                     (Total)
@@ -1076,11 +1076,11 @@ function SocialMediaDashboard({ state, currentUser, currentDisplayName, currentD
                 </div>
               </div>
 
-              <div className="relative mt-auto flex h-36 items-end justify-between px-1">
+              <div className="relative mt-auto flex h-40 items-end justify-between sm:justify-around gap-4 px-1 overflow-x-auto pb-4 snap-x scroll-smooth [&::-webkit-scrollbar]:hidden">
                 {statusMetrics.map((item) => {
                   const height = `${Math.max((item.value / Math.max(activeContents.length, 1)) * 100, item.value ? 14 : 0)}%`;
                   return (
-                    <div key={item.status} className="group relative flex h-full w-10 cursor-pointer flex-col items-center justify-end">
+                    <div key={item.status} className="group relative flex h-full w-12 sm:w-14 shrink-0 cursor-pointer flex-col items-center justify-end">
                       <div className="absolute -top-6 rounded-md border border-[var(--dashboard-panel-soft-border)] bg-white px-2 py-0.5 text-xs font-semibold text-[var(--color-ink)] opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
                         {item.value}
                       </div>
@@ -1090,8 +1090,8 @@ function SocialMediaDashboard({ state, currentUser, currentDisplayName, currentD
                           style={{ height }}
                         />
                       </div>
-                      <div className={`text-xs font-medium ${dashboardStatusLabelClassByStatus[item.status]}`}>
-                        {CONTENT_STATUS_LABELS[item.status]}
+                      <div className={`mt-2 text-center text-[10px] sm:text-[11px] leading-tight flex-1 flex items-end ${dashboardStatusLabelClassByStatus[item.status]}`}>
+                        <span className="line-clamp-2">{CONTENT_STATUS_LABELS[item.status]}</span>
                       </div>
                     </div>
                   );

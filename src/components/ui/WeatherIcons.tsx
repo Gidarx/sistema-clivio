@@ -99,19 +99,19 @@ export function PremiumCloudSun({ className = '' }: IconProps) {
         </linearGradient>
       </defs>
       
-      <g className="origin-[35px_35px] animate-[spin_16s_linear_infinite]">
-        <circle cx="35" cy="35" r="16" fill="url(#csSunBody)" />
+      <g className="origin-[28px_28px] animate-[spin_16s_linear_infinite]">
+        <circle cx="28" cy="28" r="16" fill="url(#csSunBody)" />
         {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
           <line
             key={angle}
-            x1="35"
-            y1="10"
-            x2="35"
-            y2="4"
+            x1="28"
+            y1="6"
+            x2="28"
+            y2="0"
             stroke="url(#csSunBody)"
             strokeWidth="3.5"
             strokeLinecap="round"
-            transform={`rotate(${angle} 35 35)`}
+            transform={`rotate(${angle} 28 28)`}
           />
         ))}
       </g>
