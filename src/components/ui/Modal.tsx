@@ -37,7 +37,7 @@ export function Modal({ children, open, title, description, onClose, size = 'lg'
 
   return (
     <div 
-      className="animate-modal-backdrop fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[var(--color-overlay)] p-4 py-6 backdrop-blur-md sm:p-6" 
+      className="animate-modal-backdrop fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-[var(--color-overlay)] p-4 py-6 backdrop-blur-md sm:p-6" 
       onClick={onClose}
     >
       <div
@@ -73,4 +73,3 @@ export function Modal({ children, open, title, description, onClose, size = 'lg'
     </div>
   );
 }
-

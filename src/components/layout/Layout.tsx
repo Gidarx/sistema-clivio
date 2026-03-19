@@ -168,7 +168,7 @@ export function Layout() {
           </div>
         </header>
 
-        <main className="w-full relative z-0">
+        <main className="w-full">
           <Suspense fallback={<RouteLoadingState />}>
             <Outlet />
           </Suspense>
