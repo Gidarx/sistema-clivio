@@ -220,8 +220,8 @@ function formatUpdatedAt(value: string) {
   }).format(new Date(value));
 }
 
-function getCoordinates() {
-  return new Promise<Coordinates>((resolve) => {
+function requestCoordinates(options: PositionOptions) {
+  return new Promise<Coordinates>((resolve, reject) => {
     if (typeof window === 'undefined' || !('geolocation' in navigator)) {
       resolve(FALLBACK_LOCATION);
       return;
@@ -235,14 +235,30 @@ function getCoordinates() {
           label: 'Clima local',
           source: 'geolocation',
         }),
-      () => resolve(FALLBACK_LOCATION),
-      {
-        enableHighAccuracy: false,
-        timeout: 10000,
-        maximumAge: WEATHER_CACHE_REFRESH_MS,
-      },
+      reject,
+      options,
     );
   });
+}
+
+async function getCoordinates() {
+  try {
+    return await requestCoordinates({
+      enableHighAccuracy: true,
+      timeout: 15000,
+      maximumAge: 0,
+    });
+  } catch {
+    try {
+      return await requestCoordinates({
+        enableHighAccuracy: false,
+        timeout: 8000,
+        maximumAge: 60 * 1000,
+      });
+    } catch {
+      return FALLBACK_LOCATION;
+    }
+  }
 }
 
 function getLocationLabelFromReverseGeocode(
