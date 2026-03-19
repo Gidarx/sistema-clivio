@@ -221,7 +221,7 @@ export default function Clientes() {
 
           {filteredClients.length ? (
             <div className="space-y-2 lg:space-y-4">
-              <div className="hidden grid-cols-[minmax(0,1.35fr)_170px_180px_160px_auto] gap-4 px-6 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-text-muted)] opacity-80 lg:grid">
+              <div className="hidden grid-cols-[minmax(0,1.35fr)_170px_180px_160px_auto] gap-5 px-5 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-text-muted)] opacity-80 lg:grid lg:gap-6">
                 <span>Marca</span>
                 <span>Contato</span>
                 <span>Operação</span>
