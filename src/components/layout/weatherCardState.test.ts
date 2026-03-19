@@ -27,6 +27,8 @@ function createMemoryStorage(initial: Record<string, string> = {}): StorageLike 
 
 const snapshot: WeatherSnapshot = {
   temperature: 24,
+  feelsLike: 25,
+  humidity: 60,
   windSpeed: 11,
   label: 'Clima local',
   weatherCode: 1,

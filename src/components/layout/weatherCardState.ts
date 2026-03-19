@@ -1,5 +1,7 @@
 export type WeatherSnapshot = {
   temperature: number;
+  feelsLike: number;
+  humidity: number;
   windSpeed: number;
   label: string;
   weatherCode: number;
@@ -30,6 +32,10 @@ function isWeatherSnapshot(value: unknown): value is WeatherSnapshot {
   return (
     typeof snapshot.temperature === 'number' &&
     Number.isFinite(snapshot.temperature) &&
+    typeof snapshot.feelsLike === 'number' &&
+    Number.isFinite(snapshot.feelsLike) &&
+    typeof snapshot.humidity === 'number' &&
+    Number.isFinite(snapshot.humidity) &&
     typeof snapshot.windSpeed === 'number' &&
     Number.isFinite(snapshot.windSpeed) &&
     typeof snapshot.label === 'string' &&
