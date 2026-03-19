@@ -56,7 +56,7 @@ export function ProjectDeliverableForm({
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>
       <div className="grid gap-5 md:grid-cols-2">
-        <Field label="Projeto">
+        <Field label="Projeto" required>
           <Select
             value={values.projectId}
             onChange={(event) => setValues((current) => ({ ...current, projectId: event.target.value }))}
@@ -68,7 +68,7 @@ export function ProjectDeliverableForm({
             ))}
           </Select>
         </Field>
-        <Field label={'Nome do entreg\u00e1vel'}>
+        <Field label={'Nome do entreg\u00e1vel'} required>
           <Input
             required
             value={values.name}
@@ -76,7 +76,7 @@ export function ProjectDeliverableForm({
             placeholder="Ex.: Master final, teaser vertical, pacote de thumbs"
           />
         </Field>
-        <Field label="Formato">
+        <Field label="Formato" required>
           <Input
             required
             value={values.format}
@@ -84,7 +84,7 @@ export function ProjectDeliverableForm({
             placeholder="Ex.: 4K ProRes, H264 vertical, pacote JPG"
           />
         </Field>
-        <Field label={'Vers\u00e3o'}>
+        <Field label={'Vers\u00e3o'} required>
           <Input
             required
             min={1}

@@ -15,7 +15,7 @@ type DatePickerProps = {
 };
 
 const baseControl =
-  'w-full rounded-2xl border border-[var(--color-border)] bg-white/80 pl-11 pr-4 py-3 text-sm text-[var(--color-ink)] outline-none transition placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-ink)] focus:bg-white';
+  'w-full rounded-[18px] border border-gray-200/70 bg-gray-50/50 pl-[44px] pr-4 py-3.5 text-[15px] font-medium text-[var(--color-ink)] shadow-sm outline-none transition-all placeholder:text-[var(--color-text-muted)]/70 focus:border-[var(--color-ink)] focus:bg-white focus:ring-4 focus:ring-[var(--color-ink)]/10';
 
 export function DatePicker({ value, onChange, enableTime = false, timeOnly = false, className, placeholder = 'Selecione...' }: DatePickerProps) {
   // Conversão de valor para uso no componente

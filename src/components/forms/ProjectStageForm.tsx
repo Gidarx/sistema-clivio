@@ -59,7 +59,7 @@ export function ProjectStageForm({
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>
       <div className="grid gap-5 md:grid-cols-2">
-        <Field label="Projeto">
+        <Field label="Projeto" required>
           <Select
             value={values.projectId}
             onChange={(event) => setValues((current) => ({ ...current, projectId: event.target.value }))}
@@ -71,7 +71,7 @@ export function ProjectStageForm({
             ))}
           </Select>
         </Field>
-        <Field label="Nome da etapa">
+        <Field label="Nome da etapa" required>
           <Input
             required
             value={values.name}
@@ -79,7 +79,7 @@ export function ProjectStageForm({
             placeholder="Ex.: Roteiro principal, di\u00e1ria 01, edi\u00e7\u00e3o final"
           />
         </Field>
-        <Field label="Tipo da etapa">
+        <Field label="Tipo da etapa" required>
           <Input
             required
             value={values.stageType}

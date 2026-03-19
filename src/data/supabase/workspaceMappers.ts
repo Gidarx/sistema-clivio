@@ -706,7 +706,7 @@ export function toClientRow(client: Client): ClientRow {
     socials_json: client.socials,
     notes: client.notes,
     start_date: client.startDate,
-    next_delivery: client.nextDelivery ?? null,
+    next_delivery: client.nextDelivery || null,
     monthly_content_quota: client.monthlyContentQuota,
     owner_id: client.ownerId ?? null,
     version: client.version ?? 1,

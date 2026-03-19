@@ -429,17 +429,31 @@ export default function Tarefas() {
                   <button type="button" onClick={() => setModalMode('edit')} className="rounded-full bg-white px-4 py-2.5 text-sm font-medium text-[var(--color-ink)] transition hover:bg-white/90">
                     Editar tarefa
                   </button>
+                  {selectedTask.status !== 'canceled' ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateTask(selectedTask.id, {
+                          ...selectedTask,
+                          status: selectedTask.status === 'completed' ? 'pending' : 'completed',
+                        })
+                      }
+                      className="rounded-full border border-white/10 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-white/10"
+                    >
+                      {selectedTask.status === 'completed' ? 'Reabrir' : 'Concluir'}
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() =>
                       updateTask(selectedTask.id, {
                         ...selectedTask,
-                        status: selectedTask.status === 'completed' ? 'pending' : 'completed',
+                        status: selectedTask.status === 'canceled' ? 'pending' : 'canceled',
                       })
                     }
                     className="rounded-full border border-white/10 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-white/10"
                   >
-                    {selectedTask.status === 'completed' ? 'Reabrir' : 'Concluir'}
+                    {selectedTask.status === 'canceled' ? 'Reativar' : 'Cancelar'}
                   </button>
                 </div>
               </div>

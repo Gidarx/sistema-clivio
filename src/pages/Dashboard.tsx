@@ -209,34 +209,46 @@ function FilmmakerDashboard({ state, currentUser, currentDisplayName, currentDis
     {
       label: 'No prazo',
       value: onTrackPercent,
-      description: 'Projetos avançando sem gargalos críticos.',
-      dotClassName: 'bg-[var(--color-ink)]',
-      shellClassName: 'border-[var(--color-ink-faint)] bg-[var(--dashboard-panel-bg)]',
-      valueClassName: 'text-[var(--color-ink)]',
+      description: 'Fluxo controlado',
+      dotClassName: 'bg-[var(--color-success-border)]',
+      shellClassName:
+        'border-[rgba(156,207,190,0.72)] bg-[rgba(222,241,234,0.42)] shadow-[0_8px_18px_rgba(45,108,88,0.04)]',
+      labelClassName: 'text-[#3e6f5f]',
+      valueClassName: 'text-[#3e6f5f]',
+      descriptionClassName: 'text-[rgba(62,111,95,0.72)]',
     },
     {
       label: 'Produção',
       value: productionPercent,
-      description: 'Captação, edição ou pós em execução.',
-      dotClassName: 'bg-sky-500',
-      shellClassName: 'border-sky-100 bg-sky-50/70',
-      valueClassName: 'text-sky-600',
+      description: 'Em execução no time',
+      dotClassName: 'bg-[var(--color-info-border)]',
+      shellClassName:
+        'border-[rgba(169,191,233,0.78)] bg-[rgba(223,233,255,0.46)] shadow-[0_8px_18px_rgba(67,100,155,0.05)]',
+      labelClassName: 'text-[#5d79aa]',
+      valueClassName: 'text-[#5d79aa]',
+      descriptionClassName: 'text-[rgba(93,121,170,0.72)]',
     },
     {
       label: 'Aprovação',
       value: reviewPercent,
-      description: 'Entregáveis aguardando feedback ou aceite.',
-      dotClassName: 'bg-[var(--color-accent)]',
-      shellClassName: 'border-[var(--color-accent-border)] bg-[var(--color-accent-soft)]',
-      valueClassName: 'text-[var(--color-accent-strong)]',
+      description: 'Aguardam retorno',
+      dotClassName: 'bg-[#d5bd86]',
+      shellClassName:
+        'border-[rgba(234,208,154,0.78)] bg-[rgba(251,232,196,0.45)] shadow-[0_8px_18px_rgba(185,134,39,0.05)]',
+      labelClassName: 'text-[#9f7c33]',
+      valueClassName: 'text-[#9f7c33]',
+      descriptionClassName: 'text-[rgba(159,124,51,0.72)]',
     },
     {
       label: 'Alertas',
       value: criticalPercent,
-      description: 'Prazos vencidos ou etapas bloqueadas.',
-      dotClassName: 'bg-[var(--dashboard-status-late-strong)]',
-      shellClassName: 'border-[var(--dashboard-status-late-soft)] bg-red-500/5',
-      valueClassName: 'text-[var(--dashboard-status-late-strong)]',
+      description: 'Pedem ação imediata',
+      dotClassName: 'bg-[var(--color-danger-border)]',
+      shellClassName:
+        'border-[rgba(241,168,171,0.8)] bg-[rgba(255,225,224,0.46)] shadow-[0_8px_18px_rgba(180,78,88,0.05)]',
+      labelClassName: 'text-[#a8646c]',
+      valueClassName: 'text-[#a8646c]',
+      descriptionClassName: 'text-[rgba(168,100,108,0.72)]',
     },
   ];
   const deliveryHealthTotal = Math.max(deliveryHealthSegments.reduce((total, item) => total + item.value, 0), 1);
@@ -371,16 +383,17 @@ function FilmmakerDashboard({ state, currentUser, currentDisplayName, currentDis
               {deliveryHealthSegments.map((segment) => (
                 <div
                   key={segment.label}
-                  className={`rounded-[20px] border px-4 py-3 shadow-sm backdrop-blur-sm ${segment.shellClassName}`}
+                  className={`relative overflow-hidden rounded-[20px] border px-4 py-3 backdrop-blur-sm ${segment.shellClassName}`}
                 >
+                  <div className={`absolute inset-x-0 top-0 h-0.5 ${segment.dotClassName}`} />
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2">
                       <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${segment.dotClassName}`} />
-                      <span className="text-sm font-medium text-[var(--color-ink)]">{segment.label}</span>
+                      <span className={`text-sm font-semibold ${segment.labelClassName}`}>{segment.label}</span>
                     </div>
                     <span className={`text-lg font-semibold ${segment.valueClassName}`}>{segment.value}%</span>
                   </div>
-                  <p className="mt-2 text-xs text-[var(--color-text-muted)]">{segment.description}</p>
+                  <p className={`mt-2 text-xs ${segment.descriptionClassName}`}>{segment.description}</p>
                 </div>
               ))}
             </div>
@@ -805,33 +818,45 @@ function SocialMediaDashboard({ state, currentUser, currentDisplayName, currentD
       label: 'No prazo',
       value: onTimePercent,
       description: 'Janela controlada',
-      dotClassName: 'bg-[var(--color-ink)]',
-      shellClassName: 'border-[var(--color-ink-faint)] bg-[var(--dashboard-panel-bg)]',
-      valueClassName: 'text-[var(--color-ink)]',
+      dotClassName: 'bg-[var(--color-success-border)]',
+      shellClassName:
+        'border-[rgba(156,207,190,0.72)] bg-[rgba(222,241,234,0.42)] shadow-[0_8px_18px_rgba(45,108,88,0.04)]',
+      labelClassName: 'text-[#3e6f5f]',
+      valueClassName: 'text-[#3e6f5f]',
+      descriptionClassName: 'text-[rgba(62,111,95,0.72)]',
     },
     {
       label: 'Prontos',
       value: readyPercent,
       description: 'Liberados para publicar',
-      dotClassName: 'bg-[var(--color-accent)]',
-      shellClassName: 'border-[var(--color-accent-border)] bg-[var(--color-accent-soft)]',
-      valueClassName: 'text-[var(--color-accent-strong)]',
+      dotClassName: 'bg-[#d5bd86]',
+      shellClassName:
+        'border-[rgba(234,208,154,0.78)] bg-[rgba(251,232,196,0.45)] shadow-[0_8px_18px_rgba(185,134,39,0.05)]',
+      labelClassName: 'text-[#9f7c33]',
+      valueClassName: 'text-[#9f7c33]',
+      descriptionClassName: 'text-[rgba(159,124,51,0.72)]',
     },
     {
       label: 'Produção',
       value: productionPercent,
       description: 'Em execução no time',
-      dotClassName: 'bg-[var(--dashboard-status-production-strong)]',
-      shellClassName: 'border-[var(--dashboard-status-production-soft)] bg-white/50',
-      valueClassName: 'text-[var(--dashboard-status-production-strong)]',
+      dotClassName: 'bg-[var(--color-info-border)]',
+      shellClassName:
+        'border-[rgba(169,191,233,0.78)] bg-[rgba(223,233,255,0.46)] shadow-[0_8px_18px_rgba(67,100,155,0.05)]',
+      labelClassName: 'text-[#5d79aa]',
+      valueClassName: 'text-[#5d79aa]',
+      descriptionClassName: 'text-[rgba(93,121,170,0.72)]',
     },
     {
       label: 'Atrasados',
       value: latePercent,
       description: 'Pedem ação imediata',
-      dotClassName: 'bg-[var(--dashboard-status-late-strong)]',
-      shellClassName: 'border-[var(--dashboard-status-late-soft)] bg-red-500/5',
-      valueClassName: 'text-[var(--dashboard-status-late-strong)]',
+      dotClassName: 'bg-[var(--color-danger-border)]',
+      shellClassName:
+        'border-[rgba(241,168,171,0.8)] bg-[rgba(255,225,224,0.46)] shadow-[0_8px_18px_rgba(180,78,88,0.05)]',
+      labelClassName: 'text-[#a8646c]',
+      valueClassName: 'text-[#a8646c]',
+      descriptionClassName: 'text-[rgba(168,100,108,0.72)]',
     },
   ];
   const deliveryHealthTotal = Math.max(deliveryHealthSegments.reduce((total, item) => total + item.value, 0), 1);
@@ -897,16 +922,17 @@ function SocialMediaDashboard({ state, currentUser, currentDisplayName, currentD
               {deliveryHealthSegments.map((segment) => (
                 <div
                   key={segment.label}
-                  className={`rounded-[20px] border px-4 py-3 shadow-sm backdrop-blur-sm ${segment.shellClassName}`}
+                  className={`relative overflow-hidden rounded-[20px] border px-4 py-3 backdrop-blur-sm ${segment.shellClassName}`}
                 >
+                  <div className={`absolute inset-x-0 top-0 h-0.5 ${segment.dotClassName}`} />
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2">
                       <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${segment.dotClassName}`} />
-                      <span className="text-sm font-medium text-[var(--color-ink)]">{segment.label}</span>
+                      <span className={`text-sm font-semibold ${segment.labelClassName}`}>{segment.label}</span>
                     </div>
                     <span className={`text-lg font-semibold ${segment.valueClassName}`}>{segment.value}%</span>
                   </div>
-                  <p className="mt-2 text-xs text-[var(--color-text-muted)]">{segment.description}</p>
+                  <p className={`mt-2 text-xs ${segment.descriptionClassName}`}>{segment.description}</p>
                 </div>
               ))}
             </div>

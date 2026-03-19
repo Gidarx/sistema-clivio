@@ -12,7 +12,7 @@ import {
 } from '../../types';
 import { PRIORITY_LABELS } from '../../utils/format';
 import { DatePicker } from './DatePicker';
-import { Field, Input, Select, SubmitBar, Textarea } from './FormPrimitives';
+import { Field, Input, Select, SegmentedControl, SubmitBar, Textarea } from './FormPrimitives';
 
 type TaskFormProps = {
   initialValues?: Task;
@@ -27,11 +27,11 @@ type TaskFormProps = {
   onCancel: () => void;
 };
 
-function getDefaultValues(clients: Client[], users: User[]): TaskFormValues {
+function getDefaultValues(users: User[]): TaskFormValues {
   const due = new Date(Date.now() + 86_400_000);
   return {
     title: '',
-    clientId: clients[0]?.id ?? '',
+    clientId: undefined,
     contentId: undefined,
     campaignId: undefined,
     projectId: undefined,
@@ -62,8 +62,34 @@ export function TaskForm({
   onSubmit,
   onCancel,
 }: TaskFormProps) {
-  const [values, setValues] = useState<TaskFormValues>(initialValues ?? getDefaultValues(clients, users));
+  const shouldStartWithAdvancedOpen = Boolean(
+    initialValues?.clientId ||
+      initialValues?.campaignId ||
+      initialValues?.contentId ||
+      initialValues?.projectId ||
+      initialValues?.projectStageId ||
+      initialValues?.projectDeliverableId ||
+      initialValues?.notes.trim() ||
+      (initialValues?.status && initialValues.status !== 'pending'),
+  );
+
+  const [values, setValues] = useState<TaskFormValues>(initialValues ?? getDefaultValues(users));
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(shouldStartWithAdvancedOpen);
+
+  const priorityOptions = [
+    { label: PRIORITY_LABELS.low, value: 'low' },
+    { label: PRIORITY_LABELS.medium, value: 'medium' },
+    { label: PRIORITY_LABELS.high, value: 'high' },
+    { label: PRIORITY_LABELS.urgent, value: 'urgent' },
+  ];
+  const statusOptions = [
+    { label: 'Pendente', value: 'pending' },
+    { label: 'Em andamento', value: 'in_progress' },
+    { label: 'Concluída', value: 'completed' },
+    ...(values.status === 'late' ? [{ label: 'Atrasada', value: 'late' }] : []),
+    ...(values.status === 'canceled' ? [{ label: 'Cancelada', value: 'canceled' }] : []),
+  ];
 
   const projectRecord = useMemo(
     () => Object.fromEntries(projects.map((project) => [project.id, project])),
@@ -130,245 +156,286 @@ export function TaskForm({
   };
 
   return (
-    <form className="space-y-5" onSubmit={handleSubmit}>
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        <Field label={'T\u00edtulo'}>
-          <Input
-            required
-            value={values.title}
-            onChange={(event) => setValues((current) => ({ ...current, title: event.target.value }))}
+    <form className="space-y-10" onSubmit={handleSubmit}>
+      <section className="space-y-5">
+        <div className="border-b border-dashed border-gray-200/70 pb-3">
+          <h3 className="text-[16px] font-semibold text-[var(--color-ink)]">Abertura de Tarefa</h3>
+          <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+            Defina o essencial para a tarefa entrar em execução.
+          </p>
+        </div>
+        <div className="grid gap-6 md:grid-cols-2">
+          <div className="md:col-span-2">
+            <Field label="O que deve ser feito? (Título)" required>
+              <Input
+                required
+                value={values.title}
+                onChange={(event) => setValues((current) => ({ ...current, title: event.target.value }))}
+                placeholder="Ex: Atualizar banco de dados..."
+              />
+            </Field>
+          </div>
+          <Field label="Responsável">
+            <Select
+              value={values.assigneeId ?? ''}
+              onChange={(event) =>
+                setValues((current) => ({
+                  ...current,
+                  assigneeId: event.target.value || undefined,
+                }))
+              }
+            >
+              <option value="">Nenhum responsável</option>
+              {users.map((user) => (
+                <option key={user.id} value={user.id}>
+                  {user.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Prazo (Deadline)" required>
+            <DatePicker
+              value={values.deadline}
+              onChange={(date) =>
+                setValues((current) => ({
+                  ...current,
+                  deadline: date?.toISOString() || '',
+                }))
+              }
+              enableTime
+            />
+          </Field>
+          <div className="md:col-span-2">
+            <Field label="Prioridade">
+              <SegmentedControl
+                value={values.priority}
+                onChange={(val) =>
+                  setValues((current) => ({
+                    ...current,
+                    priority: val as TaskFormValues['priority'],
+                  }))
+                }
+                options={priorityOptions}
+              />
+            </Field>
+          </div>
+        </div>
+        <Field label="Descrição detalhada">
+          <Textarea
+            value={values.description}
+            onChange={(event) => setValues((current) => ({ ...current, description: event.target.value }))}
+            placeholder="Forneça instruções exatas do que deve ser resolvido..."
+            className="min-h-[160px]"
           />
         </Field>
+      </section>
 
-        <Field label="Cliente vinculado">
-          <Select
-            value={values.clientId ?? ''}
-            onChange={(event) =>
-              setValues((current) => ({
-                ...current,
-                clientId: event.target.value || undefined,
-                campaignId: undefined,
-                contentId: undefined,
-                projectId: undefined,
-                projectStageId: undefined,
-                projectDeliverableId: undefined,
-              }))
-            }
+      <section className="space-y-4 rounded-[24px] border border-dashed border-[var(--color-border)] bg-[var(--color-surface-soft)]/55 p-5">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h3 className="text-[16px] font-semibold text-[var(--color-ink)]">Avançado</h3>
+            <p className="mt-1 text-sm text-[var(--color-text-muted)]">Vínculos, status manual e notas internas.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAdvancedOpen((current) => !current)}
+            className="inline-flex items-center justify-center rounded-[16px] border border-[var(--color-border)] bg-white px-4 py-2.5 text-sm font-medium text-[var(--color-ink)] transition hover:border-[var(--color-ink)] hover:bg-white/90"
           >
-            <option value="">Sem cliente</option>
-            {clients.map((client) => (
-              <option key={client.id} value={client.id}>
-                {client.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
+            {advancedOpen ? 'Ocultar avançado' : 'Mostrar avançado'}
+          </button>
+        </div>
 
-        <Field label={'Respons\u00e1vel'}>
-          <Select
-            value={values.assigneeId ?? ''}
-            onChange={(event) =>
-              setValues((current) => ({
-                ...current,
-                assigneeId: event.target.value || undefined,
-              }))
-            }
-          >
-            <option value="">{'Sem respons\u00e1vel'}</option>
-            {users.map((user) => (
-              <option key={user.id} value={user.id}>
-                {user.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {advancedOpen ? (
+          <div className="space-y-8 border-t border-dashed border-[var(--color-border)] pt-5">
+            <div className="space-y-5">
+              <div className="border-b border-dashed border-gray-200/70 pb-3">
+                <h4 className="text-[15px] font-semibold text-[var(--color-ink)]">Relacionamentos</h4>
+                <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+                  Use apenas quando a tarefa precisar ficar vinculada a outro item do sistema.
+                </p>
+              </div>
+              <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+                <Field label="Cliente associado">
+                  <Select
+                    value={values.clientId ?? ''}
+                    onChange={(event) =>
+                      setValues((current) => ({
+                        ...current,
+                        clientId: event.target.value || undefined,
+                        campaignId: undefined,
+                        contentId: undefined,
+                        projectId: undefined,
+                        projectStageId: undefined,
+                        projectDeliverableId: undefined,
+                      }))
+                    }
+                  >
+                    <option value="">Para a agência (Interno)</option>
+                    {clients.map((client) => (
+                      <option key={client.id} value={client.id}>
+                        {client.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
 
-        <Field label="Projeto vinculado">
-          <Select
-            value={values.projectId ?? ''}
-            onChange={(event) => {
-              const nextProjectId = event.target.value || undefined;
-              const nextProject = nextProjectId ? projectRecord[nextProjectId] : undefined;
-              setValues((current) => ({
-                ...current,
-                clientId: nextProject?.clientId ?? current.clientId,
-                campaignId: undefined,
-                contentId: undefined,
-                projectId: nextProjectId,
-                projectStageId: undefined,
-                projectDeliverableId: undefined,
-              }));
-            }}
-          >
-            <option value="">Sem projeto</option>
-            {relatedProjects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
+                <Field label="Projeto vinculado">
+                  <Select
+                    value={values.projectId ?? ''}
+                    onChange={(event) => {
+                      const nextProjectId = event.target.value || undefined;
+                      const nextProject = nextProjectId ? projectRecord[nextProjectId] : undefined;
+                      setValues((current) => ({
+                        ...current,
+                        clientId: nextProject?.clientId ?? current.clientId,
+                        campaignId: undefined,
+                        contentId: undefined,
+                        projectId: nextProjectId,
+                        projectStageId: undefined,
+                        projectDeliverableId: undefined,
+                      }));
+                    }}
+                  >
+                    <option value="">Nenhum / Não listado</option>
+                    {relatedProjects.map((project) => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
 
-        <Field label="Etapa vinculada">
-          <Select
-            value={values.projectStageId ?? ''}
-            onChange={(event) => {
-              const nextStageId = event.target.value || undefined;
-              const nextStage = nextStageId ? stageRecord[nextStageId] : undefined;
-              const nextProject = nextStage ? projectRecord[nextStage.projectId] : undefined;
-              setValues((current) => ({
-                ...current,
-                clientId: nextProject?.clientId ?? current.clientId,
-                campaignId: undefined,
-                contentId: undefined,
-                projectId: nextProject?.id ?? current.projectId,
-                projectStageId: nextStageId,
-                projectDeliverableId: undefined,
-              }));
-            }}
-          >
-            <option value="">Sem etapa</option>
-            {relatedStages.map((stage) => (
-              <option key={stage.id} value={stage.id}>
-                {stage.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
+                <Field label="Campanha vinculada">
+                  <Select
+                    value={values.campaignId ?? ''}
+                    onChange={(event) =>
+                      setValues((current) => ({
+                        ...current,
+                        campaignId: event.target.value || undefined,
+                      }))
+                    }
+                  >
+                    <option value="">Nenhuma</option>
+                    {relatedCampaigns.map((campaign) => (
+                      <option key={campaign.id} value={campaign.id}>
+                        {campaign.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
 
-        <Field label={'Entreg\u00e1vel vinculado'}>
-          <Select
-            value={values.projectDeliverableId ?? ''}
-            onChange={(event) => {
-              const nextDeliverableId = event.target.value || undefined;
-              const nextDeliverable = nextDeliverableId ? deliverableRecord[nextDeliverableId] : undefined;
-              const nextProject = nextDeliverable ? projectRecord[nextDeliverable.projectId] : undefined;
-              setValues((current) => ({
-                ...current,
-                clientId: nextProject?.clientId ?? current.clientId,
-                campaignId: undefined,
-                contentId: undefined,
-                projectId: nextProject?.id ?? current.projectId,
-                projectStageId: undefined,
-                projectDeliverableId: nextDeliverableId,
-              }));
-            }}
-          >
-            <option value="">{'Sem entreg\u00e1vel'}</option>
-            {relatedDeliverables.map((deliverable) => (
-              <option key={deliverable.id} value={deliverable.id}>
-                {deliverable.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
+                <Field label="Atrelar a Etapa do Projeto">
+                  <Select
+                    value={values.projectStageId ?? ''}
+                    onChange={(event) => {
+                      const nextStageId = event.target.value || undefined;
+                      const nextStage = nextStageId ? stageRecord[nextStageId] : undefined;
+                      const nextProject = nextStage ? projectRecord[nextStage.projectId] : undefined;
+                      setValues((current) => ({
+                        ...current,
+                        clientId: nextProject?.clientId ?? current.clientId,
+                        campaignId: undefined,
+                        contentId: undefined,
+                        projectId: nextProject?.id ?? current.projectId,
+                        projectStageId: nextStageId,
+                        projectDeliverableId: undefined,
+                      }));
+                    }}
+                  >
+                    <option value="">Nenhuma / Solta</option>
+                    {relatedStages.map((stage) => (
+                      <option key={stage.id} value={stage.id}>
+                        {stage.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
 
-        <Field label="Campanha vinculada">
-          <Select
-            value={values.campaignId ?? ''}
-            onChange={(event) =>
-              setValues((current) => ({
-                ...current,
-                campaignId: event.target.value || undefined,
-              }))
-            }
-          >
-            <option value="">Sem campanha</option>
-            {relatedCampaigns.map((campaign) => (
-              <option key={campaign.id} value={campaign.id}>
-                {campaign.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
+                <Field label="Atrelar a um Entregável">
+                  <Select
+                    value={values.projectDeliverableId ?? ''}
+                    onChange={(event) => {
+                      const nextDeliverableId = event.target.value || undefined;
+                      const nextDeliverable = nextDeliverableId ? deliverableRecord[nextDeliverableId] : undefined;
+                      const nextProject = nextDeliverable ? projectRecord[nextDeliverable.projectId] : undefined;
+                      setValues((current) => ({
+                        ...current,
+                        clientId: nextProject?.clientId ?? current.clientId,
+                        campaignId: undefined,
+                        contentId: undefined,
+                        projectId: nextProject?.id ?? current.projectId,
+                        projectStageId: undefined,
+                        projectDeliverableId: nextDeliverableId,
+                      }));
+                    }}
+                  >
+                    <option value="">Nenhum</option>
+                    {relatedDeliverables.map((deliverable) => (
+                      <option key={deliverable.id} value={deliverable.id}>
+                        {deliverable.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
 
-        <Field label={'Conte\u00fado vinculado'}>
-          <Select
-            value={values.contentId ?? ''}
-            onChange={(event) =>
-              setValues((current) => ({
-                ...current,
-                contentId: event.target.value || undefined,
-              }))
-            }
-          >
-            <option value="">{'Sem conte\u00fado'}</option>
-            {relatedContents.map((content) => (
-              <option key={content.id} value={content.id}>
-                {content.title}
-              </option>
-            ))}
-          </Select>
-        </Field>
+                <Field label="Atrelar a Conteúdo/Post">
+                  <Select
+                    value={values.contentId ?? ''}
+                    onChange={(event) =>
+                      setValues((current) => ({
+                        ...current,
+                        contentId: event.target.value || undefined,
+                      }))
+                    }
+                  >
+                    <option value="">Nenhum</option>
+                    {relatedContents.map((content) => (
+                      <option key={content.id} value={content.id}>
+                        {content.title}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              </div>
+            </div>
 
-        <Field label="Prazo">
-          <DatePicker
-            value={values.deadline}
-            onChange={(date) =>
-              setValues((current) => ({
-                ...current,
-                deadline: date?.toISOString() || '',
-              }))
-            }
-            enableTime
-          />
-        </Field>
-
-        <Field label="Prioridade">
-          <Select
-            value={values.priority}
-            onChange={(event) =>
-              setValues((current) => ({
-                ...current,
-                priority: event.target.value as TaskFormValues['priority'],
-              }))
-            }
-          >
-            {Object.entries(PRIORITY_LABELS).map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-
-        <Field label="Status">
-          <Select
-            value={values.status}
-            onChange={(event) =>
-              setValues((current) => ({
-                ...current,
-                status: event.target.value as TaskFormValues['status'],
-              }))
-            }
-          >
-            <option value="pending">Pendente</option>
-            <option value="in_progress">Em andamento</option>
-            <option value="completed">{'Conclu\u00edda'}</option>
-            <option value="late">Atrasada</option>
-            <option value="canceled">Cancelada</option>
-          </Select>
-        </Field>
-      </div>
-
-      <Field label={'Descri\u00e7\u00e3o'}>
-        <Textarea
-          value={values.description}
-          onChange={(event) => setValues((current) => ({ ...current, description: event.target.value }))}
-        />
-      </Field>
-
-      <Field label={'Observa\u00e7\u00f5es'}>
-        <Textarea
-          value={values.notes}
-          onChange={(event) => setValues((current) => ({ ...current, notes: event.target.value }))}
-        />
-      </Field>
+            <div className="space-y-5">
+              <div className="border-b border-dashed border-gray-200/70 pb-3">
+                <h4 className="text-[15px] font-semibold text-[var(--color-ink)]">Controle Manual</h4>
+                <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+                  Use em edições especiais, quando precisar ajustar o estado ou guardar contexto interno.
+                </p>
+              </div>
+              <div className="grid gap-6 md:grid-cols-2">
+                <Field label="Status">
+                  <SegmentedControl
+                    value={values.status}
+                    onChange={(val) =>
+                      setValues((current) => ({
+                        ...current,
+                        status: val as TaskFormValues['status'],
+                      }))
+                    }
+                    options={statusOptions}
+                  />
+                </Field>
+                <Field label="Anotações / Notas / Refs">
+                  <Textarea
+                    value={values.notes}
+                    onChange={(event) => setValues((current) => ({ ...current, notes: event.target.value }))}
+                    placeholder="..."
+                  />
+                </Field>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </section>
 
       <SubmitBar
         onCancel={onCancel}
         isSubmitting={isSubmitting}
-        submitLabel={initialValues ? 'Salvar tarefa' : 'Criar tarefa'}
+        submitLabel={initialValues ? 'Salvar Tarefa' : 'Criar Tarefa'}
       />
     </form>
   );

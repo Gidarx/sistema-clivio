@@ -30,9 +30,12 @@ function assertDate(value: string | undefined, label: string) {
   }
 }
 
-function assertEmail(value: string | undefined, label: string) {
-  assertRequired(value, label);
-  if (!value || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+function assertOptionalEmail(value: string | undefined, label: string) {
+  if (!value?.trim()) {
+    return;
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
     throw new WorkspaceValidationError(`${label} precisa ser um email v\u00e1lido.`);
   }
 }
@@ -61,12 +64,8 @@ function assertEntityExists(exists: boolean, label: string) {
 
 export function validateClientInput(values: ClientFormValues) {
   assertRequired(values.name, 'Nome da marca');
-  assertRequired(values.niche, 'Nicho');
-  assertRequired(values.plan, 'Plano contratado');
-  assertRequired(values.primaryContact, 'Contato principal');
-  assertEmail(values.email, 'Email');
   assertDate(values.startDate, 'Data de entrada');
-  if (values.nextDelivery) assertDate(values.nextDelivery, 'Pr\u00f3xima entrega');
+  assertOptionalEmail(values.email, 'Email');
   if (values.monthlyContentQuota < 0) {
     throw new WorkspaceValidationError('Quota mensal n\u00e3o pode ser negativa.');
   }

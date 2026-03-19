@@ -91,7 +91,7 @@ export function ResourceForm({
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>
       <div className="grid gap-5 md:grid-cols-2">
-        <Field label="Nome">
+        <Field label="Nome" required>
           <Input
             required
             value={values.name}
@@ -119,6 +119,7 @@ export function ResourceForm({
         {values.kind === 'file' ? (
           <Field
             label="Arquivo"
+            required
             hint={values.uploadFile ? values.uploadFile.name : 'Upload direto para o Supabase Storage'}
           >
             <input
@@ -136,7 +137,7 @@ export function ResourceForm({
             />
           </Field>
         ) : (
-          <Field label="URL ou caminho">
+          <Field label="URL ou caminho" required>
             <Input
               required
               value={values.url}
@@ -182,7 +183,7 @@ export function ResourceForm({
           </Select>
         </Field>
 
-        <Field label="Item vinculado">
+        <Field label="Item vinculado" required>
           <Select
             value={values.entityId}
             onChange={(event) => setValues((current) => ({ ...current, entityId: event.target.value }))}

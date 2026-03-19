@@ -52,10 +52,10 @@ export function ProjectForm({ initialValues, clients, users, onSubmit, onCancel 
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>
       <div className="grid gap-5 md:grid-cols-2">
-        <Field label="Nome do projeto">
+        <Field label="Nome do projeto" required>
           <Input required value={values.name} onChange={(event) => setValues((current) => ({ ...current, name: event.target.value }))} />
         </Field>
-        <Field label="Cliente">
+        <Field label="Cliente" required>
           <Select value={values.clientId} onChange={(event) => setValues((current) => ({ ...current, clientId: event.target.value }))}>
             {clients.map((client) => (
               <option key={client.id} value={client.id}>
@@ -64,7 +64,7 @@ export function ProjectForm({ initialValues, clients, users, onSubmit, onCancel 
             ))}
           </Select>
         </Field>
-        <Field label="Tipo de projeto">
+        <Field label="Tipo de projeto" required>
           <Input required value={values.type} onChange={(event) => setValues((current) => ({ ...current, type: event.target.value }))} placeholder="Ex.: brand_film, campanha, cobertura" />
         </Field>
         <Field label="Responsável">
@@ -77,7 +77,7 @@ export function ProjectForm({ initialValues, clients, users, onSubmit, onCancel 
             ))}
           </Select>
         </Field>
-        <Field label="Início">
+        <Field label="Início" required>
           <DatePicker
             value={values.startDate}
             onChange={(date) => setValues((current) => ({ ...current, startDate: date?.toISOString() || '' }))}

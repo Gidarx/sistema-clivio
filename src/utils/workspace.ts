@@ -114,6 +114,31 @@ export function getRelatedTasks(
   });
 }
 
+export function getClientNextOperationalDate(
+  clientId: string,
+  contents: readonly Content[],
+  tasks: readonly Task[],
+  fallbackDate?: string,
+) {
+  const now = Date.now();
+  const candidateDates = [
+    ...contents
+      .filter((content) => content.clientId === clientId && !['archived', 'published'].includes(content.status))
+      .map((content) => content.publishDate ?? content.deadline),
+    ...tasks
+      .filter((task) => task.clientId === clientId && !['completed', 'canceled'].includes(task.status))
+      .map((task) => task.deadline),
+    fallbackDate,
+  ].filter((value): value is string => Boolean(value));
+
+  const sortedDates = candidateDates
+    .map((value) => ({ value, timestamp: new Date(value).getTime() }))
+    .filter((item) => !Number.isNaN(item.timestamp))
+    .sort((left, right) => left.timestamp - right.timestamp);
+
+  return sortedDates.find((item) => item.timestamp >= now)?.value ?? sortedDates[0]?.value;
+}
+
 export function getDashboardSummary(state: WorkspaceState): {
   activeClients: number;
   contentsInProgress: number;
