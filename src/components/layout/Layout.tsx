@@ -7,6 +7,7 @@ import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 import { getWorkspaceNavigation } from '../../config/workspaceNavigation';
 import { useAppContext } from '../../context/AppContext';
 import { useAuthContext } from '../../context/AuthContext';
+import { BrandLogo } from '../ui/BrandLogo';
 import { ToastViewport } from '../ui/ToastViewport';
 import { RouteLoadingState } from '../ui/RouteLoadingState';
 import { NotificationItem } from '../../types';
@@ -58,7 +59,10 @@ export function Layout() {
         <header className="flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex items-center">
             <NavLink to="/app" className="shrink-0 transition-transform hover:scale-105 active:scale-95">
-              <img src="/logo.png" alt="Logo" className="h-10 w-auto object-contain xl:h-12" />
+              <BrandLogo
+                iconClassName="h-10 w-10 xl:h-12 xl:w-12"
+                labelClassName="text-[18px] xl:text-[20px]"
+              />
             </NavLink>
           </div>
 

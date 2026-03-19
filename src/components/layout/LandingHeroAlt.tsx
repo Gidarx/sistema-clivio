@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Grainient from '../ui/Grainient';
+import { BrandLogo } from '../ui/BrandLogo';
 
 export function LandingHeroAlt() {
   return (
@@ -113,127 +114,165 @@ export function LandingHeroAlt() {
           </div>
         </div>
 
-        <div className="relative mt-10 overflow-hidden rounded-[2.4rem] border border-white/75 bg-white/88 p-4 shadow-[0_28px_90px_rgba(23,34,48,0.1)] lg:p-5">
-          <div className="rounded-[2rem] border border-[var(--color-border-soft)] bg-[linear-gradient(180deg,#ffffff,#f4f8fd)] p-4">
-            <div className="flex items-center justify-between rounded-[1.4rem] border border-[var(--color-border-soft)] bg-white px-4 py-3 shadow-sm">
-              <div className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#ff9e7a]" />
-                <span className="h-2.5 w-2.5 rounded-full bg-[#ffd49c]" />
-                <span className="h-2.5 w-2.5 rounded-full bg-[#b8d8ca]" />
+        <div className="relative mt-10 overflow-hidden rounded-[2rem] border border-white/75 bg-white p-2 shadow-[0_28px_90px_rgba(23,34,48,0.1)]">
+          <div className="flex h-[550px] w-full flex-col overflow-hidden rounded-[1.5rem] border border-[var(--color-border-soft)] bg-[var(--color-surface)] shadow-inner">
+            {/* Fake browser bar */}
+            <div className="flex h-12 w-full shrink-0 items-center justify-between border-b border-[var(--color-border-soft)] bg-white px-4">
+              <div className="flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded-full bg-[#ff5f56] border border-[#ff5f56]/50" />
+                <span className="h-3 w-3 rounded-full bg-[#ffbd2e] border border-[#ffbd2e]/50" />
+                <span className="h-3 w-3 rounded-full bg-[#27c93f] border border-[#27c93f]/50" />
               </div>
-              <div className="rounded-full bg-[var(--color-surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)]">
-                workspace.crextio
+              <div className="flex w-[280px] sm:w-[350px] items-center justify-center rounded-full border border-[var(--color-border-soft)] bg-[var(--color-surface-soft)] px-3 py-1.5 text-[11px] font-semibold text-[var(--color-text-muted)] shadow-sm">
+                <ShieldCheck className="mr-1.5 h-3.5 w-3.5 text-[var(--color-success-ink)]" /> workspace.clivio.com
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="h-6 w-6 rounded-full bg-[linear-gradient(45deg,#172230,#43649b)] p-[1px] shadow-sm">
+                  <div className="h-full w-full rounded-full border-2 border-white" />
+                </div>
               </div>
             </div>
 
-            <div className="mt-4 grid gap-4 xl:grid-cols-[0.9fr_1.1fr_0.95fr]">
-              <div className="space-y-4">
-                <div className="rounded-[1.8rem] bg-[var(--color-ink)] p-5 text-white">
-                  <div className="flex items-center gap-3">
-                    <div className="rounded-2xl bg-white/10 p-3"><LayoutGrid className="h-5 w-5" /></div>
-                    <div>
-                      <p className="text-sm font-semibold">Workspace</p>
-                      <p className="text-xs text-white/50">visão operacional</p>
-                    </div>
+            {/* App Body */}
+            <div className="flex flex-1 overflow-hidden">
+              {/* Sidebar */}
+              <div className="hidden w-[220px] shrink-0 border-r border-[var(--color-border-soft)] bg-[var(--color-surface)] p-4 md:flex flex-col gap-6">
+                <div className="flex items-center gap-3">
+                  <BrandLogo
+                    label="Clivio Studio"
+                    iconClassName="h-8 w-8 rounded-lg gap-[3px] p-1.5 shadow-md"
+                    labelClassName="text-sm font-bold tracking-tight text-[var(--color-ink)]"
+                  />
+                </div>
+                
+                <div className="space-y-1">
+                  <div className="mb-2 px-2 text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--color-text-muted)]">Visão Operacional</div>
+                  <div className="flex cursor-pointer items-center gap-2.5 rounded-[10px] bg-[var(--color-ink)] px-3 py-2 text-xs font-semibold text-white shadow-md transition-transform hover:scale-[0.98]">
+                    <LayoutGrid className="h-4 w-4" /> Command Canvas
                   </div>
-                  <div className="mt-6 space-y-3">
-                    {['Clientes', 'Campanhas', 'Projetos'].map((label, index) => (
-                      <div key={label} className="flex items-center justify-between rounded-[1.2rem] border border-white/8 bg-white/6 px-4 py-3 text-sm">
-                        <span className="text-white/72">{label}</span>
-                        <span className="font-semibold text-white">{['12', '03', '07'][index]}</span>
-                      </div>
-                    ))}
+                  <div className="flex cursor-pointer items-center gap-2.5 rounded-[10px] px-3 py-2 text-xs font-medium text-[var(--color-ink)] transition-colors hover:bg-white hover:shadow-sm">
+                    <CheckCircle2 className="h-4 w-4 text-[var(--color-text-muted)]" /> Minhas Tarefas
+                  </div>
+                  <div className="flex cursor-pointer items-center gap-2.5 rounded-[10px] px-3 py-2 text-xs font-medium text-[var(--color-ink)] transition-colors hover:bg-white hover:shadow-sm">
+                    <Users className="h-4 w-4 text-[var(--color-text-muted)]" /> Equipe (3)
                   </div>
                 </div>
 
-                <div className="rounded-[1.8rem] border border-[var(--color-border-soft)] bg-white p-5 shadow-sm">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-semibold text-[var(--color-ink)]">Entrada de demanda</p>
-                    <Users className="h-4 w-4 text-[var(--color-text-muted)]" />
-                  </div>
-                  <div className="mt-4 space-y-3">
-                    {['Cliente Atlas aprovado', 'Briefing Aurora recebido', 'Nova campanha em triagem'].map((label) => (
-                      <div key={label} className="rounded-[1.2rem] bg-[var(--color-surface-soft)] px-4 py-3 text-sm text-[var(--color-ink)]">{label}</div>
-                    ))}
+                <div className="mt-auto space-y-1">
+                  <div className="flex items-center gap-2 rounded-[10px] bg-white px-3 py-2.5 text-xs text-[var(--color-success-ink)] border border-[var(--color-success-border)] shadow-sm">
+                     <div className="h-2 w-2 rounded-full bg-[var(--color-success-ink)] animate-pulse" />
+                     <span className="font-semibold">Operação Online</span>
                   </div>
                 </div>
               </div>
 
-              <div className="rounded-[1.8rem] border border-[var(--color-border-soft)] bg-white p-5 shadow-sm">
-                <div className="flex items-center justify-between">
+              {/* Main Content Pane */}
+              <div className="flex-1 bg-white p-6 lg:p-8 overflow-y-auto">
+                {/* Header */}
+                <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--color-text-muted)]">Command canvas</p>
-                    <h3 className="mt-2 text-2xl font-semibold tracking-[-0.04em] text-[var(--color-ink)]">O produto inteiro em uma leitura só</h3>
+                    <h2 className="text-2xl font-bold tracking-tight text-[var(--color-ink)]">Command Canvas</h2>
+                    <p className="mt-1 text-sm font-medium text-[var(--color-text-muted)]">O produto inteiro em uma visualização clara.</p>
                   </div>
-                  <div className="rounded-[1.1rem] bg-[var(--color-accent-soft)] p-3 text-[var(--color-accent-strong)]"><Workflow className="h-5 w-5" /></div>
+                  <div className="flex gap-2">
+                    <span className="flex cursor-pointer items-center gap-2 rounded-full border border-[var(--color-border-soft)] bg-white px-4 py-1.5 text-xs font-semibold text-[var(--color-ink)] shadow-sm hover:bg-[var(--color-surface-soft)]">
+                      <Workflow className="h-3.5 w-3.5" /> Filtrar pipeline
+                    </span>
+                  </div>
                 </div>
-                <div className="mt-6 grid gap-3 sm:grid-cols-3">
-                  {[['08', 'tarefas'], ['03', 'campanhas'], ['05', 'projetos']].map(([value, label]) => (
-                    <div key={label} className="rounded-[1.3rem] bg-[var(--color-surface-soft)] px-4 py-4">
-                      <p className="text-2xl font-semibold tracking-[-0.04em] text-[var(--color-ink)]">{value}</p>
-                      <p className="mt-2 text-sm text-[var(--color-text-muted)]">{label}</p>
+
+                {/* Stats Row */}
+                <div className="mb-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  {[{v: '12', l: 'Tarefas Atendidas', c: 'bg-[var(--color-info-soft)] text-[var(--color-info-ink)] border-[var(--color-info-border)]/50'},
+                    {v: '03', l: 'Campanhas em aprovação', c: 'bg-[#ff9e7a]/20 text-[#cc5c33] border-[#ff9e7a]/40'},
+                    {v: '05', l: 'Projetos em andamento', c: 'bg-white text-[var(--color-ink)] border-[var(--color-border-soft)] shadow-sm'}].map((s, i) => (
+                    <div key={i} className={`rounded-2xl border p-5 ${s.c}`}>
+                      <div className="text-3xl font-black tracking-tight">{s.v}</div>
+                      <div className="mt-1 text-xs font-bold uppercase tracking-wide opacity-80">{s.l}</div>
                     </div>
                   ))}
                 </div>
-                <div className="mt-4 grid gap-4 lg:grid-cols-2">
-                  <div className="rounded-[1.5rem] bg-[var(--color-surface-soft)] p-4">
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-semibold text-[var(--color-ink)]">Pipeline ativo</p>
-                      <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-[var(--color-success-ink)]">saudável</span>
+
+                {/* Bento Board */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  
+                  {/* Active Pipeline */}
+                  <div className="rounded-[1.5rem] border border-[var(--color-border-soft)] bg-white shadow-sm flex flex-col">
+                    <div className="border-b border-[var(--color-border-soft)] px-5 py-4">
+                      <h3 className="text-[13px] font-bold text-[var(--color-ink)] flex items-center gap-2"><div className="h-2 w-2 rounded-sm bg-[#ffbd2e]" /> Pipeline Ativo</h3>
                     </div>
-                    <div className="mt-4 space-y-3">
-                      {[{ icon: FolderKanban, label: 'Conteúdos em revisão' }, { icon: Film, label: 'Projeto Aurora em produção' }].map((item) => {
-                        const Icon = item.icon;
-                        return (
-                          <div key={item.label} className="flex items-center gap-3 rounded-[1.1rem] bg-white px-4 py-3 text-sm shadow-sm">
-                            <div className="rounded-xl bg-[var(--color-surface-soft)] p-2 text-[var(--color-ink)]"><Icon className="h-4 w-4" /></div>
-                            <span className="text-[var(--color-ink)]">{item.label}</span>
+                    <div className="p-4 space-y-3 flex-1 bg-[var(--color-surface)]">
+                      {/* Card 1 */}
+                      <div className="group cursor-pointer rounded-xl border border-[var(--color-border-soft)] bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-[var(--color-info-border)] hover:shadow-md">
+                        <div className="mb-3 flex items-start justify-between">
+                          <div className="flex items-center gap-2 text-[13px] font-bold text-[var(--color-ink)]">
+                            <FolderKanban className="h-4 w-4 text-[var(--color-info-ink)]" /> Revisão de Conteúdos
                           </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="rounded-[1.5rem] bg-[var(--color-surface-soft)] p-4">
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-semibold text-[var(--color-ink)]">Calendário</p>
-                      <CalendarRange className="h-4 w-4 text-[var(--color-text-muted)]" />
-                    </div>
-                    <div className="mt-4 space-y-3">
-                      {['09:00 Briefing validado', '13:30 Captação confirmada', '17:00 Revisão final'].map((label) => (
-                        <div key={label} className="rounded-[1.1rem] bg-white px-4 py-3 text-sm text-[var(--color-ink)] shadow-sm">{label}</div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                <div className="rounded-[1.8rem] border border-[var(--color-border-soft)] bg-white p-5 shadow-sm">
-                  <p className="text-sm font-semibold text-[var(--color-ink)]">Arquivos recentes</p>
-                  <div className="mt-4 space-y-3">
-                    {['Briefing master', 'Roteiro versão final', 'Assets aprovados'].map((label) => (
-                      <div key={label} className="flex items-center justify-between rounded-[1.2rem] bg-[var(--color-surface-soft)] px-4 py-3 text-sm">
-                        <span className="text-[var(--color-ink)]">{label}</span>
-                        <CheckCircle2 className="h-4 w-4 text-[var(--color-success-ink)]" />
+                          <span className="rounded bg-[var(--color-info-soft)] px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[var(--color-info-ink)]">Social</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <div className="text-[11px] font-medium text-[var(--color-text-muted)]">Cliente: Atlas / 12 Criativos</div>
+                          <div className="flex items-center -space-x-1">
+                             <div className="h-5 w-5 rounded-full border-2 border-white bg-slate-300 shadow-sm" />
+                             <div className="h-5 w-5 rounded-full border-2 border-white bg-slate-400 shadow-sm" />
+                          </div>
+                        </div>
                       </div>
-                    ))}
+                      
+                      {/* Card 2 */}
+                      <div className="group cursor-pointer rounded-xl border border-[var(--color-border-soft)] bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-[#ff9e7a] hover:shadow-md">
+                        <div className="mb-3 flex items-start justify-between">
+                          <div className="flex items-center gap-2 text-[13px] font-bold text-[var(--color-ink)]">
+                            <Film className="h-4 w-4 text-[#ff9e7a]" /> Projeto Aurora - Off
+                          </div>
+                          <span className="rounded bg-[#ff9e7a]/20 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[#cc5c33]">Filmmaker</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <div className="text-[11px] font-medium text-[var(--color-text-muted)]">Status: Edição Master</div>
+                          <div className="h-1.5 w-16 overflow-hidden rounded-full bg-[var(--color-surface-soft)]">
+                             <div className="h-full w-[60%] bg-[#ff9e7a] rounded-full" />
+                          </div>
+                        </div>
+                      </div>
+
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-6">
+                    {/* Calendar */}
+                    <div className="rounded-[1.5rem] border border-[var(--color-border-soft)] bg-white shadow-sm flex flex-col">
+                      <div className="border-b border-[var(--color-border-soft)] px-5 py-4 flex justify-between items-center">
+                        <h3 className="text-[13px] font-bold text-[var(--color-ink)] flex items-center gap-2"><div className="h-2 w-2 rounded-sm bg-[#95b2d0]" /> Tracking de Hoje</h3>
+                        <CalendarRange className="h-4 w-4 text-[var(--color-text-muted)]" />
+                      </div>
+                      <div className="p-4 space-y-2 flex-1">
+                        {[{t: '09:00', l: 'Briefing validado', d: true}, {t: '13:30', l: 'Captação confirmada', d: false}, {t: '17:00', l: 'Revisão final', d: false}].map((e, i) => (
+                          <div key={i} className={`flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[12px] font-semibold border ${e.d ? 'bg-white border-[var(--color-border-soft)] shadow-sm' : 'bg-[var(--color-surface)] border-transparent text-[var(--color-text-muted)]'}`}>
+                            <span className="w-10 opacity-70">{e.t}</span>
+                            <span className={`flex-1 ${e.d ? 'text-[var(--color-ink)]' : 'text-[var(--color-text-muted)]'}`}>{e.l}</span>
+                            <CheckCircle2 className={`h-4 w-4 ${e.d ? 'text-[var(--color-success-ink)]' : 'opacity-20'}`} />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Quick action / Entry */}
+                    <div className="rounded-[1.5rem] border border-[var(--color-border-soft)] bg-[linear-gradient(145deg,#172230,#0f1621)] p-5 shadow-lg relative overflow-hidden group hover:shadow-xl transition-shadow cursor-pointer">
+                      <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-[var(--color-accent)]/30 blur-2xl transition-all group-hover:bg-[var(--color-accent)]/50" />
+                      <div className="relative text-white z-10 flex justify-between items-center">
+                        <div>
+                           <h3 className="text-[14px] font-bold mb-1">Entrada Automatizada</h3>
+                           <p className="text-[11px] font-medium text-white/50">Demandas pelo formulário</p>
+                        </div>
+                        <div className="h-8 w-8 rounded-full bg-white/10 flex justify-center items-center backdrop-blur-md">
+                           <ArrowRight className="h-4 w-4 text-white" />
+                        </div>
+                      </div>
+                    </div>
+                    
                   </div>
                 </div>
 
-                <div className="rounded-[1.8rem] border border-[var(--color-accent-border-soft)] bg-[var(--color-accent-soft)]/75 p-5 shadow-sm">
-                  <div className="flex items-center gap-3">
-                    <div className="rounded-2xl bg-white p-3 text-[var(--color-accent-strong)]"><FolderOpenDot className="h-5 w-5" /></div>
-                    <div>
-                      <p className="text-sm font-semibold text-[var(--color-ink)]">Operação unificada</p>
-                      <p className="text-xs text-[var(--color-text-muted)]">social + conteúdo + produção</p>
-                    </div>
-                  </div>
-                  <div className="mt-5 flex items-center gap-2 text-sm text-[var(--color-success-ink)]">
-                    <ShieldCheck className="h-4 w-4" />
-                    Uma leitura só para entrada, execução e entrega
-                  </div>
-                </div>
               </div>
             </div>
           </div>

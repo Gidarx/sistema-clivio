@@ -74,9 +74,6 @@ export function WorkspaceSwitcher() {
                     {WORKSPACE_ROLE_LABELS[currentWorkspace.membership.role]}
                   </Badge>
                 </div>
-                <p className="mt-2 text-sm text-[var(--color-text-muted)]">
-                  Slug: {currentWorkspace.workspace.slug}
-                </p>
                 <p className="mt-1 text-sm text-[var(--color-text-muted)]">
                   Papel ativo: {WORKSPACE_ROLE_LABELS[currentWorkspaceRole ?? currentWorkspace.membership.role]}
                 </p>
@@ -128,7 +125,6 @@ export function WorkspaceSwitcher() {
                           {WORKSPACE_ROLE_LABELS[item.membership.role]}
                         </Badge>
                       </div>
-                      <p className="mt-1 text-sm text-[var(--color-text-muted)]">Slug: {item.workspace.slug}</p>
                     </div>
 
                     <button

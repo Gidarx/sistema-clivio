@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Users,
   Play,
@@ -17,7 +17,9 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
+import { DashboardWelcomeModal } from '../components/layout/DashboardWelcomeModal';
 import { Badge } from '../components/ui/Badge';
+import { DASHBOARD_WELCOME_STORAGE_KEY } from '../utils/operationalStorage';
 import {
   CAMPAIGN_STATUS_LABELS,
   CONTENT_STATUS_LABELS,
@@ -356,12 +358,7 @@ function FilmmakerDashboard({ state, currentUser, currentDisplayName, currentDis
           </div>
 
           <div className="max-w-3xl rounded-[28px] border border-white/50 bg-white/35 p-4 shadow-sm backdrop-blur-xl">
-            <p className="text-sm leading-7 text-[var(--color-text-muted)]">
-              Acompanhe o pipeline audiovisual do workspace com visão rápida de projetos, produção, aprovações,
-              entregáveis e alertas operacionais.
-            </p>
-
-            <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-white/55">
+            <div className="flex h-3 overflow-hidden rounded-full bg-white/55">
               {deliveryHealthSegments.map((segment) => (
                 <div
                   key={segment.label}
@@ -737,27 +734,49 @@ function FilmmakerDashboard({ state, currentUser, currentDisplayName, currentDis
 
 export default function Dashboard() {
   const { state, currentUser } = useAppContext();
+  const [isWelcomeModalOpen, setIsWelcomeModalOpen] = useState(false);
   const currentDisplayName = currentUser?.name || state.settings.profileName || 'Workspace User';
   const currentDisplayRole = currentUser?.role || state.settings.role || 'Equipe';
+  const viewerId = currentUser?.id ?? 'guest';
+  const welcomeModalStorageKey = `${DASHBOARD_WELCOME_STORAGE_KEY}:${viewerId}`;
 
-  if (state.settings.workspaceMode !== 'social_media') {
-    return (
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const hasDismissedModal = window.localStorage.getItem(welcomeModalStorageKey) === 'true';
+    setIsWelcomeModalOpen(!hasDismissedModal);
+  }, [welcomeModalStorageKey]);
+
+  const handleCloseWelcomeModal = () => {
+    setIsWelcomeModalOpen(false);
+
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(welcomeModalStorageKey, 'true');
+    }
+  };
+
+  const dashboardContent =
+    state.settings.workspaceMode !== 'social_media' ? (
       <FilmmakerDashboard
         state={state}
         currentUser={currentUser}
         currentDisplayName={currentDisplayName}
         currentDisplayRole={currentDisplayRole}
       />
+    ) : (
+      <SocialMediaDashboard
+        state={state}
+        currentUser={currentUser}
+        currentDisplayName={currentDisplayName}
+        currentDisplayRole={currentDisplayRole}
+      />
     );
-  }
 
   return (
-    <SocialMediaDashboard
-      state={state}
-      currentUser={currentUser}
-      currentDisplayName={currentDisplayName}
-      currentDisplayRole={currentDisplayRole}
-    />
+    <>
+      {dashboardContent}
+      <DashboardWelcomeModal open={isWelcomeModalOpen} onClose={handleCloseWelcomeModal} />
+    </>
   );
 }
 

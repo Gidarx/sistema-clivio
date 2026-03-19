@@ -13,7 +13,7 @@ export type StorageLike = {
   removeItem?(key: string): void;
 };
 
-export const WEATHER_CACHE_KEY = 'crextio-weather-card-v1';
+export const WEATHER_CACHE_KEY = 'clivio-weather-card-v1';
 export const WEATHER_CACHE_REFRESH_MS = 15 * 60 * 1000;
 const WEATHER_CACHE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 

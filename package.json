@@ -1,5 +1,5 @@
 {
-  "name": "crextio-dashboard",
+  "name": "clivio-dashboard",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -33,7 +33,7 @@
     "vite": "^6.2.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.54.2",
+    "@playwright/test": "^1.58.2",
     "@types/node": "^22.14.0",
     "@types/react-flatpickr": "^3.8.11",
     "autoprefixer": "^10.4.21",

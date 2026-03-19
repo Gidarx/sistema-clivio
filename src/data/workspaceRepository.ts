@@ -24,7 +24,7 @@ import {
   normalizeWorkspaceMode,
 } from '../utils/workspaceMode';
 
-export const WORKSPACE_STORAGE_KEY = 'crextio-operational-workspace-v3';
+export const WORKSPACE_STORAGE_KEY = 'clivio-operational-workspace-v3';
 export const DEFAULT_ACTOR_ID = 'user-1';
 export const DEFAULT_WORKSPACE_ID = 'workspace-demo';
 
@@ -79,7 +79,7 @@ function buildWorkspaceSlug(input: string) {
 }
 
 function buildWorkspaceName(currentUser?: User) {
-  return currentUser?.name?.trim() ? `${currentUser.name.trim()} Workspace` : 'Crextio Studio';
+  return currentUser?.name?.trim() ? `${currentUser.name.trim()} Workspace` : 'Clivio Studio';
 }
 
 function createSettingsRoleLabel(currentUser?: User) {
@@ -160,8 +160,8 @@ function normalizeWorkspace(workspace: Workspace | null | undefined, actorId: st
   const now = getNow();
   return {
     id: workspace?.id ?? DEFAULT_WORKSPACE_ID,
-    name: workspace?.name ?? 'Crextio Studio',
-    slug: workspace?.slug ?? 'crextio-studio',
+    name: workspace?.name ?? 'Clivio Studio',
+    slug: workspace?.slug ?? 'clivio-studio',
     createdAt: workspace?.createdAt ?? now,
     updatedAt: workspace?.updatedAt ?? workspace?.createdAt ?? now,
     createdById: workspace?.createdById ?? actorId,

@@ -3,8 +3,8 @@ import { WorkspaceState } from '../types';
 export const mockWorkspace: WorkspaceState = {
   workspace: {
     id: 'workspace-demo',
-    name: 'Crextio Studio',
-    slug: 'crextio-studio',
+    name: 'Clivio Studio',
+    slug: 'clivio-studio',
     createdAt: '2025-08-01T12:00:00.000Z',
     updatedAt: '2026-03-10T09:00:00.000Z',
     createdById: 'user-1',
@@ -60,28 +60,28 @@ export const mockWorkspace: WorkspaceState = {
     {
       id: 'user-1',
       name: 'Thayla Coutinho',
-      email: 'thayla@crextio.com',
+      email: 'thayla@clivio.com',
       role: 'Social Media',
       avatarUrl: 'https://i.pravatar.cc/120?img=12',
     },
     {
       id: 'user-2',
       name: 'Lora Mendes',
-      email: 'lora@crextio.com',
+      email: 'lora@clivio.com',
       role: 'Design',
       avatarUrl: 'https://i.pravatar.cc/120?img=32',
     },
     {
       id: 'user-3',
       name: 'Rafael Costa',
-      email: 'rafael@crextio.com',
+      email: 'rafael@clivio.com',
       role: 'Social Media',
       avatarUrl: 'https://i.pravatar.cc/120?img=15',
     },
     {
       id: 'user-4',
       name: 'Camila Rocha',
-      email: 'camila@crextio.com',
+      email: 'camila@clivio.com',
       role: 'Vídeo Maker',
       avatarUrl: 'https://i.pravatar.cc/120?img=44',
     },
@@ -678,7 +678,7 @@ export const mockWorkspace: WorkspaceState = {
   notificationReads: [],
   settings: {
     profileName: 'Thayla Coutinho',
-    profileEmail: 'thayla@crextio.com',
+    profileEmail: 'thayla@clivio.com',
     role: 'Social Media',
     workspaceMode: 'social_media',
     enabledModules: ['dashboard', 'clients', 'campaigns', 'contents', 'calendar', 'tasks', 'files', 'settings'],

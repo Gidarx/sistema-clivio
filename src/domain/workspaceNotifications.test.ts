@@ -14,7 +14,7 @@ describe('workspaceNotifications', () => {
         {
           id: 'invite-1',
           workspaceId: 'workspace-remote',
-          email: 'thayla@crextio.com',
+          email: 'thayla@clivio.com',
           role: 'manager',
           status: 'pending',
           invitedAt: '2026-03-12T09:00:00.000Z',

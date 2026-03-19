@@ -186,7 +186,7 @@ function takeFirstRelatedRow<TRow>(value: TRow | TRow[] | null | undefined) {
 
 function fallbackWorkspace(currentUser?: User | null): Workspace {
   const actorId = currentUser?.id ?? 'user-1';
-  const workspaceName = currentUser?.name?.trim() ? `${currentUser.name.trim()} Workspace` : 'Crextio Studio';
+  const workspaceName = currentUser?.name?.trim() ? `${currentUser.name.trim()} Workspace` : 'Clivio Studio';
   const workspaceSlug =
     workspaceName
       .toLowerCase()
@@ -520,6 +520,23 @@ export async function createWorkspaceRemote(client: SupabaseClient, name: string
   }
 
   return nextWorkspaceId as string;
+}
+
+export async function deleteWorkspaceRemote(client: SupabaseClient, workspaceId: string) {
+  const { data, error } = await client.rpc('delete_workspace', {
+    target_workspace_id: workspaceId,
+  });
+
+  if (error) {
+    throw new Error(`Supabase delete workspace: ${error.message}`);
+  }
+
+  const deletedWorkspaceId = Array.isArray(data) ? data[0]?.workspace_id : undefined;
+  if (!deletedWorkspaceId) {
+    throw new Error('Supabase delete workspace: workspace nao retornado.');
+  }
+
+  return deletedWorkspaceId as string;
 }
 
 export async function createWorkspaceInvitationRemote(

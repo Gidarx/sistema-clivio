@@ -1503,6 +1503,40 @@ begin
 end;
 $$;
 
+create or replace function public.delete_workspace(target_workspace_id text)
+returns table(workspace_id text)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  auth_user_id text := auth.uid()::text;
+  target_workspace public.workspaces%rowtype;
+begin
+  if auth_user_id is null then
+    raise exception 'Usuario autenticado nao encontrado.';
+  end if;
+
+  select *
+  into target_workspace
+  from public.workspaces
+  where id = target_workspace_id;
+
+  if target_workspace.id is null then
+    raise exception 'Workspace nao encontrado.';
+  end if;
+
+  if target_workspace.created_by_id is distinct from auth_user_id then
+    raise exception 'Apenas o criador do workspace pode exclui-lo.';
+  end if;
+
+  delete from public.workspaces
+  where id = target_workspace.id;
+
+  return query select target_workspace.id;
+end;
+$$;
+
 grant execute on function public.bootstrap_workspace(text, text) to authenticated;
 grant execute on function public.create_workspace(text, text) to authenticated;
 grant execute on function public.create_workspace_invitation(text, text, text) to authenticated;
@@ -1510,6 +1544,7 @@ grant execute on function public.accept_workspace_invitation(text) to authentica
 grant execute on function public.revoke_workspace_invitation(text) to authenticated;
 grant execute on function public.update_workspace_member_role(text, text) to authenticated;
 grant execute on function public.archive_workspace_member(text) to authenticated;
+grant execute on function public.delete_workspace(text) to authenticated;
 
 alter table public.workspace_invitations enable row level security;
 

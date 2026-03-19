@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { LoaderCircle, LockKeyhole, Mail, UserRound } from 'lucide-react';
 import { Card } from '../components/ui/Card';
+import { BrandLogo } from '../components/ui/BrandLogo';
 import { Field, Input } from '../components/forms/FormPrimitives';
 import { useAuthContext } from '../context/AuthContext';
 import Grainient from '../components/ui/Grainient';
 import { cn } from '../utils/format';
+import { MIN_PASSWORD_LENGTH, PASSWORD_POLICY_HINT, getPasswordPolicyError } from '../utils/passwordPolicy';
 
 type AuthMode = 'signin' | 'signup' | 'reset';
 
@@ -37,6 +39,11 @@ export default function AuthPage() {
       if (visualMode === 'signin') {
         await signIn({ email, password });
       } else if (visualMode === 'signup') {
+        const passwordPolicyError = getPasswordPolicyError(password);
+        if (passwordPolicyError) {
+          setFeedback(passwordPolicyError);
+          return;
+        }
         const result = await signUp({ name, email, password });
         setFeedback(
           result.requiresEmailConfirmation
@@ -50,8 +57,9 @@ export default function AuthPage() {
         await requestPasswordReset(email);
         setFeedback('Enviamos um link de redefinição. Abra o email e volte pelo link para atualizar a senha.');
       } else {
-        if (password.length < 6) {
-          setFeedback('Use uma senha com pelo menos 6 caracteres.');
+        const passwordPolicyError = getPasswordPolicyError(password);
+        if (passwordPolicyError) {
+          setFeedback(passwordPolicyError);
           return;
         }
         if (password !== confirmPassword) {
@@ -105,7 +113,10 @@ export default function AuthPage() {
         <Card className="overflow-hidden border-white/10 bg-black/40 p-0 text-white shadow-[0_28px_90px_rgba(0,0,0,0.5)] backdrop-blur-3xl">
           <div className="flex h-full flex-col justify-between gap-6 p-7 sm:p-8 lg:p-10">
             <div className="space-y-5">
-              <img src="/logo.png" alt="Logo" className="h-10 w-auto object-contain sm:h-12" />
+              <BrandLogo
+                iconClassName="h-10 w-10 sm:h-12 sm:w-12"
+                labelClassName="text-[18px] text-white sm:text-[20px]"
+              />
               <div className="space-y-4">
                 <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-[#ff9e7a]/90 sm:text-[11px]">
                   Sistema operacional de social media
@@ -213,7 +224,7 @@ export default function AuthPage() {
               </Field>
 
               {visualMode !== 'reset' ? (
-                <Field label={visualMode === 'recovery' ? 'Nova senha' : 'Senha'} hint={visualMode === 'signup' || visualMode === 'recovery' ? 'Use no mínimo 6 caracteres.' : undefined}>
+                <Field label={visualMode === 'recovery' ? 'Nova senha' : 'Senha'} hint={visualMode === 'signup' || visualMode === 'recovery' ? PASSWORD_POLICY_HINT : undefined}>
                   <div className="group relative">
                     <div className="pointer-events-none absolute left-0 top-0 z-10 flex h-full w-12 items-center justify-center text-gray-500 transition-colors group-focus-within:text-[var(--color-ink)]">
                       <LockKeyhole className="h-5 w-5" />
@@ -224,7 +235,7 @@ export default function AuthPage() {
                       onChange={(event) => setPassword(event.target.value)}
                       placeholder={visualMode === 'recovery' ? 'Defina a nova senha' : 'Sua senha'}
                       className="h-14 w-full rounded-2xl border-gray-200 bg-white/50 pl-12 pr-4 text-[15px] shadow-sm backdrop-blur-sm transition-all focus:border-[var(--color-ink)] focus:bg-white focus:ring-1 focus:ring-[var(--color-ink)]"
-                      minLength={6}
+                      minLength={MIN_PASSWORD_LENGTH}
                       required
                     />
                   </div>
@@ -243,7 +254,7 @@ export default function AuthPage() {
                       onChange={(event) => setConfirmPassword(event.target.value)}
                       placeholder="Repita a nova senha"
                       className="h-14 w-full rounded-2xl border-gray-200 bg-white/50 pl-12 pr-4 text-[15px] shadow-sm backdrop-blur-sm transition-all focus:border-[var(--color-ink)] focus:bg-white focus:ring-1 focus:ring-[var(--color-ink)]"
-                      minLength={6}
+                      minLength={MIN_PASSWORD_LENGTH}
                       required
                     />
                   </div>

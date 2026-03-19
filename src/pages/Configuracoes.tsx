@@ -5,6 +5,7 @@ import { Badge } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
 import { DatePicker } from '../components/forms/DatePicker';
 import { EmptyState } from '../components/ui/EmptyState';
+import { Modal } from '../components/ui/Modal';
 import { useAppContext } from '../context/AppContext';
 import { useAuthContext } from '../context/AuthContext';
 import { WorkspaceMode, WorkspaceRole, WorkspaceSettings } from '../types';
@@ -86,6 +87,7 @@ export default function Configuracoes() {
     workspaceInvitations,
     incomingInvitations,
     createWorkspace,
+    deleteWorkspace,
     switchWorkspace,
     inviteWorkspaceMember,
     acceptWorkspaceInvitation,
@@ -113,6 +115,10 @@ export default function Configuracoes() {
   const [isSubmittingInvite, setIsSubmittingInvite] = useState(false);
   const [isUpdatingAvatar, setIsUpdatingAvatar] = useState(false);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | undefined>(currentUser?.avatarUrl);
+  const [isDeleteWorkspaceModalOpen, setIsDeleteWorkspaceModalOpen] = useState(false);
+  const [deleteWorkspaceNameConfirmation, setDeleteWorkspaceNameConfirmation] = useState('');
+  const [deleteWorkspaceActionConfirmation, setDeleteWorkspaceActionConfirmation] = useState('');
+  const [isDeletingWorkspace, setIsDeletingWorkspace] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -130,6 +136,13 @@ export default function Configuracoes() {
   useEffect(() => {
     setWorkspaceMode(state.settings.workspaceMode);
   }, [state.settings.workspaceMode]);
+
+  useEffect(() => {
+    setIsDeleteWorkspaceModalOpen(false);
+    setDeleteWorkspaceNameConfirmation('');
+    setDeleteWorkspaceActionConfirmation('');
+    setIsDeletingWorkspace(false);
+  }, [currentWorkspaceId]);
 
   const currentWorkspace = availableWorkspaces.find((item) => item.workspace.id === currentWorkspaceId)?.workspace ?? state.workspace;
   const activeMembers = useMemo(
@@ -156,6 +169,23 @@ export default function Configuracoes() {
   const canManageInvitations = canViewWorkspaceInvites(currentWorkspaceRole);
   const canCreateSelectedInvitation = canInviteWorkspaceRole(currentWorkspaceRole, inviteRole);
   const canEditWorkspaceSettings = currentWorkspaceRole == null || canManageWorkspaceSettings(currentWorkspaceRole);
+  const currentWorkspaceCreator =
+    currentWorkspace?.createdById != null
+      ? state.users.find((user) => user.id === currentWorkspace.createdById)
+      : undefined;
+  const currentWorkspaceCreatorLabel = currentWorkspace
+    ? currentWorkspace.createdById === currentUser?.id
+      ? 'Voce'
+      : currentWorkspaceCreator?.name ?? 'criador original'
+    : 'criador original';
+  const deleteConfirmationKeyword = 'EXCLUIR';
+  const isCurrentWorkspaceCreator = Boolean(currentWorkspace && currentWorkspace.createdById === currentUser?.id);
+  const canDeleteCurrentWorkspace = Boolean(authEnabled && currentWorkspace && isCurrentWorkspaceCreator);
+  const isDeleteConfirmationReady = Boolean(
+    currentWorkspace &&
+      deleteWorkspaceNameConfirmation.trim() === currentWorkspace.name.trim() &&
+      deleteWorkspaceActionConfirmation.trim().toUpperCase() === deleteConfirmationKeyword,
+  );
   const normalizedProfileDraft = {
     name: profileDraft.name.trim(),
     email: profileDraft.email.trim(),
@@ -290,6 +320,30 @@ export default function Configuracoes() {
       }
     } finally {
       setIsSubmittingInvite(false);
+    }
+  };
+
+  const resetDeleteWorkspaceFlow = () => {
+    setIsDeleteWorkspaceModalOpen(false);
+    setDeleteWorkspaceNameConfirmation('');
+    setDeleteWorkspaceActionConfirmation('');
+  };
+
+  const closeDeleteWorkspaceModal = () => {
+    if (isDeletingWorkspace) return;
+    resetDeleteWorkspaceFlow();
+  };
+
+  const handleDeleteWorkspace = async () => {
+    if (!currentWorkspace || !isDeleteConfirmationReady) return;
+
+    setIsDeletingWorkspace(true);
+    try {
+      await deleteWorkspace(currentWorkspace.id);
+      resetDeleteWorkspaceFlow();
+    } catch {
+    } finally {
+      setIsDeletingWorkspace(false);
     }
   };
 
@@ -471,7 +525,6 @@ export default function Configuracoes() {
                                 <p className="text-lg font-semibold text-[var(--color-ink)]">{item.workspace.name}</p>
                                 <Badge tone={getRoleTone(item.membership.role)}>{WORKSPACE_ROLE_LABELS[item.membership.role]}</Badge>
                               </div>
-                              <p className="mt-1 text-sm text-[var(--color-text-muted)]">Slug: {item.workspace.slug}</p>
                             </div>
                             <button
                               type="button"
@@ -564,6 +617,53 @@ export default function Configuracoes() {
                         <Badge tone="blue">{label}</Badge>
                       </React.Fragment>
                     ))}
+                  </div>
+                </div>
+              </Card>
+
+              <Card>
+                <div className="flex items-center gap-3">
+                  <div className="rounded-full bg-[var(--color-danger-soft)] p-3 text-[var(--color-danger-ink)]">
+                    <Trash2 className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-medium text-[var(--color-ink)]">Zona de risco</h2>
+                    <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+                      A exclusao do workspace remove permanentemente membros, projetos, clientes, tarefas, arquivos e convites vinculados.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-6 rounded-[28px] border border-[var(--color-danger-border)] bg-[linear-gradient(135deg,rgba(255,245,242,1),rgba(255,255,255,1))] p-6 shadow-[0_18px_44px_rgba(179,80,53,0.08)]">
+                  <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+                    <div className="space-y-3">
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-danger-ink)]">Workspace atual</p>
+                        <h3 className="mt-3 text-2xl font-semibold text-[var(--color-ink)]">{currentWorkspace?.name ?? 'Workspace'}</h3>
+                      </div>
+                      <div className="space-y-1 text-sm leading-6 text-[var(--color-text-muted)]">
+                        <p>Criado por {currentWorkspaceCreatorLabel}.</p>
+                        <p>Admins e managers nao podem excluir este workspace se nao forem os criadores.</p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsDeleteWorkspaceModalOpen(true)}
+                      disabled={!canDeleteCurrentWorkspace || isWorkspaceSwitching || isDeletingWorkspace || !currentWorkspace}
+                      className="inline-flex items-center justify-center gap-2 rounded-full border border-[var(--color-danger-border)] bg-white px-5 py-3 text-sm font-medium text-[var(--color-danger-ink)] transition hover:bg-[var(--color-danger-soft)] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      Excluir workspace
+                    </button>
+                  </div>
+
+                  <div className="mt-5 rounded-[22px] border border-[var(--color-border-soft)] bg-white/80 p-4 text-sm leading-6 text-[var(--color-text-muted)]">
+                    {!authEnabled
+                      ? 'A exclusao permanente do workspace exige sessao autenticada.'
+                      : isCurrentWorkspaceCreator
+                        ? 'Somente voce, como criador deste workspace, pode concluir a exclusao.'
+                        : 'Somente o criador original pode excluir este workspace. Seu papel atual nao libera essa acao.'}
                   </div>
                 </div>
               </Card>
@@ -1181,6 +1281,85 @@ export default function Configuracoes() {
           ) : null}
         </div>
       </div>
+
+      <Modal
+        open={isDeleteWorkspaceModalOpen}
+        title={`Excluir ${currentWorkspace?.name ?? 'workspace'}`}
+        description="Essa acao e permanente e so pode ser concluida pelo criador do workspace."
+        onClose={closeDeleteWorkspaceModal}
+        size="md"
+      >
+        <div className="space-y-6">
+          <div className="rounded-[28px] border border-[var(--color-danger-border)] bg-[linear-gradient(135deg,rgba(255,245,242,1),rgba(255,255,255,1))] p-6 shadow-[0_18px_44px_rgba(179,80,53,0.08)]">
+            <div className="flex items-start gap-4">
+              <div className="rounded-full bg-white p-3 text-[var(--color-danger-ink)] shadow-sm">
+                <Trash2 className="h-5 w-5" />
+              </div>
+              <div className="space-y-3">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-danger-ink)]">Confirmacao forte</p>
+                  <h3 className="mt-2 text-xl font-semibold text-[var(--color-ink)]">Revise antes de excluir</h3>
+                </div>
+                <p className="text-sm leading-6 text-[var(--color-text-muted)]">
+                  Todos os dados ligados a este workspace serao removidos em cascata, incluindo membros, convites, clientes, campanhas, conteudos, projetos, tarefas, recursos e configuracoes.
+                </p>
+                <div className="rounded-[22px] border border-white/70 bg-white/80 p-4 text-sm leading-6 text-[var(--color-text-muted)]">
+                  Workspace alvo: <span className="font-semibold text-[var(--color-ink)]">{currentWorkspace?.name ?? 'Workspace'}</span>
+                  <br />
+                  Criador autorizado: <span className="font-semibold text-[var(--color-ink)]">{currentWorkspaceCreatorLabel}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid gap-4">
+            <label className="space-y-2 text-sm font-medium text-[var(--color-ink)]">
+              <span>Digite o nome exato do workspace</span>
+              <input
+                value={deleteWorkspaceNameConfirmation}
+                onChange={(event) => setDeleteWorkspaceNameConfirmation(event.target.value)}
+                placeholder={currentWorkspace?.name ?? 'Nome do workspace'}
+                autoComplete="off"
+                className="w-full rounded-2xl border border-[var(--color-border)] bg-white px-4 py-3 outline-none transition focus:border-[var(--color-danger-ink)]"
+              />
+            </label>
+
+            <label className="space-y-2 text-sm font-medium text-[var(--color-ink)]">
+              <span>Para confirmar, digite {deleteConfirmationKeyword}</span>
+              <input
+                value={deleteWorkspaceActionConfirmation}
+                onChange={(event) => setDeleteWorkspaceActionConfirmation(event.target.value)}
+                placeholder={deleteConfirmationKeyword}
+                autoComplete="off"
+                className="w-full rounded-2xl border border-[var(--color-border)] bg-white px-4 py-3 outline-none transition focus:border-[var(--color-danger-ink)]"
+              />
+            </label>
+          </div>
+
+          <div className="rounded-[22px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-4 text-sm leading-6 text-[var(--color-text-muted)]">
+            Mesmo com papel de admin ou manager, a exclusao nao sera aceita se a pessoa autenticada nao for quem criou o workspace.
+          </div>
+
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={closeDeleteWorkspaceModal}
+              disabled={isDeletingWorkspace}
+              className="rounded-full border border-[var(--color-border)] px-5 py-3 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-surface-soft)] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleDeleteWorkspace()}
+              disabled={!canDeleteCurrentWorkspace || !isDeleteConfirmationReady || isDeletingWorkspace}
+              className="rounded-full bg-[var(--color-danger-ink)] px-5 py-3 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isDeletingWorkspace ? 'Excluindo...' : 'Excluir workspace permanentemente'}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

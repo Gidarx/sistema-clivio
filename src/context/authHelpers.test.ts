@@ -10,6 +10,6 @@ describe('authHelpers', () => {
 
   it('builds the password recovery redirect URL without double slashes', () => {
     expect(getPasswordRecoveryRedirectUrl('http://localhost:3000')).toBe('http://localhost:3000/auth?mode=recovery');
-    expect(getPasswordRecoveryRedirectUrl('https://crextio.app/')).toBe('https://crextio.app/auth?mode=recovery');
+    expect(getPasswordRecoveryRedirectUrl('https://clivio.app/')).toBe('https://clivio.app/auth?mode=recovery');
   });
 });

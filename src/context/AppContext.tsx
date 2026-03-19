@@ -12,6 +12,7 @@ import {
   archiveWorkspaceMemberRemote,
   createWorkspaceInvitationRemote,
   createWorkspaceRemote,
+  deleteWorkspaceRemote,
   ensureWorkspaceAccess,
   fetchIncomingWorkspaceInvitations,
   fetchWorkspaceStateFromSupabase,
@@ -92,10 +93,12 @@ import {
 import { createId } from '../utils/format';
 import { canManageWorkspaceSettings, canMutateWorkspaceData } from '../utils/workspaceAccess';
 import { buildWorkspaceNotifications } from '../domain/workspaceNotifications';
-
-const ACTIVE_WORKSPACE_STORAGE_KEY = 'crextio-active-workspace-id';
-const BROWSER_NOTIFICATIONS_STORAGE_KEY = 'crextio-browser-notifications';
-const DELIVERED_NOTIFICATIONS_STORAGE_KEY = 'crextio-delivered-notifications';
+import {
+  ACTIVE_WORKSPACE_STORAGE_KEY,
+  BROWSER_NOTIFICATIONS_STORAGE_KEY,
+  DELIVERED_NOTIFICATIONS_STORAGE_KEY,
+  clearPersistedWorkspaceStateFromWindow,
+} from '../utils/operationalStorage';
 
 type AppContextValue = {
   state: WorkspaceState;
@@ -116,6 +119,7 @@ type AppContextValue = {
   browserNotificationPermission: NotificationPermission | 'unsupported';
   switchWorkspace: (workspaceId: string) => Promise<void>;
   createWorkspace: (values: WorkspaceFormValues) => Promise<string | undefined>;
+  deleteWorkspace: (workspaceId: string) => Promise<void>;
   inviteWorkspaceMember: (values: WorkspaceInvitationFormValues) => Promise<string | undefined>;
   acceptWorkspaceInvitation: (invitationId: string) => Promise<void>;
   revokeWorkspaceInvitation: (invitationId: string) => Promise<void>;
@@ -331,10 +335,14 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
   const commitState = (nextState: WorkspaceState) => {
     const normalized = normalizeWorkspaceState(nextState, actorId);
     stateRef.current = normalized;
-    repositoryRef.current.save(normalized);
+    if (!remoteEnabled) {
+      repositoryRef.current.save(normalized);
+    }
     if (normalized.workspace?.id) {
       preferredWorkspaceIdRef.current = normalized.workspace.id;
-      persistPreferredWorkspaceId(normalized.workspace.id);
+      if (!remoteEnabled) {
+        persistPreferredWorkspaceId(normalized.workspace.id);
+      }
     }
     startTransition(() => setState(normalized));
     return normalized;
@@ -368,6 +376,12 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
   };
 
   useEffect(() => {
+    if (!remoteEnabled) return;
+    clearPersistedWorkspaceStateFromWindow();
+    preferredWorkspaceIdRef.current = undefined;
+  }, [currentUser?.id, remoteEnabled]);
+
+  useEffect(() => {
     let cancelled = false;
     setIsBooting(true);
 
@@ -393,7 +407,6 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
 
         if (!cancelled) {
           stateRef.current = normalized;
-          repositoryRef.current.save(normalized);
           setState(normalized);
           setIsBooting(false);
         }
@@ -425,10 +438,10 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
   }, [actorId, currentUser, remoteEnabled]);
 
   useEffect(() => {
-    if (!isBooting) {
+    if (!isBooting && !remoteEnabled) {
       repositoryRef.current.save(state);
     }
-  }, [isBooting, state]);
+  }, [isBooting, remoteEnabled, state]);
 
   const enqueueRemoteOperation = <T,>(operation: () => Promise<T>) => {
     if (!remoteEnabled || !currentUser) {
@@ -523,6 +536,44 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
       return workspaceId;
     } catch {
       return undefined;
+    } finally {
+      setIsWorkspaceSwitching(false);
+    }
+  };
+
+  const deleteWorkspace = async (workspaceId: string) => {
+    if (!remoteEnabled || !currentUser) {
+      notify('Exclusao de workspace exige sessao autenticada no Supabase.', 'info');
+      return;
+    }
+
+    const targetWorkspace =
+      remoteWorkspaceAccess.find((item) => item.workspace.id === workspaceId)?.workspace ??
+      (stateRef.current.workspace?.id === workspaceId ? stateRef.current.workspace : undefined);
+
+    if (!targetWorkspace) {
+      notify('Workspace nao encontrado para exclusao.', 'error');
+      return;
+    }
+
+    if (targetWorkspace.createdById !== currentUser.id) {
+      notify('Apenas o criador do workspace pode exclui-lo.', 'error');
+      return;
+    }
+
+    setIsWorkspaceSwitching(true);
+    try {
+      await enqueueRemoteOperation(() => deleteWorkspaceRemote(getSupabaseBrowserClient(), workspaceId));
+
+      const nextWorkspaceId =
+        stateRef.current.workspace?.id && stateRef.current.workspace.id !== workspaceId
+          ? stateRef.current.workspace.id
+          : remoteWorkspaceAccess.find((item) => item.workspace.id !== workspaceId)?.workspace.id;
+
+      await syncRemoteWorkspace(nextWorkspaceId);
+      notify('Workspace excluido permanentemente.', 'success');
+    } catch (error) {
+      throw error;
     } finally {
       setIsWorkspaceSwitching(false);
     }
@@ -1067,6 +1118,7 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
       browserNotificationPermission,
       switchWorkspace,
       createWorkspace,
+      deleteWorkspace,
       inviteWorkspaceMember,
       acceptWorkspaceInvitation,
       revokeWorkspaceInvitation,
@@ -1114,6 +1166,7 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
       archiveWorkspaceMember,
       availableWorkspaces,
       createWorkspace,
+      deleteWorkspace,
       acceptWorkspaceInvitation,
       addCampaign,
       addProjectDeliverable,

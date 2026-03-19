@@ -3,6 +3,8 @@ import { AuthChangeEvent, Session, User as SupabaseAuthUser } from '@supabase/su
 import { getPasswordRecoveryRedirectUrl, isRecoverySearch } from './authHelpers';
 import { getSupabaseBrowserClient, isSupabaseConfigured } from '../lib/supabase';
 import { User } from '../types';
+import { clearOperationalBrowserStateFromWindow } from '../utils/operationalStorage';
+import { getPasswordPolicyError } from '../utils/passwordPolicy';
 
 type SignInInput = {
   email: string;
@@ -155,6 +157,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       }
 
       if (!nextSession?.user) {
+        clearOperationalBrowserStateFromWindow();
         startTransition(() => setProfile(null));
         if (event === 'SIGNED_OUT') {
           setIsRecoveryMode(false);
@@ -225,6 +228,12 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       return { requiresEmailConfirmation: false };
     }
 
+    const passwordPolicyError = getPasswordPolicyError(password);
+    if (passwordPolicyError) {
+      setAuthError(passwordPolicyError);
+      throw new Error(passwordPolicyError);
+    }
+
     setAuthError(null);
     const client = getSupabaseBrowserClient();
     const { data, error } = await client.auth.signUp({
@@ -256,6 +265,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       setAuthError(error.message);
       throw error;
     }
+    clearOperationalBrowserStateFromWindow();
     setIsRecoveryMode(false);
   };
 
@@ -273,6 +283,13 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
 
   const updatePassword = async (password: string) => {
     if (!isEnabled) return;
+
+    const passwordPolicyError = getPasswordPolicyError(password);
+    if (passwordPolicyError) {
+      setAuthError(passwordPolicyError);
+      throw new Error(passwordPolicyError);
+    }
+
     setAuthError(null);
     const client = getSupabaseBrowserClient();
     const { error } = await client.auth.updateUser({ password });

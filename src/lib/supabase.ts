@@ -2,6 +2,7 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 export type SupabaseRuntimeConfig = {
   url?: string;
+  publishableKey?: string;
   anonKey?: string;
   serviceRoleKey?: string;
   projectId?: string;
@@ -24,6 +25,8 @@ function readEnvValue(key: string) {
 export function getSupabaseRuntimeConfig(): SupabaseRuntimeConfig {
   return {
     url: readEnvValue('VITE_SUPABASE_URL') ?? readEnvValue('SUPABASE_URL'),
+    publishableKey:
+      readEnvValue('VITE_SUPABASE_PUBLISHABLE_KEY') ?? readEnvValue('SUPABASE_PUBLISHABLE_KEY'),
     anonKey: readEnvValue('VITE_SUPABASE_ANON_KEY') ?? readEnvValue('SUPABASE_ANON_KEY'),
     serviceRoleKey: readEnvValue('SUPABASE_SERVICE_ROLE_KEY'),
     projectId: readEnvValue('VITE_SUPABASE_PROJECT_ID') ?? readEnvValue('SUPABASE_PROJECT_ID'),
@@ -33,12 +36,14 @@ export function getSupabaseRuntimeConfig(): SupabaseRuntimeConfig {
 
 export function isSupabaseConfigured() {
   const config = getSupabaseRuntimeConfig();
-  return !config.disabled && Boolean(config.url && config.anonKey);
+  return !config.disabled && Boolean(config.url && (config.publishableKey || config.anonKey));
 }
 
 function assertSupabaseConfig(config: SupabaseRuntimeConfig, requireServiceRole = false) {
-  if (!config.url || !config.anonKey) {
-    throw new Error('Supabase não configurado. Defina VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY.');
+  if (!config.url || (!config.publishableKey && !config.anonKey)) {
+    throw new Error(
+      'Supabase não configurado. Defina VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY ou VITE_SUPABASE_ANON_KEY.',
+    );
   }
 
   if (requireServiceRole && !config.serviceRoleKey) {
@@ -53,7 +58,7 @@ export function getSupabaseBrowserClient() {
   assertSupabaseConfig(config);
 
   if (!browserClient) {
-    browserClient = createClient(config.url!, config.anonKey!, {
+    browserClient = createClient(config.url!, config.publishableKey ?? config.anonKey!, {
       auth: {
         autoRefreshToken: true,
         persistSession: true,
@@ -74,7 +79,8 @@ export function createSupabaseNodeClient(options?: {
   const requireServiceRole = options?.requireServiceRole ?? useServiceRole;
   assertSupabaseConfig(config, requireServiceRole);
 
-  const key = useServiceRole && config.serviceRoleKey ? config.serviceRoleKey : config.anonKey;
+  const key =
+    useServiceRole && config.serviceRoleKey ? config.serviceRoleKey : (config.publishableKey ?? config.anonKey);
 
   return createClient(config.url!, key!, {
     auth: {
