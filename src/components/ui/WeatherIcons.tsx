@@ -44,24 +44,32 @@ export function PremiumMoon({ className = '' }: IconProps) {
     <svg viewBox="0 0 100 100" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#818CF8" stopOpacity="0.6" />
-          <stop offset="100%" stopColor="#4F46E5" stopOpacity="0" />
+          <stop offset="0%" stopColor="#818CF8" stopOpacity="0.5" />
+          <stop offset="100%" stopColor="#3730A3" stopOpacity="0" />
         </radialGradient>
         <linearGradient id="moonBody" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#E0E7FF" />
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="30%" stopColor="#E0E7FF" />
           <stop offset="100%" stopColor="#6366F1" />
         </linearGradient>
       </defs>
       <circle cx="50" cy="50" r="35" fill="url(#moonGlow)" className="animate-pulse" />
       
-      <path
-        d="M60 20C43.4315 20 30 33.4315 30 50C30 66.5685 43.4315 80 60 80C55 80 35 75 35 50C35 25 55 20 60 20Z"
-        fill="url(#moonBody)"
-      />
+      <g>
+        <circle cx="50" cy="50" r="28" fill="url(#moonBody)" />
+        <g fill="#4F46E5" opacity="0.15" style={{ mixBlendMode: 'multiply' }}>
+           <circle cx="40" cy="34" r="4.5" />
+           <circle cx="60" cy="44" r="6" />
+           <circle cx="48" cy="62" r="5" />
+           <circle cx="35" cy="50" r="3" />
+           <circle cx="58" cy="64" r="2.5" />
+        </g>
+      </g>
       
-      <circle cx="75" cy="25" r="2" fill="#E0E7FF" className="animate-[ping_3s_ease-in-out_infinite]" />
-      <circle cx="20" cy="40" r="1.5" fill="#E0E7FF" className="animate-[ping_4s_ease-in-out_infinite_1s]" />
+      <circle cx="75" cy="25" r="2" fill="#E0E7FF" className="animate-[ping_4s_ease-in-out_infinite]" />
+      <circle cx="20" cy="35" r="1.5" fill="#E0E7FF" className="animate-[ping_3s_ease-in-out_infinite_1s]" />
       <circle cx="80" cy="65" r="1.5" fill="#E0E7FF" className="animate-[ping_5s_ease-in-out_infinite_2s]" />
+      <circle cx="25" cy="75" r="1" fill="#E0E7FF" className="animate-[ping_6s_ease-in-out_infinite]" />
     </svg>
   );
 }
@@ -282,7 +290,8 @@ export function PremiumCloudMoon({ className = '' }: IconProps) {
     <svg viewBox="0 0 100 100" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <radialGradient id="cmMoonBody" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#E0E7FF" />
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="30%" stopColor="#E0E7FF" />
           <stop offset="100%" stopColor="#6366F1" />
         </radialGradient>
         <linearGradient id="cmCloudBody" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -291,11 +300,15 @@ export function PremiumCloudMoon({ className = '' }: IconProps) {
         </linearGradient>
       </defs>
       
-      <path
-        d="M45 15C31.7452 15 21 25.7452 21 39C21 52.2548 31.7452 63 45 63C41 63 25 59 25 39C25 19 41 15 45 15Z"
-        fill="url(#cmMoonBody)"
-        className="animate-pulse"
-      />
+      <g className="animate-pulse">
+        <circle cx="45" cy="39" r="24" fill="url(#cmMoonBody)" />
+        <g fill="#4F46E5" opacity="0.15" style={{ mixBlendMode: 'multiply' }}>
+           <circle cx="35" cy="28" r="3.5" />
+           <circle cx="54" cy="35" r="5" />
+           <circle cx="42" cy="50" r="4" />
+           <circle cx="32" cy="42" r="2" />
+        </g>
+      </g>
 
       <g >
         <path
