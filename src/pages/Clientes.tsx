@@ -221,7 +221,7 @@ export default function Clientes() {
 
           {filteredClients.length ? (
             <div className="space-y-2 lg:space-y-4">
-              <div className="hidden grid-cols-[minmax(0,1.35fr)_170px_180px_160px_auto] gap-5 px-5 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-text-muted)] opacity-80 lg:grid lg:gap-6">
+              <div className="hidden grid-cols-[minmax(0,1fr)_170px_180px_160px_220px] gap-5 px-5 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-text-muted)] opacity-80 lg:grid lg:gap-6">
                 <span>Marca</span>
                 <span>Contato</span>
                 <span>Operação</span>
@@ -233,7 +233,7 @@ export default function Clientes() {
                 {filteredClients.map((client) => {
                   const owner = usersRecord[client.ownerId ?? ''];
                   return (
-                    <div key={client.id} className="group grid items-center gap-5 lg:gap-6 rounded-[28px] border border-[var(--color-border-soft)] bg-white p-5 shadow-sm transition-all hover:-translate-y-1 hover:border-[var(--color-ink)] hover:shadow-lg lg:grid-cols-[minmax(0,1.35fr)_170px_180px_160px_auto]">
+                    <div key={client.id} className="group grid items-center gap-5 lg:gap-6 rounded-[28px] border border-[var(--color-border-soft)] bg-white p-5 shadow-sm transition-all hover:-translate-y-1 hover:border-[var(--color-ink)] hover:shadow-lg lg:grid-cols-[minmax(0,1fr)_170px_180px_160px_220px]">
                       <div className="min-w-0">
                         <div className="flex items-center gap-4">
                           {client.avatarUrl ? (
@@ -274,7 +274,7 @@ export default function Clientes() {
                         <p className="opacity-80">{owner?.role ?? 'Operação'}</p>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-start lg:justify-end gap-2 border-t border-[var(--color-border-soft)] pt-4 lg:border-t-0 lg:pt-0">
+                      <div className="flex flex-wrap items-center justify-start gap-2 border-t border-[var(--color-border-soft)] pt-4 lg:flex-nowrap lg:justify-end lg:border-t-0 lg:pt-0">
                         <button
                           type="button"
                           onClick={() => navigate(`/app/clientes/${client.id}`)}
