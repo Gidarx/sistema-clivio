@@ -75,7 +75,7 @@ export function PremiumCloud({ className = '' }: IconProps) {
           <stop offset="100%" stopColor="#94A3B8" />
         </linearGradient>
       </defs>
-      <g className="animate-[bounce_4s_ease-in-out_infinite]">
+      <g >
         <path
           d="M75 65H25C16.7157 65 10 58.2843 10 50C10 42.149 16.0337 35.7001 23.7196 35.068C26.1517 23.7547 36.3312 15 48.5 15C59.9056 15 69.5694 22.8465 72.8028 33.447C73.5186 33.3516 74.2525 33.3023 75 33.3023C83.2843 33.3023 90 40.018 90 48.3023C90 56.5866 83.2843 65 75 65Z"
           fill="url(#cloudBody)"
@@ -116,7 +116,7 @@ export function PremiumCloudSun({ className = '' }: IconProps) {
         ))}
       </g>
 
-      <g className="animate-[bounce_4s_ease-in-out_infinite]">
+      <g >
         <path
           d="M80 68H35C26.7157 68 20 61.2843 20 53C20 45.149 26.0337 38.7001 33.7196 38.068C36.1517 26.7547 46.3312 18 58.5 18C69.9056 18 79.5694 25.8465 82.8028 36.447C83.5186 36.3516 84.2525 36.3023 85 36.3023C93.2843 36.3023 100 43.018 100 51.3023C100 59.5866 93.2843 68 85 68H80Z"
           fill="url(#csCloudBody)"
@@ -297,7 +297,7 @@ export function PremiumCloudMoon({ className = '' }: IconProps) {
         className="animate-pulse"
       />
 
-      <g className="animate-[bounce_5s_ease-in-out_infinite]">
+      <g >
         <path
           d="M80 68H35C26.7157 68 20 61.2843 20 53C20 45.149 26.0337 38.7001 33.7196 38.068C36.1517 26.7547 46.3312 18 58.5 18C69.9056 18 79.5694 25.8465 82.8028 36.447C83.5186 36.3516 84.2525 36.3023 85 36.3023C93.2843 36.3023 100 43.018 100 51.3023C100 59.5866 93.2843 68 85 68H80Z"
           fill="url(#cmCloudBody)"
