@@ -245,6 +245,70 @@ function getCoordinates() {
   });
 }
 
+function getLocationLabelFromReverseGeocode(
+  payload: unknown,
+  fallbackLabel: string,
+) {
+  if (!payload || typeof payload !== 'object') return fallbackLabel;
+
+  const data = payload as {
+    name?: unknown;
+    display_name?: unknown;
+    address?: Record<string, unknown>;
+  };
+
+  const address = data.address ?? {};
+  const candidates = [
+    address.city,
+    address.town,
+    address.village,
+    address.municipality,
+    address.suburb,
+    address.county,
+    data.name,
+  ];
+
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim().length > 0) {
+      return candidate.trim();
+    }
+  }
+
+  if (typeof data.display_name === 'string' && data.display_name.trim().length > 0) {
+    return data.display_name.split(',')[0]?.trim() || fallbackLabel;
+  }
+
+  return fallbackLabel;
+}
+
+async function fetchLocationLabel(coordinates: Coordinates, signal: AbortSignal) {
+  if (coordinates.source === 'fallback') {
+    return coordinates.label;
+  }
+
+  const language =
+    typeof navigator !== 'undefined' && typeof navigator.language === 'string'
+      ? navigator.language
+      : 'pt-BR';
+
+  const response = await fetch(
+    `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${coordinates.latitude}&lon=${coordinates.longitude}&zoom=10&layer=address&addressdetails=1&accept-language=${encodeURIComponent(language)}`,
+    {
+      signal,
+      headers: {
+        Accept: 'application/json',
+      },
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error('reverse_geocode_failed');
+  }
+
+  const data = (await response.json()) as unknown;
+  return getLocationLabelFromReverseGeocode(data, coordinates.label);
+}
+
 async function fetchWeatherSnapshot(coordinates: Coordinates, signal: AbortSignal): Promise<WeatherSnapshot> {
   const response = await fetch(
     `https://api.open-meteo.com/v1/forecast?latitude=${coordinates.latitude}&longitude=${coordinates.longitude}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m&forecast_days=1&timezone=auto`,
@@ -322,7 +386,11 @@ export function HeaderWeatherCard() {
       const coordinates = await getCoordinates();
       if (controller.signal.aborted) return;
 
-      const snapshot = await fetchWeatherSnapshot(coordinates, controller.signal);
+      const [snapshot, locationLabel] = await Promise.all([
+        fetchWeatherSnapshot(coordinates, controller.signal),
+        fetchLocationLabel(coordinates, controller.signal).catch(() => coordinates.label),
+      ]);
+      snapshot.label = locationLabel;
       writeWeatherSnapshot(snapshot);
 
       if (!isMountedRef.current || controller.signal.aborted) return;
