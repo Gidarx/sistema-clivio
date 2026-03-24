@@ -67,7 +67,7 @@ function readWorkspaceBootstrapMode() {
   return metaEnv?.VITE_WORKSPACE_BOOTSTRAP_MODE;
 }
 
-function buildWorkspaceSlug(input: string) {
+export function buildWorkspaceSlug(input: string) {
   const normalized = input
     .toLowerCase()
     .normalize('NFD')

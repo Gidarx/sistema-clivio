@@ -8,6 +8,7 @@ import {
   createProjectMutation,
   createProjectStageMutation,
   createResourceMutation,
+  updateWorkspaceMutation,
 } from './workspaceMutations';
 
 describe('workspaceMutations', () => {
@@ -211,5 +212,22 @@ describe('workspaceMutations', () => {
     expect(result.nextState.projectDeliverables[0]?.workspaceId).toBe(state.workspace?.id);
     expect(result.activity?.entityType).toBe('project_deliverable');
     expect(result.result).toMatch(/^project-deliverable-/);
+  });
+
+  it('updates the workspace identity and regenerates the slug', () => {
+    const state = normalizeWorkspaceState(mockWorkspace, 'user-1');
+
+    const result = updateWorkspaceMutation(state, 'Operacao TechWave', 'user-3');
+
+    expect(result.nextState.workspace?.name).toBe('Operacao TechWave');
+    expect(result.nextState.workspace?.slug).toBe('operacao-techwave');
+    expect(result.nextState.workspace?.updatedById).toBe('user-3');
+    expect(result.notification?.title).toBe('Workspace atualizado');
+  });
+
+  it('rejects empty workspace names', () => {
+    const state = normalizeWorkspaceState(mockWorkspace, 'user-1');
+
+    expect(() => updateWorkspaceMutation(state, '   ', 'user-1')).toThrow('Nome do workspace');
   });
 });

@@ -9,7 +9,8 @@ import { Modal } from '../components/ui/Modal';
 import { ReauthenticationModal } from '../components/ui/ReauthenticationModal';
 import { useAppContext } from '../context/AppContext';
 import { useAuthContext } from '../context/AuthContext';
-import { WorkspaceMode, WorkspaceRole, WorkspaceSettings } from '../types';
+import { WorkspaceInvitation, WorkspaceMode, WorkspaceRole, WorkspaceSettings } from '../types';
+import { buildWorkspaceSlug } from '../data/workspaceRepository';
 import {
   WORKSPACE_INVITATION_STATUS_LABELS,
   WORKSPACE_ROLE_LABELS,
@@ -105,6 +106,7 @@ export default function Configuracoes() {
     workspaceInvitations,
     incomingInvitations,
     createWorkspace,
+    updateWorkspace,
     deleteWorkspace,
     switchWorkspace,
     inviteWorkspaceMember,
@@ -127,10 +129,12 @@ export default function Configuracoes() {
   const [activeSection, setActiveSection] = useState<SettingsSection>('workspace');
   const [workspaceName, setWorkspaceName] = useState('');
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('social_media');
+  const [workspaceIdentityName, setWorkspaceIdentityName] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<WorkspaceRole>('editor');
   const [isCreatingWorkspace, setIsCreatingWorkspace] = useState(false);
   const [isSubmittingInvite, setIsSubmittingInvite] = useState(false);
+  const [reopeningInvitationId, setReopeningInvitationId] = useState<string | null>(null);
   const [isUpdatingAvatar, setIsUpdatingAvatar] = useState(false);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | undefined>(currentUser?.avatarUrl);
   const [isDeleteWorkspaceModalOpen, setIsDeleteWorkspaceModalOpen] = useState(false);
@@ -170,6 +174,11 @@ export default function Configuracoes() {
   }, [currentUser?.id]);
 
   const currentWorkspace = availableWorkspaces.find((item) => item.workspace.id === currentWorkspaceId)?.workspace ?? state.workspace;
+
+  useEffect(() => {
+    setWorkspaceIdentityName(currentWorkspace?.name ?? '');
+  }, [currentWorkspace?.id, currentWorkspace?.name]);
+
   const activeMembers = useMemo(
     () =>
       state.memberships
@@ -216,6 +225,10 @@ export default function Configuracoes() {
     email: profileDraft.email.trim(),
     role: profileDraft.role.trim(),
   };
+  const normalizedWorkspaceIdentityName = workspaceIdentityName.trim();
+  const workspaceSlugPreview = normalizedWorkspaceIdentityName
+    ? buildWorkspaceSlug(normalizedWorkspaceIdentityName)
+    : currentWorkspace?.slug ?? 'workspace';
   const nextSettingsDraft =
     draft.profileName === normalizedProfileDraft.name &&
     draft.profileEmail === normalizedProfileDraft.email &&
@@ -235,7 +248,14 @@ export default function Configuracoes() {
         normalizedProfileDraft.role !== currentUser.role
       ),
   );
+  const hasWorkspaceIdentityChanges = Boolean(
+    currentWorkspace &&
+      normalizedWorkspaceIdentityName &&
+      normalizedWorkspaceIdentityName !== currentWorkspace.name.trim(),
+  );
   const hasSettingsChanges = JSON.stringify(nextSettingsDraft) !== JSON.stringify(state.settings);
+  const hasPendingChanges = hasProfileChanges || hasSettingsChanges || hasWorkspaceIdentityChanges;
+  const saveButtonLabel = isSaving ? 'Salvando...' : 'Salvar alterações';
 
   const sections: Array<{ id: SettingsSection; title: string; description: string; icon: React.ReactNode }> = [
     {
@@ -306,9 +326,19 @@ export default function Configuracoes() {
         }
       }
 
+      if (hasWorkspaceIdentityChanges) {
+        if (!canEditWorkspaceSettings || !currentWorkspace) {
+          notify('Seu papel atual nao pode editar a identidade do workspace.', 'error');
+        } else {
+          await updateWorkspace(currentWorkspace.id, normalizedWorkspaceIdentityName);
+          savedSomething = true;
+        }
+      }
+
       if (!savedSomething) {
         notify('Nenhuma alteração pendente para salvar.', 'info');
       }
+
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Não foi possível salvar as alterações.', 'error');
     } finally {
@@ -317,17 +347,6 @@ export default function Configuracoes() {
   };
 
   const handleSave = async () => {
-    if (hasProfileChanges && authEnabled) {
-      await requestSensitiveAction({
-        title: 'Confirmar alteracoes de perfil',
-        description:
-          'Mudancas de nome, email e papel do usuario autenticado afetam identidade e sessao. Confirme sua senha antes de salvar.',
-        confirmLabel: 'Confirmar e salvar',
-        run: executeSave,
-      });
-      return;
-    }
-
     await executeSave();
   };
 
@@ -349,27 +368,31 @@ export default function Configuracoes() {
   const handleInvite = async () => {
     if (!inviteEmail.trim() || !canCreateSelectedInvitation) return;
 
-    await requestSensitiveAction({
-      title: 'Confirmar envio de convite',
-      description:
-        'Convidar um membro abre acesso ao workspace. Confirme sua senha para liberar este convite com seguranca.',
-      confirmLabel: 'Confirmar convite',
-      run: async () => {
-        setIsSubmittingInvite(true);
-        try {
-          const invitationId = await inviteWorkspaceMember({
-            email: inviteEmail.trim(),
-            role: inviteRole,
-          });
-          if (invitationId) {
-            setInviteEmail('');
-            setInviteRole('editor');
-          }
-        } finally {
-          setIsSubmittingInvite(false);
-        }
-      },
-    });
+    setIsSubmittingInvite(true);
+    try {
+      const invitationId = await inviteWorkspaceMember({
+        email: inviteEmail.trim(),
+        role: inviteRole,
+      });
+      if (invitationId) {
+        setInviteEmail('');
+        setInviteRole('editor');
+      }
+    } finally {
+      setIsSubmittingInvite(false);
+    }
+  };
+
+  const handleReopenInvitation = async (invitation: WorkspaceInvitation) => {
+    setReopeningInvitationId(invitation.id);
+    try {
+      await inviteWorkspaceMember({
+        email: invitation.email,
+        role: invitation.role,
+      });
+    } finally {
+      setReopeningInvitationId(null);
+    }
   };
 
   const resetDeleteWorkspaceFlow = () => {
@@ -420,51 +443,35 @@ export default function Configuracoes() {
     }
 
     const previousAvatarUrl = currentUser?.avatarUrl;
-    await requestSensitiveAction({
-      title: 'Confirmar troca de foto',
-      description:
-        'Alterar a foto do perfil atualiza os metadados da conta autenticada. Confirme sua senha antes de continuar.',
-      confirmLabel: 'Confirmar foto',
-      run: async () => {
-        setIsUpdatingAvatar(true);
+    setIsUpdatingAvatar(true);
 
-        try {
-          const dataUrl = await readFileAsDataUrl(file);
-          setAvatarPreviewUrl(dataUrl);
-          await updateProfile({ avatarUrl: dataUrl });
-          notify('Foto de perfil atualizada.', 'success');
-        } catch (error) {
-          setAvatarPreviewUrl(previousAvatarUrl);
-          notify(error instanceof Error ? error.message : 'Não foi possível atualizar a foto.', 'error');
-        } finally {
-          setIsUpdatingAvatar(false);
-        }
-      },
-    });
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setAvatarPreviewUrl(dataUrl);
+      await updateProfile({ avatarUrl: dataUrl });
+      notify('Foto de perfil atualizada.', 'success');
+    } catch (error) {
+      setAvatarPreviewUrl(previousAvatarUrl);
+      notify(error instanceof Error ? error.message : 'Não foi possível atualizar a foto.', 'error');
+    } finally {
+      setIsUpdatingAvatar(false);
+    }
   };
 
   const handleRemoveAvatar = async () => {
     const previousAvatarUrl = currentUser?.avatarUrl;
-    await requestSensitiveAction({
-      title: 'Confirmar remoção de foto',
-      description:
-        'Remover a foto também altera os metadados da conta autenticada. Confirme sua senha antes de seguir.',
-      confirmLabel: 'Confirmar remoção',
-      run: async () => {
-        setIsUpdatingAvatar(true);
-        setAvatarPreviewUrl(undefined);
+    setIsUpdatingAvatar(true);
+    setAvatarPreviewUrl(undefined);
 
-        try {
-          await updateProfile({ avatarUrl: null });
-          notify('Foto de perfil removida.', 'info');
-        } catch (error) {
-          setAvatarPreviewUrl(previousAvatarUrl);
-          notify(error instanceof Error ? error.message : 'Não foi possível remover a foto.', 'error');
-        } finally {
-          setIsUpdatingAvatar(false);
-        }
-      },
-    });
+    try {
+      await updateProfile({ avatarUrl: null });
+      notify('Foto de perfil removida.', 'info');
+    } catch (error) {
+      setAvatarPreviewUrl(previousAvatarUrl);
+      notify(error instanceof Error ? error.message : 'Não foi possível remover a foto.', 'error');
+    } finally {
+      setIsUpdatingAvatar(false);
+    }
   };
 
   const activeChannels = draft.channels.filter((channel) => channel.enabled).length;
@@ -500,6 +507,27 @@ export default function Configuracoes() {
     }
   };
 
+  const renderSectionSaveAction = () => (
+    <div className="mt-6 flex flex-col gap-3 rounded-[24px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <p className="text-sm font-medium text-[var(--color-ink)]">Salvar alterações</p>
+        <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+          {hasPendingChanges
+            ? 'Existem mudanças pendentes nesta página. Salve antes de sair da seção.'
+            : 'Nenhuma alteração pendente nesta seção no momento.'}
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={handleSave}
+        disabled={isSaving || !hasPendingChanges}
+        className="inline-flex items-center justify-center rounded-full bg-[var(--color-ink)] px-5 py-3 text-sm font-medium text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {saveButtonLabel}
+      </button>
+    </div>
+  );
+
   return (
     <div className="space-y-8">
       <OperationalHero
@@ -510,10 +538,10 @@ export default function Configuracoes() {
           <button
             type="button"
             onClick={handleSave}
-            disabled={isSaving || (!hasProfileChanges && !hasSettingsChanges)}
+            disabled={isSaving || !hasPendingChanges}
             className="rounded-full bg-white px-6 py-3 text-sm font-medium text-[var(--color-ink)] transition hover:bg-white/90 disabled:cursor-wait disabled:opacity-70"
           >
-            {isSaving ? 'Salvando...' : 'Salvar alterações'}
+            {saveButtonLabel}
           </button>
         }
         metrics={[
@@ -711,6 +739,26 @@ export default function Configuracoes() {
                     </label>
                   </div>
 
+                  <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
+                    <label className="space-y-2 text-sm font-medium text-[var(--color-ink)]">
+                      <span>Nome do workspace</span>
+                      <input
+                        value={workspaceIdentityName}
+                        disabled={!canEditWorkspaceSettings}
+                        onChange={(event) => setWorkspaceIdentityName(event.target.value)}
+                        placeholder="Ex.: Operacao TechWave"
+                        className="w-full rounded-2xl border border-[var(--color-border)] bg-white px-4 py-3 outline-none transition focus:border-[var(--color-ink)] disabled:cursor-not-allowed disabled:bg-[var(--color-surface)]"
+                      />
+                    </label>
+                    <div className="rounded-[22px] border border-[var(--color-border-soft)] bg-white/70 p-4">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Slug gerado</p>
+                      <p className="mt-2 break-all text-sm font-medium text-[var(--color-ink)]">{workspaceSlugPreview}</p>
+                      <p className="mt-2 text-sm leading-6 text-[var(--color-text-muted)]">
+                        O slug acompanha o nome ao salvar e evita colisoes automaticamente.
+                      </p>
+                    </div>
+                  </div>
+
                   <div className="mt-5 flex flex-wrap gap-2">
                     {enabledModuleLabels.map((label) => (
                       <React.Fragment key={label}>
@@ -718,6 +766,8 @@ export default function Configuracoes() {
                       </React.Fragment>
                     ))}
                   </div>
+
+                  {renderSectionSaveAction()}
                 </div>
               </Card>
 
@@ -858,13 +908,7 @@ export default function Configuracoes() {
                             value={membership.role}
                             disabled={!canEditRole}
                             onChange={(event) =>
-                              void requestSensitiveAction({
-                                title: 'Confirmar troca de papel',
-                                description:
-                                  'Alterar o papel de um membro muda o nivel de acesso dentro do workspace. Confirme sua senha para seguir.',
-                                confirmLabel: 'Confirmar papel',
-                                run: () => updateWorkspaceMemberRole(membership.id, event.target.value as WorkspaceRole),
-                              })
+                              void updateWorkspaceMemberRole(membership.id, event.target.value as WorkspaceRole)
                             }
                             className="rounded-full border border-[var(--color-border)] bg-white px-4 py-2.5 text-sm outline-none transition focus:border-[var(--color-ink)] disabled:cursor-not-allowed disabled:bg-[var(--color-surface)]"
                           >
@@ -880,15 +924,7 @@ export default function Configuracoes() {
                           </select>
                           <button
                             type="button"
-                            onClick={() =>
-                              void requestSensitiveAction({
-                                title: 'Confirmar remocao de membro',
-                                description:
-                                  'Remover um membro revoga o acesso dele ao workspace. Confirme sua senha antes de concluir.',
-                                confirmLabel: 'Confirmar remocao',
-                                run: () => archiveWorkspaceMember(membership.id),
-                              })
-                            }
+                            onClick={() => void archiveWorkspaceMember(membership.id)}
                             disabled={!canRemove}
                             className="rounded-full border border-[var(--color-danger-border)] px-4 py-2.5 text-sm font-medium text-[var(--color-danger-ink)] transition hover:bg-[var(--color-danger-soft)] disabled:cursor-not-allowed disabled:opacity-45"
                           >
@@ -973,22 +1009,28 @@ export default function Configuracoes() {
                             {invitation.invitedByName ? ` • por ${invitation.invitedByName}` : ''}
                           </p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void requestSensitiveAction({
-                              title: 'Confirmar revogacao de convite',
-                              description:
-                                'Revogar um convite altera a fila de acesso do workspace. Confirme sua senha para continuar.',
-                              confirmLabel: 'Confirmar revogacao',
-                              run: () => revokeWorkspaceInvitation(invitation.id),
-                            })
-                          }
-                          disabled={!canInviteWorkspaceRole(currentWorkspaceRole, invitation.role) || invitation.status !== 'pending'}
-                          className="rounded-full border border-[var(--color-border)] px-4 py-2.5 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-surface-soft)] disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          Revogar
-                        </button>
+                        {invitation.status === 'pending' ? (
+                          <button
+                            type="button"
+                            onClick={() => void revokeWorkspaceInvitation(invitation.id)}
+                            disabled={!canInviteWorkspaceRole(currentWorkspaceRole, invitation.role)}
+                            className="rounded-full border border-[var(--color-border)] px-4 py-2.5 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-surface-soft)] disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            Revogar
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => void handleReopenInvitation(invitation)}
+                            disabled={
+                              !canInviteWorkspaceRole(currentWorkspaceRole, invitation.role) ||
+                              reopeningInvitationId === invitation.id
+                            }
+                            className="rounded-full border border-[var(--color-ink)] px-4 py-2.5 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-surface-soft)] disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {reopeningInvitationId === invitation.id ? 'Reabrindo...' : 'Reabrir'}
+                          </button>
+                        )}
                       </div>
                     ))
                   ) : (
@@ -1088,6 +1130,8 @@ export default function Configuracoes() {
                   />
                 </label>
               </div>
+
+              {renderSectionSaveAction()}
             </Card>
           ) : null}
           {activeSection === 'preferences' ? (
@@ -1247,6 +1291,8 @@ export default function Configuracoes() {
                   </button>
                 </div>
               </div>
+
+              {renderSectionSaveAction()}
             </Card>
           ) : null}
 
@@ -1398,6 +1444,8 @@ export default function Configuracoes() {
                     <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">O catálogo foi desenhado para aceitar novos identificadores diretamente no banco sem quebras de layout ou regra de negócio.</p>
                   </div>
                 </div>
+
+                {renderSectionSaveAction()}
               </div>
             </Card>
           ) : null}
@@ -1498,3 +1546,4 @@ export default function Configuracoes() {
     </div>
   );
 }
+

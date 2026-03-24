@@ -735,6 +735,24 @@ export async function createWorkspaceRemote(client: SupabaseClient, name: string
   return nextWorkspaceId as string;
 }
 
+export async function updateWorkspaceRemote(client: SupabaseClient, workspaceId: string, name: string) {
+  const { data, error } = await client.rpc('update_workspace', {
+    target_workspace_id: workspaceId,
+    requested_name: name,
+  });
+
+  if (error) {
+    throw new Error(`Supabase update workspace: ${error.message}`);
+  }
+
+  const updatedWorkspaceId = Array.isArray(data) ? data[0]?.workspace_id : undefined;
+  if (!updatedWorkspaceId) {
+    throw new Error('Supabase update workspace: workspace nao retornado.');
+  }
+
+  return updatedWorkspaceId as string;
+}
+
 export async function deleteWorkspaceRemote(client: SupabaseClient, workspaceId: string) {
   const { data, error } = await client.rpc('delete_workspace', {
     target_workspace_id: workspaceId,

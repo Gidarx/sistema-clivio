@@ -71,6 +71,10 @@ export function validateClientInput(values: ClientFormValues) {
   }
 }
 
+export function validateWorkspaceNameInput(value: string) {
+  assertRequired(value, 'Nome do workspace');
+}
+
 export function validateCampaignInput(state: WorkspaceState, values: CampaignFormValues) {
   assertRequired(values.name, 'Nome da campanha');
   assertRequired(values.clientId, 'Cliente');

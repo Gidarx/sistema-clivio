@@ -29,6 +29,7 @@ import {
   persistSettingsMutation,
   persistTaskMutation,
   revokeWorkspaceInvitationRemote,
+  updateWorkspaceRemote,
   updateWorkspaceMemberRoleRemote,
 } from '../data/supabase/workspaceService';
 import { resolveResourceUrl, uploadWorkspaceResourceFile } from '../data/supabase/resourceStorage';
@@ -59,6 +60,7 @@ import {
   updateProjectStageMutation,
   updateSettingsMutation,
   updateTaskMutation,
+  updateWorkspaceMutation,
 } from '../domain/workspaceMutations';
 import { WorkspaceValidationError } from '../domain/workspaceValidation';
 import { getSupabaseBrowserClient, isSupabaseConfigured } from '../lib/supabase';
@@ -124,6 +126,7 @@ type AppContextValue = {
   browserNotificationPermission: NotificationPermission | 'unsupported';
   switchWorkspace: (workspaceId: string) => Promise<void>;
   createWorkspace: (values: WorkspaceFormValues) => Promise<string | undefined>;
+  updateWorkspace: (workspaceId: string, name: string) => Promise<void>;
   deleteWorkspace: (workspaceId: string) => Promise<void>;
   inviteWorkspaceMember: (values: WorkspaceInvitationFormValues) => Promise<string | undefined>;
   acceptWorkspaceInvitation: (invitationId: string) => Promise<void>;
@@ -816,6 +819,40 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     }
   };
 
+  const updateWorkspace = async (workspaceId: string, name: string) => {
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      notify('Informe um nome válido para o workspace.', 'error');
+      return;
+    }
+
+    if (!remoteEnabled || !currentUser) {
+      applyLocalMutation((current) => updateWorkspaceMutation(current, trimmedName, actorId));
+      return;
+    }
+
+    const targetWorkspace =
+      remoteWorkspaceAccess.find((item) => item.workspace.id === workspaceId)?.workspace ??
+      (stateRef.current.workspace?.id === workspaceId ? stateRef.current.workspace : undefined);
+
+    if (!targetWorkspace) {
+      notify('Workspace não encontrado para edição.', 'error');
+      return;
+    }
+
+    if (targetWorkspace.name.trim() === trimmedName) {
+      return;
+    }
+
+    try {
+      await enqueueRemoteOperation(() => updateWorkspaceRemote(getSupabaseBrowserClient(), workspaceId, trimmedName));
+      await syncRemoteWorkspace(workspaceId, 'workspace-identity-update');
+      notify('Workspace atualizado.', 'success');
+    } catch {
+      // handled by enqueueRemoteOperation
+    }
+  };
+
   const deleteWorkspace = async (workspaceId: string) => {
     if (!remoteEnabled || !currentUser) {
       notify('Exclusao de workspace exige sessao autenticada no Supabase.', 'info');
@@ -1404,6 +1441,7 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
       browserNotificationPermission,
       switchWorkspace,
       createWorkspace,
+      updateWorkspace,
       deleteWorkspace,
       inviteWorkspaceMember,
       acceptWorkspaceInvitation,
@@ -1452,6 +1490,7 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
       archiveWorkspaceMember,
       availableWorkspaces,
       createWorkspace,
+      updateWorkspace,
       deleteWorkspace,
       acceptWorkspaceInvitation,
       addCampaign,

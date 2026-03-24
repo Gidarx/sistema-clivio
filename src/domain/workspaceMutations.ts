@@ -16,10 +16,11 @@ import {
   Task,
   TaskFormValues,
   ToastTone,
+  Workspace,
   WorkspaceSettings,
   WorkspaceState,
 } from '../types';
-import { DEFAULT_WORKSPACE_ID } from '../data/workspaceRepository';
+import { buildWorkspaceSlug, DEFAULT_WORKSPACE_ID } from '../data/workspaceRepository';
 import { CONTENT_STATUS_LABELS, createId } from '../utils/format';
 import {
   validateCampaignInput,
@@ -30,6 +31,7 @@ import {
   validateProjectStageInput,
   validateResourceInput,
   validateTaskInput,
+  validateWorkspaceNameInput,
 } from './workspaceValidation';
 
 export type ActivityInput = {
@@ -844,5 +846,39 @@ export function updateSettingsMutation(state: WorkspaceState, values: WorkspaceS
       userId: actorId,
     },
     notification: { title: 'Configurações salvas' },
+  };
+}
+
+export function updateWorkspaceMutation(state: WorkspaceState, name: string, actorId: string): MutationResult<Workspace | undefined> {
+  validateWorkspaceNameInput(name);
+  const currentWorkspace = state.workspace;
+  if (!currentWorkspace) {
+    return { nextState: state, result: undefined };
+  }
+
+  const trimmedName = name.trim();
+  const nextWorkspace: Workspace = {
+    ...currentWorkspace,
+    name: trimmedName,
+    slug: buildWorkspaceSlug(trimmedName),
+    updatedAt: new Date().toISOString(),
+    updatedById: actorId,
+  };
+
+  return {
+    nextState: {
+      ...state,
+      workspace: nextWorkspace,
+    },
+    activity: {
+      type: 'settings_updated',
+      entityType: 'client',
+      entityId: currentWorkspace.id,
+      title: 'Workspace atualizado',
+      description: `${trimmedName} teve identidade revisada.`,
+      userId: actorId,
+    },
+    notification: { title: 'Workspace atualizado' },
+    result: nextWorkspace,
   };
 }
