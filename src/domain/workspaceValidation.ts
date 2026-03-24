@@ -90,8 +90,6 @@ export function validateContentInput(state: WorkspaceState, values: ContentFormV
   assertRequired(values.clientId, 'Cliente');
   assertRequired(values.type, 'Tipo');
   assertRequired(values.channel, 'Canal');
-  assertRequired(values.format, 'Formato');
-  assertRequired(values.briefing, 'Briefing');
   assertDate(values.deadline, 'Prazo');
   if (values.publishDate) assertDate(values.publishDate, 'Data prevista');
   assertPriority(values.priority);

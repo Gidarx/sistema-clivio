@@ -3,6 +3,7 @@ import { mockWorkspace } from '../mockData';
 import { normalizeWorkspaceState } from '../data/workspaceRepository';
 import {
   createClientMutation,
+  createContentMutation,
   createProjectDeliverableMutation,
   createProjectMutation,
   createProjectStageMutation,
@@ -68,6 +69,44 @@ describe('workspaceMutations', () => {
     expect(result.result).toBe(resourceId);
     expect(result.nextState.resources[0]?.workspaceId).toBe(state.workspace?.id);
     expect('uploadFile' in (result.nextState.resources[0] as object)).toBe(false);
+  });
+
+  it('creates a linked task automatically when creating content', () => {
+    const state = normalizeWorkspaceState(mockWorkspace, 'user-1');
+
+    const result = createContentMutation(
+      state,
+      {
+        title: 'Carrossel de lancamento',
+        clientId: 'client-1',
+        campaignId: 'campaign-1',
+        type: 'carousel',
+        channel: 'instagram',
+        format: '',
+        briefing: 'Transformar o manifesto em 6 cards.',
+        caption: '',
+        deadline: '2026-03-20T15:00:00.000Z',
+        publishDate: '2026-03-22T18:00:00.000Z',
+        assigneeId: 'user-1',
+        priority: 'high',
+        status: 'production',
+        notes: 'Priorizar CTA final.',
+        referenceLinks: [],
+      },
+      'user-1',
+    );
+
+    const createdContent = result.nextState.contents[0];
+    const generatedTask = result.nextState.tasks[0];
+
+    expect(createdContent?.id).toBe(result.result);
+    expect(createdContent?.workspaceId).toBe(state.workspace?.id);
+    expect(generatedTask?.contentId).toBe(createdContent?.id);
+    expect(generatedTask?.clientId).toBe(createdContent?.clientId);
+    expect(generatedTask?.campaignId).toBe(createdContent?.campaignId);
+    expect(generatedTask?.title).toBe(`Produzir ${createdContent?.title}`);
+    expect(generatedTask?.status).toBe('in_progress');
+    expect(generatedTask?.workspaceId).toBe(state.workspace?.id);
   });
 
   it('creates projects scoped to the current workspace', () => {

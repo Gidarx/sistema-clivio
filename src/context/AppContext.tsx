@@ -702,9 +702,16 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     if (!ensureDataMutationAccess()) return '';
     const commit = applyLocalMutation((current) => createContentMutation(current, values, actorId));
     const contentId = commit?.outcome.result ?? '';
-    const entity = commit?.nextState.contents.find((item) => item.id === contentId);
-    if (entity) {
-      void enqueueRemoteOperation(() => persistContentMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    const contentEntity = commit?.nextState.contents.find((item) => item.id === contentId);
+    const taskEntity = commit?.nextState.tasks.find((item) => item.contentId === contentId);
+    if (contentEntity) {
+      void enqueueRemoteOperation(async () => {
+        const client = getSupabaseBrowserClient();
+        await persistContentMutation(client, contentEntity, commit.activity);
+        if (taskEntity) {
+          await persistTaskMutation(client, taskEntity);
+        }
+      });
     }
     return contentId;
   };

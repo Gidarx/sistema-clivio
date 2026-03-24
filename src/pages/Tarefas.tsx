@@ -530,7 +530,7 @@ export default function Tarefas() {
               updateTask(selectedTask.id, values);
             } else {
               const nextId = addTask(values);
-              setSearchParams({ taskId: nextId });
+              navigate(`/app/tarefas?taskId=${nextId}`);
             }
             setModalMode(null);
           }}

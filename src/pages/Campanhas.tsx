@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Archive, CalendarDays, FolderKanban, Plus, Search } from 'lucide-react';
+import { CalendarDays, FolderKanban, Plus, Search } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { CampaignDetailsModalContent } from '../components/campaigns/CampaignDetailsModalContent';
 import { Activity, Campaign, Content, Task } from '../types';
 import { CampaignForm } from '../components/forms/CampaignForm';
+import { ContentForm } from '../components/forms/ContentForm';
 import { OperationalHero } from '../components/layout/OperationalHero';
 import { Badge } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
@@ -18,18 +20,25 @@ function getStatusTone(status: Campaign['status']): 'slate' | 'amber' | 'green' 
   return 'slate';
 }
 
+type CampaignModalState = { mode: 'create' } | { mode: 'edit'; campaignId: string } | null;
+
 export default function Campanhas() {
   const { campaignId } = useParams();
   const navigate = useNavigate();
-  const { state, addCampaign, updateCampaign, archiveCampaign } = useAppContext();
+  const { state, addCampaign, addContent, updateCampaign, archiveCampaign } = useAppContext();
 
   const [query, setQuery] = useState('');
   const [clientFilter, setClientFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<'all' | Campaign['status']>('all');
   const [periodFilter, setPeriodFilter] = useState<'all' | 'current' | 'future' | 'completed'>('all');
-  const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
+  const [modalMode, setModalMode] = useState<CampaignModalState>(null);
+  const [isContentModalOpen, setIsContentModalOpen] = useState(false);
 
   const selectedCampaign = state.campaigns.find((campaign) => campaign.id === campaignId);
+  const editingCampaign =
+    modalMode?.mode === 'edit'
+      ? state.campaigns.find((campaign) => campaign.id === modalMode.campaignId)
+      : undefined;
   const clientRecord = useMemo(() => buildRecord(state.clients), [state.clients]);
   const userRecord = useMemo(() => buildRecord(state.users), [state.users]);
 
@@ -75,6 +84,34 @@ export default function Campanhas() {
     [state.campaigns],
   );
 
+  const openCampaign = (nextCampaignId: string) => navigate(`/app/campanhas/${nextCampaignId}`);
+
+  const closeCampaignModal = () => {
+    setIsContentModalOpen(false);
+    navigate('/app/campanhas');
+  };
+
+  const openCampaignEditor = (nextCampaignId: string) => {
+    setModalMode({ mode: 'edit', campaignId: nextCampaignId });
+  };
+
+  const handleEditSelectedCampaign = () => {
+    if (!selectedCampaign) return;
+    openCampaignEditor(selectedCampaign.id);
+    closeCampaignModal();
+  };
+
+  const handleArchiveSelectedCampaign = () => {
+    if (!selectedCampaign) return;
+    archiveCampaign(selectedCampaign.id);
+    closeCampaignModal();
+  };
+
+  const handleOpenContentModal = () => {
+    if (!selectedCampaign) return;
+    setIsContentModalOpen(true);
+  };
+
   return (
     <div className="space-y-4">
       <div className={selectedCampaign ? 'grid items-start gap-4 xl:grid-cols-[minmax(0,1.15fr)_380px]' : 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]'}>
@@ -86,7 +123,7 @@ export default function Campanhas() {
             action={
               <button
                 type="button"
-                onClick={() => setModalMode('create')}
+                onClick={() => setModalMode({ mode: 'create' })}
                 className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-medium text-[var(--color-ink)] transition hover:bg-white/90"
               >
                 <Plus className="h-4 w-4" />
@@ -196,15 +233,12 @@ export default function Campanhas() {
                       </div>
 
                       <div className="flex shrink-0 items-center gap-2 lg:flex-col lg:items-end">
-                        <button type="button" onClick={() => navigate(`/campanhas/${campaign.id}`)} className="w-full rounded-full bg-[var(--color-ink)] px-5 py-2.5 text-[13px] font-semibold text-white transition hover:bg-black lg:w-auto">
+                        <button type="button" onClick={() => openCampaign(campaign.id)} className="w-full rounded-full bg-[var(--color-ink)] px-5 py-2.5 text-[13px] font-semibold text-white transition hover:bg-black lg:w-auto">
                           Abrir
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            navigate(`/campanhas/${campaign.id}`);
-                            setModalMode('edit');
-                          }}
+                          onClick={() => openCampaignEditor(campaign.id)}
                           className="w-full rounded-full border border-[var(--color-border)] bg-transparent px-5 py-2.5 text-[13px] font-medium text-[var(--color-text-muted)] transition hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)] lg:w-auto"
                         >
                           Editar
@@ -220,7 +254,7 @@ export default function Campanhas() {
               title="Nenhuma campanha encontrada"
               description="Crie campanhas para agrupar conteúdos por tema, período ou objetivo operacional."
               action={
-                <button type="button" onClick={() => setModalMode('create')} className="rounded-full bg-[var(--color-ink)] px-5 py-3 text-sm font-medium text-white transition hover:bg-black">
+                <button type="button" onClick={() => setModalMode({ mode: 'create' })} className="rounded-full bg-[var(--color-ink)] px-5 py-3 text-sm font-medium text-white transition hover:bg-black">
                   Criar campanha
                 </button>
               }
@@ -237,12 +271,12 @@ export default function Campanhas() {
             </div>
             <div className="mt-4 space-y-3">
               {visibleCampaigns.slice(0, 4).map((campaign) => (
-                <button
-                  key={campaign.id}
-                  type="button"
-                  onClick={() => navigate(`/campanhas/${campaign.id}`)}
-                  className="flex w-full items-center justify-between rounded-[22px] bg-[var(--color-surface-soft)] px-4 py-3 text-left transition hover:bg-[var(--color-surface-soft)]"
-                >
+                  <button
+                    key={campaign.id}
+                    type="button"
+                    onClick={() => openCampaign(campaign.id)}
+                    className="flex w-full items-center justify-between rounded-[22px] bg-[var(--color-surface-soft)] px-4 py-3 text-left transition hover:bg-[var(--color-surface-soft)]"
+                  >
                   <div>
                     <p className="font-medium text-[var(--color-ink)]">{campaign.name}</p>
                     <p className="mt-1 text-xs text-[var(--color-text-muted)]">
@@ -287,11 +321,11 @@ export default function Campanhas() {
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-3">
-                  <button type="button" onClick={() => setModalMode('edit')} className="rounded-full bg-white px-4 py-2.5 text-sm font-medium text-[var(--color-ink)] transition hover:bg-white/90">
+                  <button type="button" onClick={handleEditSelectedCampaign} className="rounded-full bg-white px-4 py-2.5 text-sm font-medium text-[var(--color-ink)] transition hover:bg-white/90">
                     Editar campanha
                   </button>
                   {selectedCampaign.status !== 'archived' ? (
-                    <button type="button" onClick={() => archiveCampaign(selectedCampaign.id)} className="rounded-full border border-white/10 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-white/10">
+                    <button type="button" onClick={handleArchiveSelectedCampaign} className="rounded-full border border-white/10 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-white/10">
                       Arquivar
                     </button>
                   ) : null}
@@ -321,7 +355,7 @@ export default function Campanhas() {
               <h3 className="text-xl font-medium text-[var(--color-ink)]">Conteúdos da campanha</h3>
               <div className="mt-4 space-y-3">
                 {campaignContents.map((content) => (
-                  <Link key={content.id} to={`/conteudos/${content.id}`} className="block rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4 transition hover:border-[var(--color-ink)] hover:bg-white">
+                  <Link key={content.id} to={`/app/conteudos/${content.id}`} className="block rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4 transition hover:border-[var(--color-ink)] hover:bg-white">
                     <div className="flex items-start justify-between gap-4">
                       <div>
                         <p className="font-semibold text-[var(--color-ink)]">{content.title}</p>
@@ -400,22 +434,72 @@ export default function Campanhas() {
       </div>
 
       <Modal
+        open={Boolean(selectedCampaign)}
+        title={selectedCampaign?.name ?? 'Campanha'}
+        description="Acompanhe objetivo, periodo, entregas e historico da campanha sem sair da listagem."
+        onClose={closeCampaignModal}
+        size="xl"
+      >
+        {selectedCampaign ? (
+          <CampaignDetailsModalContent
+            campaign={selectedCampaign}
+            clientName={clientRecord[selectedCampaign.clientId]?.name ?? 'Cliente removido'}
+            responsibleName={userRecord[selectedCampaign.assigneeId ?? '']?.name ?? 'Sem responsavel'}
+            relatedContents={campaignContents}
+            relatedTasks={campaignTasks}
+            campaignActivities={campaignActivities}
+            onCreateContent={handleOpenContentModal}
+            onEdit={handleEditSelectedCampaign}
+            onArchive={handleArchiveSelectedCampaign}
+          />
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(selectedCampaign) && isContentModalOpen}
+        title={selectedCampaign ? `Novo conteudo em ${selectedCampaign.name}` : 'Novo conteudo'}
+        description="Crie um conteudo ja vinculado a esta campanha sem sair do contexto dela."
+        onClose={() => setIsContentModalOpen(false)}
+        size="xl"
+      >
+        {selectedCampaign ? (
+          <ContentForm
+            presetValues={{
+              clientId: selectedCampaign.clientId,
+              campaignId: selectedCampaign.id,
+              assigneeId: selectedCampaign.assigneeId,
+              status: 'planned',
+            }}
+            users={state.users}
+            clients={state.clients.filter((client) => client.status !== 'archived')}
+            campaigns={state.campaigns.filter((campaign) => campaign.status !== 'archived')}
+            onCancel={() => setIsContentModalOpen(false)}
+            onSubmit={async (values) => {
+              const nextId = addContent(values);
+              if (!nextId) return;
+              setIsContentModalOpen(false);
+            }}
+          />
+        ) : null}
+      </Modal>
+
+      <Modal
         open={modalMode !== null}
-        title={modalMode === 'create' ? 'Nova campanha' : `Editar ${selectedCampaign?.name ?? 'campanha'}`}
+        title={modalMode?.mode === 'create' ? 'Nova campanha' : `Editar ${editingCampaign?.name ?? 'campanha'}`}
         description="Agrupe entregas relacionadas por cliente, objetivo e período para ganhar previsibilidade no planejamento."
         onClose={() => setModalMode(null)}
       >
         <CampaignForm
-          initialValues={modalMode === 'edit' ? selectedCampaign : undefined}
+          initialValues={modalMode?.mode === 'edit' ? editingCampaign : undefined}
           clients={state.clients.filter((client) => client.status !== 'archived')}
           users={state.users}
           onCancel={() => setModalMode(null)}
           onSubmit={async (values) => {
-            if (modalMode === 'edit' && selectedCampaign) {
-              updateCampaign(selectedCampaign.id, values);
+            if (modalMode?.mode === 'edit' && editingCampaign) {
+              updateCampaign(editingCampaign.id, values);
             } else {
               const nextId = addCampaign(values);
-              navigate(`/campanhas/${nextId}`);
+              navigate(`/app/campanhas/${nextId}`);
             }
             setModalMode(null);
           }}

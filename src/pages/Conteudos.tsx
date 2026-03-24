@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarDays, Clock3, Copy, LayoutGrid, List, PencilLine, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { CalendarDays, Clock3, Copy, Eye, LayoutGrid, List, PencilLine, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Content, Task } from '../types';
 import { ContentDetailsSidebar } from '../components/content/ContentDetailsSidebar';
@@ -7,6 +7,7 @@ import { ContentForm } from '../components/forms/ContentForm';
 import { OperationalHero } from '../components/layout/OperationalHero';
 import { Badge } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
+import { DeleteConfirmationModal } from '../components/ui/DeleteConfirmationModal';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Modal } from '../components/ui/Modal';
 import { useAppContext } from '../context/AppContext';
@@ -178,10 +179,14 @@ export default function Conteudos() {
   const [deadlineFilter, setDeadlineFilter] = useState<'all' | 'today' | 'week' | 'late'>('all');
   const [viewMode, setViewMode] = useState<'agenda' | 'pipeline'>('pipeline');
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
+  const [pendingArchiveContentId, setPendingArchiveContentId] = useState('');
   const [timelineAnchor, setTimelineAnchor] = useState(todayKey);
   const [filtersExpanded, setFiltersExpanded] = useState(false);
+  const [draggingContentId, setDraggingContentId] = useState('');
+  const [dragOverStatus, setDragOverStatus] = useState<Content['status'] | null>(null);
 
   const selectedContent = state.contents.find((content) => content.id === contentId);
+  const pendingArchiveContent = state.contents.find((content) => content.id === pendingArchiveContentId);
   const clientRecord = useMemo(() => buildRecord(state.clients), [state.clients]);
   const userRecord = useMemo(() => buildRecord(state.users), [state.users]);
   const campaignRecord = useMemo(() => buildRecord(state.campaigns), [state.campaigns]);
@@ -356,6 +361,65 @@ export default function Conteudos() {
     if (next.anchor) {
       setTimelineAnchor(next.anchor);
     }
+  };
+
+  const moveContentToStatus = (contentId: string, nextStatus: Content['status']) => {
+    const content = state.contents.find((item) => item.id === contentId);
+    if (!content || content.status === nextStatus) return;
+    updateContent(contentId, {
+      ...content,
+      status: nextStatus,
+    });
+  };
+
+  const handleContentDragStart = (event: React.DragEvent<HTMLButtonElement>, nextContentId: string) => {
+    setDraggingContentId(nextContentId);
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/content-id', nextContentId);
+    event.dataTransfer.setData('text/plain', nextContentId);
+  };
+
+  const handleContentDragEnd = () => {
+    setDraggingContentId('');
+    setDragOverStatus(null);
+  };
+
+  const handlePipelineColumnDragOver = (event: React.DragEvent<HTMLElement>, nextStatus: Content['status']) => {
+    if (!draggingContentId) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    if (dragOverStatus !== nextStatus) {
+      setDragOverStatus(nextStatus);
+    }
+  };
+
+  const handlePipelineColumnDrop = (event: React.DragEvent<HTMLElement>, nextStatus: Content['status']) => {
+    event.preventDefault();
+    const nextContentId = event.dataTransfer.getData('text/content-id') || draggingContentId;
+    if (nextContentId) {
+      moveContentToStatus(nextContentId, nextStatus);
+    }
+    setDraggingContentId('');
+    setDragOverStatus(null);
+  };
+
+  const handleArchiveContent = (nextContentId: string) => {
+    const content = state.contents.find((item) => item.id === nextContentId);
+    if (!content) return;
+    setPendingArchiveContentId(content.id);
+  };
+
+  const closeArchiveContentModal = () => {
+    setPendingArchiveContentId('');
+  };
+
+  const confirmArchiveContent = () => {
+    if (!pendingArchiveContent) return;
+    archiveContent(pendingArchiveContent.id);
+    if (contentId === pendingArchiveContent.id) {
+      navigate('/app/conteudos');
+    }
+    closeArchiveContentModal();
   };
 
   return (
@@ -596,6 +660,10 @@ export default function Conteudos() {
                 </button>
               ))}
             </div>
+
+            <div className="border-t border-[var(--color-border)] px-6 py-4 text-sm text-[var(--color-text-muted)]">
+              Arraste os cards entre as colunas abaixo para atualizar o status sem abrir o formulário.
+            </div>
           </Card>
 
           <Card>
@@ -682,7 +750,7 @@ export default function Conteudos() {
                 <button
                   key={content.id}
                   type="button"
-                  onClick={() => navigate(`/conteudos/${content.id}`)}
+                  onClick={() => navigate(`/app/conteudos/${content.id}`)}
                   className="flex w-full items-center justify-between rounded-[22px] bg-[var(--color-surface)] px-4 py-3 text-left transition hover:bg-[var(--color-surface)]"
                 >
                   <div>
@@ -721,16 +789,16 @@ export default function Conteudos() {
                           clientName={clientRecord[content.clientId]?.name}
                           assigneeName={userRecord[content.assigneeId ?? '']?.name}
                           campaignName={campaignRecord[content.campaignId ?? '']?.name}
-                          onOpen={() => navigate(`/conteudos/${content.id}`)}
+                          onOpen={() => navigate(`/app/conteudos/${content.id}`)}
                           onEdit={() => {
-                            navigate(`/conteudos/${content.id}`);
+                            navigate(`/app/conteudos/${content.id}`);
                             setModalMode('edit');
                           }}
                           onDuplicate={() => {
                             const nextId = duplicateContent(content.id);
-                            if (nextId) navigate(`/conteudos/${nextId}`);
+                            if (nextId) navigate(`/app/conteudos/${nextId}`);
                           }}
-                          onArchive={() => archiveContent(content.id)}
+                          onArchive={() => handleArchiveContent(content.id)}
                         />
                       </React.Fragment>
                     ))}
@@ -760,16 +828,16 @@ export default function Conteudos() {
                             clientName={clientRecord[content.clientId]?.name}
                             assigneeName={userRecord[content.assigneeId ?? '']?.name}
                             campaignName={campaignRecord[content.campaignId ?? '']?.name}
-                            onOpen={() => navigate(`/conteudos/${content.id}`)}
+                            onOpen={() => navigate(`/app/conteudos/${content.id}`)}
                             onEdit={() => {
-                              navigate(`/conteudos/${content.id}`);
+                              navigate(`/app/conteudos/${content.id}`);
                               setModalMode('edit');
                             }}
                             onDuplicate={() => {
                               const nextId = duplicateContent(content.id);
-                              if (nextId) navigate(`/conteudos/${nextId}`);
+                              if (nextId) navigate(`/app/conteudos/${nextId}`);
                             }}
-                            onArchive={() => archiveContent(content.id)}
+                            onArchive={() => handleArchiveContent(content.id)}
                           />
                         </React.Fragment>
                       ))}
@@ -786,7 +854,16 @@ export default function Conteudos() {
               <div className="overflow-x-auto">
                 <div className="grid min-w-[1220px] grid-cols-6 gap-4">
                   {pipelineData.map((column) => (
-                    <section key={column.status} className="rounded-[30px] border border-[var(--color-border-soft)] bg-[var(--color-surface)] p-4 shadow-[0_14px_40px_rgba(33,33,33,0.06)]">
+                    <section
+                      key={column.status}
+                      onDragOver={(event) => handlePipelineColumnDragOver(event, column.status)}
+                      onDrop={(event) => handlePipelineColumnDrop(event, column.status)}
+                      className={`rounded-[30px] border bg-[var(--color-surface)] p-4 shadow-[0_14px_40px_rgba(33,33,33,0.06)] transition ${
+                        dragOverStatus === column.status
+                          ? 'border-[var(--color-ink)] ring-1 ring-[var(--color-ink)]/10'
+                          : 'border-[var(--color-border-soft)]'
+                      }`}
+                    >
                       <div className="mb-4 flex items-center justify-between gap-3">
                         <div>
                           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">{CONTENT_STATUS_LABELS[column.status]}</p>
@@ -796,16 +873,118 @@ export default function Conteudos() {
                       </div>
                       <div className="space-y-3">
                         {column.items.map((content) => (
-                          <article key={content.id} className="rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 transition hover:border-[var(--color-ink)] hover:bg-white">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Badge tone={getPriorityTone(content.priority)}>{PRIORITY_LABELS[content.priority]}</Badge>
-                              <Badge tone="slate">{CHANNEL_LABELS[content.channel]}</Badge>
+                          <article
+                            key={content.id}
+                            draggable
+                            onDragStart={(event) => handleContentDragStart(event, content.id)}
+                            onDragEnd={handleContentDragEnd}
+                            className={`group relative flex w-full flex-col overflow-hidden rounded-[20px] border border-[var(--color-border)] bg-white p-4 text-left shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-all hover:-translate-y-1 hover:border-[var(--color-ink)] hover:shadow-[0_8px_24px_rgba(33,33,33,0.12)] ${
+                              draggingContentId === content.id ? 'cursor-grabbing opacity-50 shadow-lg' : 'cursor-grab'
+                            }`}
+                          >
+                            <div className="mb-2.5 flex items-start justify-between gap-2">
+                              <div className="flex max-w-[calc(100%-60px)] items-center gap-2">
+                                <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-black/5 text-[9px] font-bold text-[var(--color-text-muted)]">
+                                  {clientRecord[content.clientId]?.name?.charAt(0).toUpperCase() ?? '?'}
+                                </div>
+                                <span className="truncate text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--color-text-muted)] opacity-80">
+                                  {clientRecord[content.clientId]?.name ?? 'Cliente removido'}
+                                </span>
+                              </div>
+
+                              <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                                <button
+                                  type="button"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    navigate(`/app/conteudos/${content.id}`);
+                                  }}
+                                  className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--color-border)] bg-white text-[var(--color-text-muted)] transition hover:border-[var(--color-ink)] hover:text-[var(--color-ink)]"
+                                  title="Visualizar conteúdo"
+                                >
+                                  <Eye className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    navigate(`/app/conteudos/${content.id}`);
+                                    setModalMode('edit');
+                                  }}
+                                  className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--color-border)] bg-white text-[var(--color-text-muted)] transition hover:border-[var(--color-ink)] hover:text-[var(--color-ink)]"
+                                  title="Editar conteúdo"
+                                >
+                                  <PencilLine className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    handleArchiveContent(content.id);
+                                  }}
+                                  className="flex h-7 w-7 items-center justify-center rounded-full border border-red-200 bg-white text-red-500 transition hover:border-red-400 hover:bg-red-500/10 hover:text-red-600"
+                                  title="Excluir conteúdo"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
                             </div>
-                            <button type="button" onClick={() => navigate(`/conteudos/${content.id}`)} className="mt-3 text-left">
-                              <h3 className="text-base font-medium text-[var(--color-ink)]">{content.title}</h3>
+
+                            <button type="button" onClick={() => navigate(`/app/conteudos/${content.id}`)} className="mb-4 block text-left outline-none">
+                              <h3 className="line-clamp-2 text-sm font-semibold leading-relaxed text-[var(--color-ink)] transition-colors group-hover:text-[var(--color-accent-ink)]">
+                                {content.title}
+                              </h3>
                             </button>
-                            <p className="mt-2 text-sm text-[var(--color-text-muted)]">{clientRecord[content.clientId]?.name ?? 'Cliente removido'}</p>
-                            <p className="mt-3 text-xs text-[var(--color-text-muted)]">{formatDateTime(content.publishDate ?? content.deadline)}</p>
+
+                            <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[var(--color-border-soft)] pt-3">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Badge tone={getPriorityTone(content.priority)} className="px-2 py-[2px] text-[9px] uppercase tracking-[0.12em]">
+                                  {PRIORITY_LABELS[content.priority]}
+                                </Badge>
+                                <Badge tone="slate" className="bg-[var(--color-surface-soft)] px-2 py-[2px] text-[9px] uppercase tracking-[0.12em]">
+                                  {CHANNEL_LABELS[content.channel]}
+                                </Badge>
+                              </div>
+                              <div className="flex items-center gap-1 text-[var(--color-text-muted)]">
+                                <Clock3 className="h-3 w-3" />
+                                <span className="text-[10px] font-medium tracking-wide">
+                                  {formatDateTime(content.publishDate ?? content.deadline).split(' às ')[0]}
+                                </span>
+                              </div>
+                            </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
                           </article>
                         ))}
                         {!column.items.length ? <div className="rounded-[24px] border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-5 text-sm text-[var(--color-text-muted)]">Nenhum item nessa etapa.</div> : null}
@@ -834,7 +1013,7 @@ export default function Conteudos() {
         open={Boolean(selectedContent) && modalMode !== 'edit'}
         title={selectedContent?.title ?? 'Detalhes do conteúdo'}
         description="Acompanhe briefing, status, tarefas relacionadas, referências e histórico deste conteúdo em um único contexto."
-        onClose={() => navigate('/conteudos')}
+        onClose={() => navigate('/app/conteudos')}
         size="xl"
       >
         {selectedContent ? (
@@ -849,12 +1028,22 @@ export default function Conteudos() {
             onEdit={() => setModalMode('edit')}
             onDuplicate={() => {
               const nextId = duplicateContent(selectedContent.id);
-              if (nextId) navigate(`/conteudos/${nextId}`);
+              if (nextId) navigate(`/app/conteudos/${nextId}`);
             }}
-            onArchive={() => archiveContent(selectedContent.id)}
+            onArchive={() => handleArchiveContent(selectedContent.id)}
           />
         ) : null}
       </Modal>
+
+      <DeleteConfirmationModal
+        open={Boolean(pendingArchiveContent)}
+        title={pendingArchiveContent ? `Excluir ${pendingArchiveContent.title}` : 'Excluir conteúdo'}
+        description="Confirme a exclusão antes de remover este conteúdo da mesa editorial."
+        targetLabel={pendingArchiveContent?.title}
+        confirmLabel="Excluir conteúdo"
+        onCancel={closeArchiveContentModal}
+        onConfirm={confirmArchiveContent}
+      />
 
       <Modal
         open={modalMode !== null}
@@ -874,7 +1063,7 @@ export default function Conteudos() {
               updateContent(selectedContent.id, values);
             } else {
               const nextId = addContent(values);
-              navigate(`/conteudos/${nextId}`);
+              navigate(`/app/conteudos/${nextId}`);
             }
             setModalMode(null);
           }}

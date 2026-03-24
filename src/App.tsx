@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
 import { Layout } from "./components/layout/Layout";
 import { LoadingScreen } from "./components/ui/LoadingScreen";
 import { AppProvider, useAppContext } from "./context/AppContext";
@@ -116,6 +116,12 @@ function RootRoute() {
   );
 }
 
+function LegacyCampaignRoute() {
+  const { campaignId } = useParams();
+
+  return <Navigate to={campaignId ? `/app/campanhas/${campaignId}` : "/app/campanhas"} replace />;
+}
+
 export default function App() {
   const workspaceRoutes = (
     <>
@@ -144,6 +150,8 @@ export default function App() {
           <Route path="/" element={<RootRoute />}>
             {workspaceRoutes}
           </Route>
+          <Route path="/campanhas" element={<LegacyCampaignRoute />} />
+          <Route path="/campanhas/:campaignId" element={<LegacyCampaignRoute />} />
           <Route path="/auth" element={<AuthRoute />} />
           <Route path="/auth/confirmar-email" element={<EmailConfirmationRoute />} />
           <Route path="/app" element={<ProtectedWorkspace />}>

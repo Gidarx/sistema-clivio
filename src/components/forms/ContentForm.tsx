@@ -1,11 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Campaign, Client, Content, ContentFormValues, User } from '../../types';
-import { CHANNEL_LABELS, CONTENT_TYPE_LABELS, PRIORITY_LABELS } from '../../utils/format';
-import { Field, Input, Select, SegmentedControl, SubmitBar, Textarea } from './FormPrimitives';
+import { CHANNEL_LABELS, CONTENT_TYPE_LABELS, PRIORITY_LABELS, cn } from '../../utils/format';
+import { Field, Input, Select, SubmitBar, Textarea } from './FormPrimitives';
 import { DatePicker } from './DatePicker';
 
 type ContentFormProps = {
   initialValues?: Content;
+  presetValues?: Partial<ContentFormValues>;
   users: User[];
   clients: Client[];
   campaigns: Campaign[];
@@ -39,20 +40,94 @@ function wait(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
-export function ContentForm({ initialValues, users, clients, campaigns, onSubmit, onCancel }: ContentFormProps) {
-  const shouldStartWithAdvancedOpen = Boolean(
-    initialValues?.campaignId ||
-      initialValues?.publishDate ||
-      initialValues?.caption.trim() ||
-      initialValues?.notes.trim() ||
-      initialValues?.referenceLinks.length ||
-      (initialValues?.status && initialValues.status !== 'planned'),
-  );
+function buildInitialValues(
+  clients: Client[],
+  users: User[],
+  initialValues?: Content,
+  presetValues?: Partial<ContentFormValues>,
+): ContentFormValues {
+  if (initialValues) {
+    return initialValues;
+  }
 
-  const [values, setValues] = useState<ContentFormValues>(initialValues ?? getDefaultValues(clients, users));
+  return {
+    ...getDefaultValues(clients, users),
+    ...presetValues,
+    campaignId: presetValues?.campaignId || undefined,
+    publishDate: presetValues?.publishDate || undefined,
+    assigneeId: presetValues?.assigneeId || undefined,
+    referenceLinks: presetValues?.referenceLinks ?? [],
+  };
+}
+
+function getInitialAdvancedOpen(values?: Partial<ContentFormValues>) {
+  return Boolean(
+    values?.publishDate ||
+      values?.caption?.trim() ||
+      values?.notes?.trim() ||
+      values?.referenceLinks?.length ||
+      (values?.status && values.status !== 'planned'),
+  );
+}
+
+const priorityOptions: Array<{
+  value: ContentFormValues['priority'];
+  label: string;
+  description: string;
+  activeClassName: string;
+  inactiveClassName: string;
+}> = [
+  {
+    value: 'low',
+    label: PRIORITY_LABELS.low,
+    description: 'Pode entrar na fila sem pressionar a operacao.',
+    activeClassName: 'border-emerald-500 bg-emerald-500 text-white shadow-[0_12px_28px_rgba(16,185,129,0.24)]',
+    inactiveClassName: 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:border-emerald-300 hover:bg-emerald-100',
+  },
+  {
+    value: 'medium',
+    label: PRIORITY_LABELS.medium,
+    description: 'Prioridade padrao para manter o ritmo editorial.',
+    activeClassName: 'border-amber-400 bg-amber-400 text-[#4a3200] shadow-[0_12px_28px_rgba(245,158,11,0.24)]',
+    inactiveClassName: 'border-amber-200 bg-amber-50 text-amber-800 hover:border-amber-300 hover:bg-amber-100',
+  },
+  {
+    value: 'high',
+    label: PRIORITY_LABELS.high,
+    description: 'Pede resposta rapida e entra na frente do backlog.',
+    activeClassName: 'border-orange-500 bg-orange-500 text-white shadow-[0_12px_28px_rgba(249,115,22,0.24)]',
+    inactiveClassName: 'border-orange-200 bg-orange-50 text-orange-800 hover:border-orange-300 hover:bg-orange-100',
+  },
+  {
+    value: 'urgent',
+    label: PRIORITY_LABELS.urgent,
+    description: 'Entrega critica com risco imediato para prazo ou cliente.',
+    activeClassName: 'border-rose-500 bg-rose-500 text-white shadow-[0_12px_28px_rgba(244,63,94,0.24)]',
+    inactiveClassName: 'border-rose-200 bg-rose-50 text-rose-800 hover:border-rose-300 hover:bg-rose-100',
+  },
+];
+
+export function ContentForm({ initialValues, presetValues, users, clients, campaigns, onSubmit, onCancel }: ContentFormProps) {
+  const [values, setValues] = useState<ContentFormValues>(() => buildInitialValues(clients, users, initialValues, presetValues));
   const [linksText, setLinksText] = useState((initialValues?.referenceLinks ?? []).join('\n'));
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [advancedOpen, setAdvancedOpen] = useState(shouldStartWithAdvancedOpen);
+  const [advancedOpen, setAdvancedOpen] = useState(getInitialAdvancedOpen(initialValues ?? presetValues));
+  const presetKey = JSON.stringify(presetValues ?? {});
+
+  useEffect(() => {
+    const nextValues = buildInitialValues(clients, users, initialValues, presetValues);
+
+    if (initialValues) {
+      setValues(nextValues);
+      setLinksText((nextValues.referenceLinks ?? []).join('\n'));
+      setAdvancedOpen(getInitialAdvancedOpen(nextValues));
+      return;
+    }
+
+    setValues(nextValues);
+    setLinksText((nextValues.referenceLinks ?? []).join('\n'));
+    setAdvancedOpen(getInitialAdvancedOpen(nextValues));
+  }, [initialValues?.id, presetKey]);
 
   const availableCampaigns = useMemo(
     () => campaigns.filter((campaign) => campaign.clientId === values.clientId && campaign.status !== 'archived'),
@@ -83,14 +158,14 @@ export function ContentForm({ initialValues, users, clients, campaigns, onSubmit
     <form className="space-y-10" onSubmit={handleSubmit}>
       <section className="space-y-5">
         <div className="border-b border-dashed border-gray-200/70 pb-3">
-          <h3 className="text-[16px] font-semibold text-[var(--color-ink)]">Abertura de Conteúdo</h3>
+          <h3 className="text-[16px] font-semibold text-[var(--color-ink)]">Abertura de Conteudo</h3>
           <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-            Preencha o essencial para o conteúdo entrar na fila de produção.
+            Preencha o essencial para o conteudo entrar na fila de producao.
           </p>
         </div>
         <div className="grid gap-6 md:grid-cols-2">
           <div className="md:col-span-2">
-            <Field label="Título do Conteúdo" required>
+            <Field label="Titulo do Conteudo" required>
               <Input
                 required
                 value={values.title}
@@ -121,15 +196,28 @@ export function ContentForm({ initialValues, users, clients, campaigns, onSubmit
               ))}
             </Select>
           </Field>
-          <Field label="Responsável pelo conteúdo">
+          <Field label="Responsavel pelo conteudo">
             <Select
               value={values.assigneeId ?? ''}
               onChange={(event) => setValues((current) => ({ ...current, assigneeId: event.target.value || undefined }))}
             >
-              <option value="">Não atribuído</option>
+              <option value="">Nao atribuido</option>
               {users.map((user) => (
                 <option key={user.id} value={user.id}>
                   {user.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Campanha vinculada">
+            <Select
+              value={values.campaignId ?? ''}
+              onChange={(event) => setValues((current) => ({ ...current, campaignId: event.target.value || undefined }))}
+            >
+              <option value="">Nenhuma / Avulso</option>
+              {availableCampaigns.map((campaign) => (
+                <option key={campaign.id} value={campaign.id}>
+                  {campaign.name}
                 </option>
               ))}
             </Select>
@@ -139,66 +227,78 @@ export function ContentForm({ initialValues, users, clients, campaigns, onSubmit
 
       <section className="space-y-5">
         <div className="border-b border-dashed border-gray-200/70 pb-3">
-          <h3 className="text-[16px] font-semibold text-[var(--color-ink)]">Especificações Essenciais</h3>
+          <h3 className="text-[16px] font-semibold text-[var(--color-ink)]">Especificacoes Essenciais</h3>
           <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-            Defina formato, canal e prazo principal do material.
+            Defina canal, prioridade e prazo principal do material.
           </p>
         </div>
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
-          <Field label="Canal" required>
-            <Select
-              value={values.channel}
-              onChange={(event) => setValues((current) => ({ ...current, channel: event.target.value as ContentFormValues['channel'] }))}
-            >
-              {Object.entries(CHANNEL_LABELS).map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Tipo de conteúdo" required>
-            <Select
-              value={values.type}
-              onChange={(event) => setValues((current) => ({ ...current, type: event.target.value as ContentFormValues['type'] }))}
-            >
-              {Object.entries(CONTENT_TYPE_LABELS).map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <div className="xl:col-span-2">
-            <Field label="Formato (Ex: 1080x1080, PDF...)" required>
-              <Input
-                required
-                value={values.format}
-                onChange={(event) => setValues((current) => ({ ...current, format: event.target.value }))}
-                placeholder="Ex: 1080x1350"
-              />
-            </Field>
+        <div className="flex flex-col gap-6">
+          <div className="rounded-[24px] border border-[var(--color-border-soft)] bg-[linear-gradient(180deg,rgba(248,249,251,0.96),rgba(255,255,255,1))] p-5 shadow-[0_18px_40px_rgba(33,33,33,0.06)]">
+            <div className="border-b border-dashed border-[var(--color-border)] pb-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Prioridade operacional</p>
+              <h4 className="mt-2 text-[16px] font-semibold text-[var(--color-ink)]">Escolha o nivel de resposta</h4>
+              <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+                Use a cor para sinalizar urgencia, ordem de producao e impacto no prazo.
+              </p>
+            </div>
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {priorityOptions.map((option) => {
+                const isActive = option.value === values.priority;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setValues((current) => ({ ...current, priority: option.value }))}
+                    aria-pressed={isActive}
+                    className={cn(
+                      'rounded-[18px] border px-4 py-4 text-left transition',
+                      isActive ? option.activeClassName : option.inactiveClassName,
+                    )}
+                  >
+                    <span className={cn('text-[10px] font-semibold uppercase tracking-[0.16em]', isActive ? 'text-current/80' : 'opacity-75')}>
+                      Prioridade
+                    </span>
+                    <span className="mt-2 block text-sm font-semibold">{option.label}</span>
+                    <span className={cn('mt-1 block text-xs leading-5', isActive ? 'text-current/85' : 'text-[var(--color-text-muted)]')}>
+                      {option.description}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <div className="xl:col-span-2">
+
+          <div className="grid gap-6 md:grid-cols-3">
+            <Field label="Canal" required>
+              <Select
+                value={values.channel}
+                onChange={(event) => setValues((current) => ({ ...current, channel: event.target.value as ContentFormValues['channel'] }))}
+              >
+                {Object.entries(CHANNEL_LABELS).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Tipo de conteudo" required>
+              <Select
+                value={values.type}
+                onChange={(event) => setValues((current) => ({ ...current, type: event.target.value as ContentFormValues['type'] }))}
+              >
+                {Object.entries(CONTENT_TYPE_LABELS).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
             <Field label="Prazo final (Deadline)" required>
               <DatePicker
                 value={values.deadline}
                 onChange={(date) => setValues((current) => ({ ...current, deadline: date?.toISOString() || '' }))}
                 enableTime
-              />
-            </Field>
-          </div>
-          <div className="xl:col-span-2">
-            <Field label="Prioridade">
-              <SegmentedControl
-                value={values.priority}
-                onChange={(val) => setValues((current) => ({ ...current, priority: val as ContentFormValues['priority'] }))}
-                options={[
-                  { label: PRIORITY_LABELS.low, value: 'low' },
-                  { label: PRIORITY_LABELS.medium, value: 'medium' },
-                  { label: PRIORITY_LABELS.high, value: 'high' },
-                  { label: PRIORITY_LABELS.urgent, value: 'urgent' },
-                ]}
               />
             </Field>
           </div>
@@ -209,12 +309,11 @@ export function ContentForm({ initialValues, users, clients, campaigns, onSubmit
         <div className="border-b border-dashed border-gray-200/70 pb-3">
           <h3 className="text-[16px] font-semibold text-[var(--color-ink)]">Briefing</h3>
           <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-            Oriente redação e design com o contexto mínimo necessário.
+            Oriente redacao e design com o contexto minimo necessario.
           </p>
         </div>
-        <Field label="Briefing / Direcionamento" required>
+        <Field label="Briefing / Direcionamento">
           <Textarea
-            required
             value={values.briefing}
             onChange={(event) => setValues((current) => ({ ...current, briefing: event.target.value }))}
             placeholder="Escreva o direcionamento completo para o redator/designer..."
@@ -226,7 +325,7 @@ export function ContentForm({ initialValues, users, clients, campaigns, onSubmit
       <section className="space-y-4 rounded-[24px] border border-dashed border-[var(--color-border)] bg-[var(--color-surface-soft)]/55 p-5">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
-            <h3 className="text-[16px] font-semibold text-[var(--color-ink)]">Avançado</h3>
+            <h3 className="text-[16px] font-semibold text-[var(--color-ink)]">Avancado</h3>
             <p className="mt-1 text-sm text-[var(--color-text-muted)]">
               Planejamento editorial, status manual e materiais de apoio.
             </p>
@@ -236,7 +335,7 @@ export function ContentForm({ initialValues, users, clients, campaigns, onSubmit
             onClick={() => setAdvancedOpen((current) => !current)}
             className="inline-flex items-center justify-center rounded-[16px] border border-[var(--color-border)] bg-white px-4 py-2.5 text-sm font-medium text-[var(--color-ink)] transition hover:border-[var(--color-ink)] hover:bg-white/90"
           >
-            {advancedOpen ? 'Ocultar avançado' : 'Mostrar avançado'}
+            {advancedOpen ? 'Ocultar avancado' : 'Mostrar avancado'}
           </button>
         </div>
 
@@ -246,24 +345,11 @@ export function ContentForm({ initialValues, users, clients, campaigns, onSubmit
               <div className="border-b border-dashed border-gray-200/70 pb-3">
                 <h4 className="text-[15px] font-semibold text-[var(--color-ink)]">Planejamento Editorial</h4>
                 <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-                  Use quando o conteúdo fizer parte de uma campanha ou já tiver data/status definidos.
+                  Use quando o conteudo ja tiver data de publicacao ou status definidos.
                 </p>
               </div>
               <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-                <Field label="Campanha vinculada">
-                  <Select
-                    value={values.campaignId ?? ''}
-                    onChange={(event) => setValues((current) => ({ ...current, campaignId: event.target.value || undefined }))}
-                  >
-                    <option value="">Nenhuma / Avulso</option>
-                    {availableCampaigns.map((campaign) => (
-                      <option key={campaign.id} value={campaign.id}>
-                        {campaign.name}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Data prevista de publicação">
+                <Field label="Data prevista de publicacao">
                   <DatePicker
                     value={values.publishDate}
                     onChange={(date) => setValues((current) => ({ ...current, publishDate: date?.toISOString() || undefined }))}
@@ -277,7 +363,7 @@ export function ContentForm({ initialValues, users, clients, campaigns, onSubmit
                   >
                     <option value="idea">Ideia</option>
                     <option value="planned">Planejado</option>
-                    <option value="production">Produção</option>
+                    <option value="production">Producao</option>
                     <option value="ready">Pronto</option>
                     <option value="published">Publicado</option>
                     <option value="late">Atrasado</option>
@@ -291,7 +377,7 @@ export function ContentForm({ initialValues, users, clients, campaigns, onSubmit
               <div className="border-b border-dashed border-gray-200/70 pb-3">
                 <h4 className="text-[15px] font-semibold text-[var(--color-ink)]">Complementos</h4>
                 <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-                  Informações úteis que ajudam na execução, mas não precisam aparecer no preenchimento inicial.
+                  Informacoes uteis que ajudam na execucao, mas nao precisam aparecer no preenchimento inicial.
                 </p>
               </div>
               <Field label="Legenda / Texto do post (Opcional)">
@@ -302,7 +388,7 @@ export function ContentForm({ initialValues, users, clients, campaigns, onSubmit
                 />
               </Field>
               <div className="grid gap-6 md:grid-cols-2">
-                <Field label="Links de referência (Inspirações)" hint="Insira um link por linha.">
+                <Field label="Links de referencia (Inspiracoes)" hint="Insira um link por linha.">
                   <Textarea
                     value={linksText}
                     onChange={(event) => setLinksText(event.target.value)}
@@ -310,11 +396,11 @@ export function ContentForm({ initialValues, users, clients, campaigns, onSubmit
                     className="min-h-[100px]"
                   />
                 </Field>
-                <Field label="Observações extras (Uso interno)">
+                <Field label="Observacoes extras (Uso interno)">
                   <Textarea
                     value={values.notes}
                     onChange={(event) => setValues((current) => ({ ...current, notes: event.target.value }))}
-                    placeholder="Lembretes, impulsionamento planejado, correções..."
+                    placeholder="Lembretes, impulsionamento planejado, correcoes..."
                     className="min-h-[100px]"
                   />
                 </Field>
@@ -327,7 +413,7 @@ export function ContentForm({ initialValues, users, clients, campaigns, onSubmit
       <SubmitBar
         onCancel={onCancel}
         isSubmitting={isSubmitting}
-        submitLabel={initialValues ? 'Salvar Conteúdo' : 'Criar Conteúdo'}
+        submitLabel={initialValues ? 'Salvar Conteudo' : 'Criar Conteudo'}
       />
     </form>
   );

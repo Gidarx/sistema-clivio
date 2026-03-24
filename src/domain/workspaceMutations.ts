@@ -107,6 +107,22 @@ function getArchiveMeta(version: number | undefined, actorId: string) {
   };
 }
 
+function mapContentStatusToTaskStatus(status: Content['status']): Task['status'] {
+  switch (status) {
+    case 'production':
+      return 'in_progress';
+    case 'ready':
+    case 'published':
+      return 'completed';
+    case 'late':
+      return 'late';
+    case 'archived':
+      return 'canceled';
+    default:
+      return 'pending';
+  }
+}
+
 export function createClientMutation(state: WorkspaceState, values: ClientFormValues, actorId: string): MutationResult<string> {
   validateClientInput(values);
   const clientId = createId('client');
@@ -189,6 +205,7 @@ export function archiveClientMutation(state: WorkspaceState, clientId: string, a
 export function createContentMutation(state: WorkspaceState, values: ContentFormValues, actorId: string): MutationResult<string> {
   validateContentInput(state, values);
   const contentId = createId('content');
+  const taskId = createId('task');
   const meta = getCreateMeta(actorId);
   const nextContent: Content = {
     workspaceId: state.workspace?.id ?? DEFAULT_WORKSPACE_ID,
@@ -200,11 +217,43 @@ export function createContentMutation(state: WorkspaceState, values: ContentForm
     updatedById: meta.updatedById,
     version: meta.version,
   };
+  const nextTaskValues: TaskFormValues = {
+    title: `Produzir ${values.title}`,
+    clientId: values.clientId,
+    contentId,
+    campaignId: values.campaignId,
+    description: values.briefing.trim() || 'Tarefa gerada automaticamente a partir do conteudo.',
+    assigneeId: values.assigneeId,
+    priority: values.priority,
+    deadline: values.deadline,
+    status: mapContentStatusToTaskStatus(values.status),
+    notes: values.notes.trim()
+      ? `Gerada automaticamente a partir do conteudo.\n\n${values.notes}`
+      : 'Gerada automaticamente a partir do conteudo.',
+  };
+  validateTaskInput(
+    {
+      ...state,
+      contents: [nextContent, ...state.contents],
+    },
+    nextTaskValues,
+  );
+  const nextTask: Task = {
+    workspaceId: state.workspace?.id ?? DEFAULT_WORKSPACE_ID,
+    id: taskId,
+    ...nextTaskValues,
+    createdAt: meta.createdAt,
+    updatedAt: meta.updatedAt,
+    createdById: meta.createdById,
+    updatedById: meta.updatedById,
+    version: meta.version,
+  };
 
   return {
     nextState: {
       ...state,
       contents: [nextContent, ...state.contents],
+      tasks: [nextTask, ...state.tasks],
     },
     activity: {
       type: 'content_created',
