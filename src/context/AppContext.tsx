@@ -95,17 +95,31 @@ import {
 import { createId } from '../utils/format';
 import { canManageWorkspaceSettings, canMutateWorkspaceData } from '../utils/workspaceAccess';
 import { buildWorkspaceNotifications } from '../domain/workspaceNotifications';
-import {
-  ACTIVE_WORKSPACE_STORAGE_KEY,
-  BROWSER_NOTIFICATIONS_STORAGE_KEY,
-  DELIVERED_NOTIFICATIONS_STORAGE_KEY,
-  clearPersistedWorkspaceStateFromWindow,
-} from '../utils/operationalStorage';
+import { clearPersistedWorkspaceStateFromWindow } from '../utils/operationalStorage';
 import { createSupabaseDebugId, logSupabaseDebug, normalizeSupabaseDebugError } from '../utils/supabaseDebug';
 import {
   getUserFacingSupabaseSyncMessage,
   isTransientSupabaseTransportFailure,
 } from '../utils/supabaseErrors';
+import {
+  buildLocalWorkspaceAccess,
+  clearSharedWorkspaceBootCooldown,
+  getSharedWorkspaceBootCooldown,
+  getSharedWorkspaceBootRun,
+  hasUsableWorkspaceSnapshot,
+  persistBrowserNotificationsPreference,
+  persistDeliveredNotifications,
+  persistPreferredWorkspaceId,
+  readBrowserNotificationsPreference,
+  readDeliveredNotifications,
+  readPreferredWorkspaceId,
+  setSharedWorkspaceBootCooldown,
+  setSharedWorkspaceBootRun,
+  shouldNotifySharedTransientSupabaseIssue,
+  summarizeWorkspaceStateForDebug,
+  withActivity,
+  type WorkspaceBootResult,
+} from './appContextHelpers';
 
 type AppContextValue = {
   state: WorkspaceState;
@@ -176,209 +190,7 @@ type LocalMutationCommit<TResult> = {
   activity?: Activity;
 };
 
-type WorkspaceBootResult = {
-  state: WorkspaceState;
-  source: 'local' | 'remote';
-};
-
-const DEV_BOOT_REUSE_WINDOW_MS = 2000;
-const TRANSIENT_REMOTE_BOOT_COOLDOWN_MS = 15000;
-const TRANSIENT_SUPABASE_TOAST_WINDOW_MS = 15000;
-
-type SharedBootRun = {
-  promise: Promise<WorkspaceBootResult>;
-  startedAt: number;
-};
-
-type SharedBootCooldown = {
-  until: number;
-  lastErrorMessage: string;
-};
-
-const sharedWorkspaceBootRuns = new Map<string, SharedBootRun>();
-const sharedWorkspaceBootCooldowns = new Map<string, SharedBootCooldown>();
-const sharedTransientSupabaseToasts = new Map<string, number>();
-
 const AppContext = createContext<AppContextValue | null>(null);
-
-function getSharedWorkspaceBootRun(bootKey: string) {
-  const entry = sharedWorkspaceBootRuns.get(bootKey);
-  if (!entry) {
-    return null;
-  }
-
-  if (Date.now() - entry.startedAt > DEV_BOOT_REUSE_WINDOW_MS) {
-    sharedWorkspaceBootRuns.delete(bootKey);
-    return null;
-  }
-
-  return entry;
-}
-
-function setSharedWorkspaceBootRun(bootKey: string, promise: Promise<WorkspaceBootResult>) {
-  const entry = {
-    promise,
-    startedAt: Date.now(),
-  };
-
-  sharedWorkspaceBootRuns.set(bootKey, entry);
-  globalThis.setTimeout(() => {
-    const currentEntry = sharedWorkspaceBootRuns.get(bootKey);
-    if (currentEntry?.promise === promise) {
-      sharedWorkspaceBootRuns.delete(bootKey);
-    }
-  }, DEV_BOOT_REUSE_WINDOW_MS);
-
-  return entry;
-}
-
-function getSharedWorkspaceBootCooldown(userId: string) {
-  const entry = sharedWorkspaceBootCooldowns.get(userId);
-  if (!entry) {
-    return null;
-  }
-
-  if (entry.until <= Date.now()) {
-    sharedWorkspaceBootCooldowns.delete(userId);
-    return null;
-  }
-
-  return entry;
-}
-
-function setSharedWorkspaceBootCooldown(userId: string, lastErrorMessage: string) {
-  sharedWorkspaceBootCooldowns.set(userId, {
-    until: Date.now() + TRANSIENT_REMOTE_BOOT_COOLDOWN_MS,
-    lastErrorMessage,
-  });
-}
-
-function clearSharedWorkspaceBootCooldown(userId: string | null) {
-  if (!userId) {
-    return;
-  }
-
-  sharedWorkspaceBootCooldowns.delete(userId);
-}
-
-function shouldNotifySharedTransientSupabaseIssue(title: string) {
-  const now = Date.now();
-  const lastNotificationAt = sharedTransientSupabaseToasts.get(title);
-  if (lastNotificationAt && now - lastNotificationAt < TRANSIENT_SUPABASE_TOAST_WINDOW_MS) {
-    return false;
-  }
-
-  sharedTransientSupabaseToasts.set(title, now);
-  return true;
-}
-
-function readPreferredWorkspaceId() {
-  if (typeof window === 'undefined') return undefined;
-  return window.localStorage.getItem(ACTIVE_WORKSPACE_STORAGE_KEY) ?? undefined;
-}
-
-function persistPreferredWorkspaceId(workspaceId: string) {
-  if (typeof window === 'undefined') return;
-  window.localStorage.setItem(ACTIVE_WORKSPACE_STORAGE_KEY, workspaceId);
-}
-
-function buildBrowserNotificationsPreferenceKey(workspaceId: string, userId: string) {
-  return `${BROWSER_NOTIFICATIONS_STORAGE_KEY}:${workspaceId}:${userId}`;
-}
-
-function buildDeliveredNotificationsKey(workspaceId: string, userId: string) {
-  return `${DELIVERED_NOTIFICATIONS_STORAGE_KEY}:${workspaceId}:${userId}`;
-}
-
-function readBrowserNotificationsPreference(workspaceId: string, userId: string) {
-  if (typeof window === 'undefined') return false;
-  return window.localStorage.getItem(buildBrowserNotificationsPreferenceKey(workspaceId, userId)) === 'true';
-}
-
-function persistBrowserNotificationsPreference(workspaceId: string, userId: string, enabled: boolean) {
-  if (typeof window === 'undefined') return;
-  window.localStorage.setItem(buildBrowserNotificationsPreferenceKey(workspaceId, userId), String(enabled));
-}
-
-function readDeliveredNotifications(workspaceId: string, userId: string) {
-  if (typeof window === 'undefined') return new Set<string>();
-
-  try {
-    const raw = window.localStorage.getItem(buildDeliveredNotificationsKey(workspaceId, userId));
-    const parsed = raw ? (JSON.parse(raw) as string[]) : [];
-    return new Set(Array.isArray(parsed) ? parsed : []);
-  } catch {
-    return new Set<string>();
-  }
-}
-
-function persistDeliveredNotifications(workspaceId: string, userId: string, values: Set<string>) {
-  if (typeof window === 'undefined') return;
-  window.localStorage.setItem(buildDeliveredNotificationsKey(workspaceId, userId), JSON.stringify([...values]));
-}
-
-function withActivity(state: WorkspaceState, actorId: string, payload?: ActivityInput): WorkspaceState {
-  if (!payload) return state;
-  return {
-    ...state,
-    activities: [
-      {
-        id: createId('activity'),
-        workspaceId: state.workspace?.id ?? DEFAULT_WORKSPACE_ID,
-        createdAt: new Date().toISOString(),
-        userId: payload.userId ?? actorId,
-        ...payload,
-      },
-      ...state.activities,
-    ].slice(0, 160),
-  };
-}
-
-function buildLocalWorkspaceAccess(state: WorkspaceState, actorId: string): WorkspaceAccessSummary[] {
-  if (!state.workspace) return [];
-
-  const membership =
-    state.memberships.find(
-      (item) => item.workspaceId === state.workspace?.id && item.userId === actorId && !item.archivedAt,
-    ) ??
-    state.memberships.find((item) => item.workspaceId === state.workspace?.id && !item.archivedAt);
-
-  if (!membership) return [];
-
-  return [{ workspace: state.workspace, membership }];
-}
-
-function summarizeWorkspaceStateForDebug(state: WorkspaceState) {
-  return {
-    workspaceId: state.workspace?.id ?? null,
-    memberships: state.memberships.length,
-    users: state.users.length,
-    clients: state.clients.length,
-    campaigns: state.campaigns.length,
-    contents: state.contents.length,
-    projects: state.projects.length,
-    tasks: state.tasks.length,
-    resources: state.resources.length,
-    activities: state.activities.length,
-    notificationReads: state.notificationReads.length,
-  };
-}
-
-function hasUsableWorkspaceSnapshot(state: WorkspaceState) {
-  return (
-    state.workspace?.id !== DEFAULT_WORKSPACE_ID ||
-    state.clients.length > 0 ||
-    state.campaigns.length > 0 ||
-    state.contents.length > 0 ||
-    state.projects.length > 0 ||
-    state.tasks.length > 0 ||
-    state.resources.length > 0 ||
-    state.activities.length > 0
-  );
-}
-
-// isTransientSupabaseTransportFailure and getUserFacingSupabaseSyncMessage
-// are imported from '../utils/supabaseErrors' (centralized, with full error coverage)
 
 export function AppProvider({ children, currentUser = null, authEnabled = false }: AppProviderProps) {
   const actorId = currentUser?.id ?? DEFAULT_ACTOR_ID;
@@ -1031,18 +843,32 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
   const updateContent = (contentId: string, values: ContentFormValues) => {
     if (!ensureDataMutationAccess()) return;
     const commit = applyLocalMutation((current) => updateContentMutation(current, contentId, values, actorId));
-    const entity = commit?.nextState.contents.find((item) => item.id === contentId);
-    if (entity) {
-      void enqueueRemoteOperation(() => persistContentMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    const contentEntity = commit?.nextState.contents.find((item) => item.id === contentId);
+    const taskEntity = commit?.nextState.tasks.find((item) => item.contentId === contentId);
+    if (contentEntity) {
+      void enqueueRemoteOperation(async () => {
+        const client = getSupabaseBrowserClient();
+        await persistContentMutation(client, contentEntity, commit.activity);
+        if (taskEntity) {
+          await persistTaskMutation(client, taskEntity);
+        }
+      });
     }
   };
 
   const archiveContent = (contentId: string) => {
     if (!ensureDataMutationAccess()) return;
     const commit = applyLocalMutation((current) => archiveContentMutation(current, contentId, actorId));
-    const entity = commit?.nextState.contents.find((item) => item.id === contentId);
-    if (entity) {
-      void enqueueRemoteOperation(() => persistContentMutation(getSupabaseBrowserClient(), entity, commit.activity));
+    const contentEntity = commit?.nextState.contents.find((item) => item.id === contentId);
+    const taskEntity = commit?.nextState.tasks.find((item) => item.contentId === contentId);
+    if (contentEntity) {
+      void enqueueRemoteOperation(async () => {
+        const client = getSupabaseBrowserClient();
+        await persistContentMutation(client, contentEntity, commit.activity);
+        if (taskEntity) {
+          await persistTaskMutation(client, taskEntity);
+        }
+      });
     }
   };
 

@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { dismissWelcomeModalIfPresent, seedMockWorkspace } from './helpers';
 
 test('carrega o workspace e navega pelos modulos principais', async ({ page }) => {
-  await page.addInitScript(() => window.localStorage.clear());
+  await seedMockWorkspace(page);
   await page.goto('/');
 
   await expect(page.getByRole('heading', { name: /Bem-vindo/i })).toBeVisible();
+  await dismissWelcomeModalIfPresent(page);
   await expect(page.getByRole('link', { name: 'Clientes' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Clientes' }).click();
@@ -19,5 +21,6 @@ test('carrega o workspace e navega pelos modulos principais', async ({ page }) =
   await expect(page.getByRole('button', { name: 'Pipeline' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Checklist de onboarding FitLab', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Editar conteúdo' })).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/conteudos\/.+/);
+  await expect(page.getByRole('heading', { name: 'Checklist de onboarding FitLab' })).toBeVisible();
 });

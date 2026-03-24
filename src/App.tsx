@@ -1,5 +1,6 @@
 import React, { Suspense, lazy } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
+import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { Layout } from "./components/layout/Layout";
 import { LoadingScreen } from "./components/ui/LoadingScreen";
 import { AppProvider, useAppContext } from "./context/AppContext";
@@ -57,7 +58,9 @@ function ProtectedWorkspace() {
 
   return (
     <AppProvider currentUser={profile} authEnabled={isEnabled}>
-      <Layout />
+      <ErrorBoundary>
+        <Layout />
+      </ErrorBoundary>
     </AppProvider>
   );
 }
@@ -148,6 +151,7 @@ export default function App() {
   );
 
   return (
+    <ErrorBoundary>
     <AuthProvider>
       <BrowserRouter>
         <Routes>
@@ -165,6 +169,7 @@ export default function App() {
         </Routes>
       </BrowserRouter>
     </AuthProvider>
+    </ErrorBoundary>
   );
 }
 

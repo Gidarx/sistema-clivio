@@ -299,7 +299,7 @@ export type Activity = WorkspaceScopedEntity & {
     | 'task_completed'
     | 'resource_added'
     | 'settings_updated';
-  entityType: EntityType;
+  entityType: EntityType | 'workspace';
   entityId: string;
   userId: string;
   title: string;

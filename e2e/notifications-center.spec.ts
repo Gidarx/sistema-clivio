@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { dismissWelcomeModalIfPresent, seedMockWorkspace } from './helpers';
 
 test('abre o centro de notificações pelo header', async ({ page }) => {
+  await seedMockWorkspace(page);
   await page.goto('/');
+  await dismissWelcomeModalIfPresent(page);
 
   await page.getByRole('button', { name: 'Notificações' }).click();
 

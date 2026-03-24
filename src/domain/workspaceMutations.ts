@@ -1,4 +1,5 @@
 import {
+  Activity,
   Campaign,
   CampaignFormValues,
   Client,
@@ -58,7 +59,7 @@ export type ActivityInput = {
     | 'task_completed'
     | 'resource_added'
     | 'settings_updated';
-  entityType: 'client' | 'content' | 'campaign' | 'project' | 'project_stage' | 'project_deliverable' | 'task' | 'resource';
+  entityType: Activity['entityType'];
   entityId: string;
   title: string;
   description: string;
@@ -123,6 +124,69 @@ function mapContentStatusToTaskStatus(status: Content['status']): Task['status']
     default:
       return 'pending';
   }
+}
+
+const AUTO_CONTENT_TASK_DESCRIPTION = 'Tarefa gerada automaticamente a partir do conteudo.';
+const AUTO_CONTENT_TASK_NOTES = 'Gerada automaticamente a partir do conteudo.';
+
+function buildContentTaskTitle(title: string) {
+  return `Produzir ${title}`;
+}
+
+function buildContentTaskDescription(briefing: string) {
+  return briefing.trim() || AUTO_CONTENT_TASK_DESCRIPTION;
+}
+
+function buildContentTaskNotes(notes: string) {
+  return notes.trim() ? `${AUTO_CONTENT_TASK_NOTES}\n\n${notes}` : AUTO_CONTENT_TASK_NOTES;
+}
+
+function syncLinkedTaskWithContent(
+  tasks: Task[],
+  currentContent: Content,
+  nextContent: Content,
+  actorId: string,
+) {
+  const linkedTask = tasks.find((item) => item.contentId === currentContent.id);
+  if (!linkedTask) return tasks;
+
+  const previousGeneratedTitle = buildContentTaskTitle(currentContent.title);
+  const nextGeneratedTitle = buildContentTaskTitle(nextContent.title);
+  const previousGeneratedDescription = buildContentTaskDescription(currentContent.briefing);
+  const nextGeneratedDescription = buildContentTaskDescription(nextContent.briefing);
+  const previousGeneratedNotes = buildContentTaskNotes(currentContent.notes);
+  const nextGeneratedNotes = buildContentTaskNotes(nextContent.notes);
+
+  const nextTask: Task = {
+    ...linkedTask,
+    clientId: nextContent.clientId,
+    campaignId: nextContent.campaignId,
+    assigneeId: nextContent.assigneeId,
+    priority: nextContent.priority,
+    deadline: nextContent.deadline,
+    status: mapContentStatusToTaskStatus(nextContent.status),
+    title: linkedTask.title === previousGeneratedTitle ? nextGeneratedTitle : linkedTask.title,
+    description: linkedTask.description === previousGeneratedDescription ? nextGeneratedDescription : linkedTask.description,
+    notes: linkedTask.notes === previousGeneratedNotes ? nextGeneratedNotes : linkedTask.notes,
+  };
+
+  const didTaskChange =
+    nextTask.clientId !== linkedTask.clientId ||
+    nextTask.campaignId !== linkedTask.campaignId ||
+    nextTask.assigneeId !== linkedTask.assigneeId ||
+    nextTask.priority !== linkedTask.priority ||
+    nextTask.deadline !== linkedTask.deadline ||
+    nextTask.status !== linkedTask.status ||
+    nextTask.title !== linkedTask.title ||
+    nextTask.description !== linkedTask.description ||
+    nextTask.notes !== linkedTask.notes;
+
+  if (!didTaskChange) return tasks;
+
+  return replaceItem(tasks, linkedTask.id, {
+    ...nextTask,
+    ...getUpdateMeta(linkedTask.version, actorId),
+  });
 }
 
 export function createClientMutation(state: WorkspaceState, values: ClientFormValues, actorId: string): MutationResult<string> {
@@ -220,18 +284,16 @@ export function createContentMutation(state: WorkspaceState, values: ContentForm
     version: meta.version,
   };
   const nextTaskValues: TaskFormValues = {
-    title: `Produzir ${values.title}`,
+    title: buildContentTaskTitle(values.title),
     clientId: values.clientId,
     contentId,
     campaignId: values.campaignId,
-    description: values.briefing.trim() || 'Tarefa gerada automaticamente a partir do conteudo.',
+    description: buildContentTaskDescription(values.briefing),
     assigneeId: values.assigneeId,
     priority: values.priority,
     deadline: values.deadline,
     status: mapContentStatusToTaskStatus(values.status),
-    notes: values.notes.trim()
-      ? `Gerada automaticamente a partir do conteudo.\n\n${values.notes}`
-      : 'Gerada automaticamente a partir do conteudo.',
+    notes: buildContentTaskNotes(values.notes),
   };
   validateTaskInput(
     {
@@ -275,15 +337,17 @@ export function updateContentMutation(state: WorkspaceState, contentId: string, 
   const currentContent = state.contents.find((item) => item.id === contentId);
   if (!currentContent) return { nextState: state };
   const didStatusChange = currentContent.status !== values.status;
+  const nextContent: Content = {
+    ...currentContent,
+    ...values,
+    ...getUpdateMeta(currentContent.version, actorId),
+  };
 
   return {
     nextState: {
       ...state,
-      contents: replaceItem(state.contents, contentId, {
-        ...currentContent,
-        ...values,
-        ...getUpdateMeta(currentContent.version, actorId),
-      }),
+      contents: replaceItem(state.contents, contentId, nextContent),
+      tasks: syncLinkedTaskWithContent(state.tasks, currentContent, nextContent, actorId),
     },
     activity: {
       type: didStatusChange ? 'content_status_changed' : 'content_updated',
@@ -304,15 +368,17 @@ export function updateContentMutation(state: WorkspaceState, contentId: string, 
 export function archiveContentMutation(state: WorkspaceState, contentId: string, actorId: string): MutationResult {
   const currentContent = state.contents.find((item) => item.id === contentId);
   if (!currentContent) return { nextState: state };
+  const nextContent: Content = {
+    ...currentContent,
+    status: 'archived',
+    ...getArchiveMeta(currentContent.version, actorId),
+  };
 
   return {
     nextState: {
       ...state,
-      contents: replaceItem(state.contents, contentId, {
-        ...currentContent,
-        status: 'archived',
-        ...getArchiveMeta(currentContent.version, actorId),
-      }),
+      contents: replaceItem(state.contents, contentId, nextContent),
+      tasks: syncLinkedTaskWithContent(state.tasks, currentContent, nextContent, actorId),
     },
     activity: {
       type: 'content_archived',
@@ -839,7 +905,7 @@ export function updateSettingsMutation(state: WorkspaceState, values: WorkspaceS
     },
     activity: {
       type: 'settings_updated',
-      entityType: 'client',
+      entityType: 'workspace',
       entityId: 'workspace-settings',
       title: 'Preferências atualizadas',
       description: 'Configurações do workspace foram salvas.',
@@ -872,7 +938,7 @@ export function updateWorkspaceMutation(state: WorkspaceState, name: string, act
     },
     activity: {
       type: 'settings_updated',
-      entityType: 'client',
+      entityType: 'workspace',
       entityId: currentWorkspace.id,
       title: 'Workspace atualizado',
       description: `${trimmedName} teve identidade revisada.`,

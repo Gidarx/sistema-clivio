@@ -37,7 +37,7 @@ export function DashboardWelcomeModal({ open, onClose }: DashboardWelcomeModalPr
       open={open}
       onClose={onClose}
       size="lg"
-      title="Seja bem-vindo(a) à Clivio!"
+      title="Boas-vindas à Clivio"
       description="Estamos muito felizes em ter você participando desta fase de testes da plataforma."
     >
       <div className="space-y-6 sm:space-y-8">

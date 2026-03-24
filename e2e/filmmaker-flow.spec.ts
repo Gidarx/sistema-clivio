@@ -1,9 +1,9 @@
 import { expect, Page, test } from '@playwright/test';
+import { seedMockWorkspace } from './helpers';
 
 async function startFresh(page: Page, path = '/') {
+  await seedMockWorkspace(page);
   await page.goto(path);
-  await page.evaluate(() => window.localStorage.clear());
-  await page.reload();
 }
 
 async function switchToFilmmaker(page: Page) {
@@ -109,8 +109,9 @@ test('vincula tarefa e material a etapa e entregável no fluxo filmmaker', async
   await page.goto('/app/tarefas');
   await page.getByRole('button', { name: 'Nova tarefa' }).click();
   await page.getByLabel(/T.*tulo/i).fill(taskName);
+  await page.getByRole('button', { name: 'Mostrar avançado' }).click();
   await page.getByLabel('Projeto vinculado').selectOption({ label: projectName });
-  await page.getByLabel('Etapa vinculada').selectOption({ label: stageName });
+  await page.getByLabel('Atrelar a Etapa do Projeto').selectOption({ label: stageName });
   await page.locator('form').getByRole('button', { name: 'Criar tarefa' }).click();
 
   await expect(page.getByText(taskName).last()).toBeVisible();
