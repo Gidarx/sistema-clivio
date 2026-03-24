@@ -15,6 +15,7 @@ import { NotificationItem } from '../../types';
 export function Layout() {
   const {
     state,
+    isBooting,
     toasts,
     dismissToast,
     notify,
@@ -170,9 +171,16 @@ export function Layout() {
         </header>
 
         <main className="w-full">
-          <Suspense fallback={<RouteLoadingState />}>
-            <Outlet />
-          </Suspense>
+          {isBooting ? (
+            <RouteLoadingState
+              title="Carregando workspace"
+              description="Sincronizando dados do workspace com o banco. Isso deve levar poucos segundos."
+            />
+          ) : (
+            <Suspense fallback={<RouteLoadingState />}>
+              <Outlet />
+            </Suspense>
+          )}
         </main>
       </div>
 
