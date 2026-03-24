@@ -391,7 +391,11 @@ export function mergeCurrentUserIntoWorkspace(state: WorkspaceState, currentUser
 
   if (existingIndex >= 0) {
     const nextUsers = [...state.users];
-    nextUsers[existingIndex] = { ...nextUsers[existingIndex], ...currentUser };
+    nextUsers[existingIndex] = {
+      ...nextUsers[existingIndex],
+      ...currentUser,
+      avatarUrl: currentUser.avatarUrl ?? nextUsers[existingIndex].avatarUrl,
+    };
     return { ...state, users: nextUsers, memberships: nextMemberships };
   }
 

@@ -44,6 +44,9 @@ type PendingSensitiveAction = {
   run: () => Promise<void>;
 };
 
+const MAX_PROFILE_AVATAR_FILE_BYTES = 300_000;
+const MAX_PROFILE_AVATAR_DATA_URL_LENGTH = 200_000;
+
 function wait(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
@@ -51,7 +54,14 @@ function wait(ms: number) {
 function readFileAsDataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (result.length > MAX_PROFILE_AVATAR_DATA_URL_LENGTH) {
+        reject(new Error('A foto de perfil ficou grande demais. Use uma imagem menor.'));
+        return;
+      }
+      resolve(result);
+    };
     reader.onerror = () => reject(new Error('Não foi possível processar a imagem.'));
     reader.readAsDataURL(file);
   });
@@ -404,8 +414,8 @@ export default function Configuracoes() {
       return;
     }
 
-    if (file.size > 2_500_000) {
-      notify('A imagem precisa ter até 2,5 MB.', 'error');
+    if (file.size > MAX_PROFILE_AVATAR_FILE_BYTES) {
+      notify('A imagem precisa ter até 300 KB.', 'error');
       return;
     }
 

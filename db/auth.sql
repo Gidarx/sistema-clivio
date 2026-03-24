@@ -4,7 +4,13 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  next_avatar_url text := nullif(new.raw_user_meta_data ->> 'avatar_url', '');
 begin
+  if next_avatar_url like 'data:%' then
+    next_avatar_url := null;
+  end if;
+
   insert into public.users (
     id,
     name,
@@ -17,7 +23,7 @@ begin
   values (
     new.id::text,
     coalesce(new.raw_user_meta_data ->> 'full_name', split_part(new.email, '@', 1)),
-    new.raw_user_meta_data ->> 'avatar_url',
+    next_avatar_url,
     new.email,
     coalesce(new.raw_user_meta_data ->> 'role', 'manager'),
     coalesce(new.created_at, timezone('utc', now())),
@@ -26,7 +32,7 @@ begin
   on conflict (id) do update
   set
     name = excluded.name,
-    avatar_url = excluded.avatar_url,
+    avatar_url = coalesce(excluded.avatar_url, users.avatar_url),
     email = excluded.email,
     role = excluded.role,
     updated_at = timezone('utc', now());

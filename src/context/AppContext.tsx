@@ -1,4 +1,4 @@
-﻿import React, { createContext, startTransition, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, startTransition, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createEmptyWorkspaceState,
   createLocalStorageWorkspaceRepository,
@@ -100,6 +100,10 @@ import {
   clearPersistedWorkspaceStateFromWindow,
 } from '../utils/operationalStorage';
 import { createSupabaseDebugId, logSupabaseDebug, normalizeSupabaseDebugError } from '../utils/supabaseDebug';
+import {
+  getUserFacingSupabaseSyncMessage,
+  isTransientSupabaseTransportFailure,
+} from '../utils/supabaseErrors';
 
 type AppContextValue = {
   state: WorkspaceState;
@@ -175,8 +179,95 @@ type WorkspaceBootResult = {
 };
 
 const DEV_BOOT_REUSE_WINDOW_MS = 2000;
+const TRANSIENT_REMOTE_BOOT_COOLDOWN_MS = 15000;
+const TRANSIENT_SUPABASE_TOAST_WINDOW_MS = 15000;
+
+type SharedBootRun = {
+  promise: Promise<WorkspaceBootResult>;
+  startedAt: number;
+};
+
+type SharedBootCooldown = {
+  until: number;
+  lastErrorMessage: string;
+};
+
+const sharedWorkspaceBootRuns = new Map<string, SharedBootRun>();
+const sharedWorkspaceBootCooldowns = new Map<string, SharedBootCooldown>();
+const sharedTransientSupabaseToasts = new Map<string, number>();
 
 const AppContext = createContext<AppContextValue | null>(null);
+
+function getSharedWorkspaceBootRun(bootKey: string) {
+  const entry = sharedWorkspaceBootRuns.get(bootKey);
+  if (!entry) {
+    return null;
+  }
+
+  if (Date.now() - entry.startedAt > DEV_BOOT_REUSE_WINDOW_MS) {
+    sharedWorkspaceBootRuns.delete(bootKey);
+    return null;
+  }
+
+  return entry;
+}
+
+function setSharedWorkspaceBootRun(bootKey: string, promise: Promise<WorkspaceBootResult>) {
+  const entry = {
+    promise,
+    startedAt: Date.now(),
+  };
+
+  sharedWorkspaceBootRuns.set(bootKey, entry);
+  globalThis.setTimeout(() => {
+    const currentEntry = sharedWorkspaceBootRuns.get(bootKey);
+    if (currentEntry?.promise === promise) {
+      sharedWorkspaceBootRuns.delete(bootKey);
+    }
+  }, DEV_BOOT_REUSE_WINDOW_MS);
+
+  return entry;
+}
+
+function getSharedWorkspaceBootCooldown(userId: string) {
+  const entry = sharedWorkspaceBootCooldowns.get(userId);
+  if (!entry) {
+    return null;
+  }
+
+  if (entry.until <= Date.now()) {
+    sharedWorkspaceBootCooldowns.delete(userId);
+    return null;
+  }
+
+  return entry;
+}
+
+function setSharedWorkspaceBootCooldown(userId: string, lastErrorMessage: string) {
+  sharedWorkspaceBootCooldowns.set(userId, {
+    until: Date.now() + TRANSIENT_REMOTE_BOOT_COOLDOWN_MS,
+    lastErrorMessage,
+  });
+}
+
+function clearSharedWorkspaceBootCooldown(userId: string | null) {
+  if (!userId) {
+    return;
+  }
+
+  sharedWorkspaceBootCooldowns.delete(userId);
+}
+
+function shouldNotifySharedTransientSupabaseIssue(title: string) {
+  const now = Date.now();
+  const lastNotificationAt = sharedTransientSupabaseToasts.get(title);
+  if (lastNotificationAt && now - lastNotificationAt < TRANSIENT_SUPABASE_TOAST_WINDOW_MS) {
+    return false;
+  }
+
+  sharedTransientSupabaseToasts.set(title, now);
+  return true;
+}
 
 function readPreferredWorkspaceId() {
   if (typeof window === 'undefined') return undefined;
@@ -283,35 +374,15 @@ function hasUsableWorkspaceSnapshot(state: WorkspaceState) {
   );
 }
 
-function isTransientSupabaseTransportFailure(message: string) {
-  return /(failed to fetch|load failed|networkerror|network request failed)/i.test(message);
-}
-
-function sanitizeUserFacingSupabaseErrorMessage(message: string) {
-  return message.replace(/^Supabase [^:]+:\s*/i, '').trim();
-}
-
-function getUserFacingSupabaseSyncMessage(error: unknown, mode: 'boot' | 'mutation') {
-  const rawMessage = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
-
-  if (isTransientSupabaseTransportFailure(rawMessage)) {
-    return mode === 'boot'
-      ? 'Conexão com o Supabase indisponível no momento. Mantendo o último estado disponível.'
-      : 'Não foi possível sincronizar com o Supabase agora. Verifique a conexão e tente novamente.';
-  }
-
-  const sanitized = sanitizeUserFacingSupabaseErrorMessage(rawMessage);
-  if (sanitized.length > 0) {
-    return sanitized;
-  }
-
-  return mode === 'boot'
-    ? 'Não foi possível carregar os dados do workspace agora.'
-    : 'Não foi possível sincronizar com o Supabase.';
-}
+// isTransientSupabaseTransportFailure and getUserFacingSupabaseSyncMessage
+// are imported from '../utils/supabaseErrors' (centralized, with full error coverage)
 
 export function AppProvider({ children, currentUser = null, authEnabled = false }: AppProviderProps) {
   const actorId = currentUser?.id ?? DEFAULT_ACTOR_ID;
+  const currentUserId = currentUser?.id ?? null;
+  const currentUserSnapshotKey = currentUser
+    ? `${currentUser.id}:${currentUser.name}:${currentUser.email}:${currentUser.role}:${currentUser.avatarUrl ?? ''}`
+    : 'anonymous';
   const remoteEnabled = authEnabled && isSupabaseConfigured() && Boolean(currentUser?.id);
   const repositoryRef = useRef(createLocalStorageWorkspaceRepository());
   const syncQueueRef = useRef(Promise.resolve<unknown>(undefined));
@@ -319,15 +390,6 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
   const preferredWorkspaceIdRef = useRef<string | undefined>(readPreferredWorkspaceId());
   const deliveredNotificationsRef = useRef<Set<string>>(new Set());
   const hasInitializedBrowserNotificationsRef = useRef(false);
-  const devBootRunRef = useRef<{
-    key: string;
-    promise: Promise<WorkspaceBootResult>;
-    startedAt: number;
-  } | null>(null);
-  const transientSupabaseToastRef = useRef<{
-    title: string;
-    notifiedAt: number;
-  } | null>(null);
   const [state, setState] = useState<WorkspaceState>(() =>
     remoteEnabled
       ? createEmptyWorkspaceState(currentUser ?? undefined)
@@ -356,7 +418,7 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     const merged = normalizeWorkspaceState(mergeCurrentUserIntoWorkspace(stateRef.current, currentUser), actorId);
     stateRef.current = merged;
     startTransition(() => setState(merged));
-  }, [actorId, currentUser]);
+  }, [actorId, currentUserSnapshotKey]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -384,16 +446,9 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
   };
 
   const notifyTransientSupabaseIssue = (title: string, tone: ToastTone = 'info') => {
-    const now = Date.now();
-    const lastNotification = transientSupabaseToastRef.current;
-    if (lastNotification && lastNotification.title === title && now - lastNotification.notifiedAt < 6000) {
+    if (!shouldNotifySharedTransientSupabaseIssue(title)) {
       return;
     }
-
-    transientSupabaseToastRef.current = {
-      title,
-      notifiedAt: now,
-    };
     notify(title, tone);
   };
 
@@ -501,7 +556,7 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     if (!remoteEnabled) return;
     clearPersistedWorkspaceStateFromWindow();
     preferredWorkspaceIdRef.current = undefined;
-  }, [currentUser?.id, remoteEnabled]);
+  }, [currentUserId, remoteEnabled]);
 
   useEffect(() => {
     let cancelled = false;
@@ -509,29 +564,49 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
 
     const boot = async () => {
       const bootId = createSupabaseDebugId('workspace-boot');
-      const bootKey = `${remoteEnabled ? 'remote' : 'local'}:${currentUser?.id ?? 'anonymous'}:${preferredWorkspaceIdRef.current ?? stateRef.current.workspace?.id ?? DEFAULT_WORKSPACE_ID}`;
-      const reusableBoot =
-        import.meta.env.DEV &&
-        devBootRunRef.current &&
-        devBootRunRef.current.key === bootKey &&
-        Date.now() - devBootRunRef.current.startedAt <= DEV_BOOT_REUSE_WINDOW_MS
-          ? devBootRunRef.current
-          : null;
-      logSupabaseDebug('info', 'workspace-boot', 'Workspace boot started', {
-        bootId,
-        remoteEnabled,
-        currentUserId: currentUser?.id ?? null,
-        preferredWorkspaceId: preferredWorkspaceIdRef.current ?? stateRef.current.workspace?.id ?? null,
-        strictModeHint: import.meta.env.DEV ? 'React StrictMode can run mount effects twice in development.' : null,
-      });
+      const bootKey = `${remoteEnabled ? 'remote' : 'local'}:${currentUserId ?? 'anonymous'}:${preferredWorkspaceIdRef.current ?? stateRef.current.workspace?.id ?? DEFAULT_WORKSPACE_ID}`;
+      const reusableBoot = getSharedWorkspaceBootRun(bootKey);
 
       if (reusableBoot) {
         logSupabaseDebug('info', 'workspace-boot', 'Workspace boot reused existing development run', {
           bootId,
           bootKey,
-          currentUserId: currentUser?.id ?? null,
+          currentUserId,
           ageMs: Date.now() - reusableBoot.startedAt,
         });
+      } else {
+        logSupabaseDebug('info', 'workspace-boot', 'Workspace boot started', {
+          bootId,
+          remoteEnabled,
+          currentUserId,
+          preferredWorkspaceId: preferredWorkspaceIdRef.current ?? stateRef.current.workspace?.id ?? null,
+          strictModeHint: import.meta.env.DEV ? 'React StrictMode can run mount effects twice in development.' : null,
+        });
+      }
+
+      const activeCooldown = remoteEnabled && currentUserId ? getSharedWorkspaceBootCooldown(currentUserId) : null;
+
+      if (activeCooldown) {
+        const fallbackState = hasUsableWorkspaceSnapshot(stateRef.current)
+          ? stateRef.current
+          : normalizeWorkspaceState(
+              mergeCurrentUserIntoWorkspace(repositoryRef.current.load(), currentUser ?? undefined),
+              actorId,
+            );
+
+        if (!cancelled) {
+          stateRef.current = fallbackState;
+          setState(fallbackState);
+          setIsBooting(false);
+          logSupabaseDebug('warn', 'workspace-boot', 'Workspace boot skipped during transient Supabase cooldown', {
+            bootId,
+            currentUserId,
+            cooldownRemainingMs: activeCooldown.until - Date.now(),
+            lastErrorMessage: activeCooldown.lastErrorMessage,
+            fallbackSummary: summarizeWorkspaceStateForDebug(fallbackState),
+          });
+        }
+        return;
       }
 
       try {
@@ -560,16 +635,13 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
             };
           })();
 
-        if (!reusableBoot && import.meta.env.DEV) {
-          devBootRunRef.current = {
-            key: bootKey,
-            promise: bootPromise,
-            startedAt: Date.now(),
-          };
+        if (!reusableBoot) {
+          setSharedWorkspaceBootRun(bootKey, bootPromise);
         }
 
         const bootResult = await bootPromise;
         const normalized = bootResult.state;
+        clearSharedWorkspaceBootCooldown(currentUserId);
 
         if (!cancelled) {
           stateRef.current = normalized;
@@ -582,7 +654,7 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
             logSupabaseDebug('info', 'workspace-boot', 'Workspace boot resolved from local state', {
               bootId,
               remoteEnabled,
-              currentUserId: currentUser?.id ?? null,
+              currentUserId,
               summary: summarizeWorkspaceStateForDebug(normalized),
             });
           } else {
@@ -612,7 +684,12 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
             ? 'persisted-snapshot'
             : 'empty-state';
         const errorMessage = error instanceof Error ? error.message : 'Nao foi possivel carregar os dados do workspace.';
-        const isTransientFetchFailure = isTransientSupabaseTransportFailure(errorMessage);
+        const isTransientFetchFailure = isTransientSupabaseTransportFailure(errorMessage, error);
+        if (isTransientFetchFailure && currentUserId) {
+          setSharedWorkspaceBootCooldown(currentUserId, errorMessage);
+        } else {
+          clearSharedWorkspaceBootCooldown(currentUserId);
+        }
 
         if (!cancelled) {
           stateRef.current = fallbackState;
@@ -636,7 +713,7 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     return () => {
       cancelled = true;
     };
-  }, [actorId, currentUser, remoteEnabled]);
+  }, [actorId, currentUserId, remoteEnabled]);
 
   useEffect(() => {
     if (!isBooting && !remoteEnabled) {
@@ -1228,11 +1305,15 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     notify(enabled ? 'Notificações do navegador ativadas.' : 'Notificações do navegador desativadas.', 'info');
   };
 
+  const workspaceCurrentUser = state.users.find((user) => user.id === actorId);
   const effectiveCurrentUser =
-    currentUser ??
-    state.users.find((user) => user.id === actorId) ??
-    state.users[0] ??
-    null;
+    currentUser
+      ? {
+          ...(workspaceCurrentUser ?? {}),
+          ...currentUser,
+          avatarUrl: currentUser.avatarUrl ?? workspaceCurrentUser?.avatarUrl,
+        }
+      : workspaceCurrentUser ?? state.users[0] ?? null;
 
   const currentWorkspaceRole =
     state.memberships.find(

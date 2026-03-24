@@ -59,6 +59,8 @@ type TransportFailureSignOutCheck = {
   refreshErrorCode: string | null;
 };
 
+const MAX_PROFILE_AVATAR_DATA_URL_LENGTH = 200_000;
+
 function getErrorMessage(error: unknown) {
   if (error instanceof Error && error.message.trim().length > 0) {
     return error.message;
@@ -72,6 +74,31 @@ function getErrorMessage(error: unknown) {
   }
 
   return 'Nao foi possivel concluir a operacao.';
+}
+
+function normalizeAvatarUrl(
+  value?: string | null,
+  options?: {
+    allowDataUrl?: boolean;
+    fallbackAvatarUrl?: string;
+  },
+) {
+  const normalizedValue = value?.trim();
+  if (!normalizedValue) {
+    return options?.fallbackAvatarUrl;
+  }
+
+  if (normalizedValue.startsWith('data:')) {
+    if (!options?.allowDataUrl) {
+      return options?.fallbackAvatarUrl;
+    }
+
+    if (normalizedValue.length > MAX_PROFILE_AVATAR_DATA_URL_LENGTH) {
+      throw new Error('A foto de perfil ficou grande demais. Use uma imagem menor.');
+    }
+  }
+
+  return normalizedValue;
 }
 
 function describeAuthError(error: unknown) {
@@ -268,18 +295,30 @@ function getUserName(user: SupabaseAuthUser) {
     .join(' ');
 }
 
-function mapAuthUserToProfile(user: SupabaseAuthUser): User {
+function mapAuthUserToProfile(user: SupabaseAuthUser, fallbackAvatarUrl?: string): User {
   return {
     id: user.id,
     name: getUserName(user),
     email: user.email ?? '',
     role: typeof user.user_metadata?.role === 'string' ? user.user_metadata.role : 'manager',
-    avatarUrl: typeof user.user_metadata?.avatar_url === 'string' ? user.user_metadata.avatar_url : undefined,
+    avatarUrl: normalizeAvatarUrl(
+      typeof user.user_metadata?.avatar_url === 'string' ? user.user_metadata.avatar_url : undefined,
+      { fallbackAvatarUrl },
+    ),
   };
 }
 
-function ensurePublicUserProfile(user: SupabaseAuthUser) {
-  return mapAuthUserToProfile(user);
+function areProfilesEquivalent(left: User | null, right: User | null) {
+  if (left === right) return true;
+  if (!left || !right) return false;
+
+  return (
+    left.id === right.id &&
+    left.name === right.name &&
+    left.email === right.email &&
+    left.role === right.role &&
+    (left.avatarUrl ?? null) === (right.avatarUrl ?? null)
+  );
 }
 
 export function AuthProvider({ children }: React.PropsWithChildren) {
@@ -289,10 +328,15 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
   const [authUser, setAuthUser] = useState<SupabaseAuthUser | null>(null);
   const [profile, setProfile] = useState<User | null>(null);
+  const profileRef = React.useRef<User | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isRecoveryMode, setIsRecoveryMode] = useState<boolean>(
     typeof window !== 'undefined' ? isRecoverySearch(window.location.search) : false,
   );
+
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
 
   useEffect(() => {
     if (!isEnabled) {
@@ -300,10 +344,52 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       return;
     }
 
-    const client = getSupabaseBrowserClient();
+      const client = getSupabaseBrowserClient();
 
-    const syncUser = (nextSession: Session | null, event?: AuthChangeEvent) => {
-      setSession(nextSession);
+      const hydratePublicAvatar = (userId: string) => {
+        void (async () => {
+          try {
+            const { data, error } = await client
+              .from('users')
+              .select('avatar_url')
+              .eq('id', userId)
+              .maybeSingle();
+
+            if (error) {
+              logSupabaseDebug('warn', 'auth-session', 'Public profile avatar hydration failed', {
+                userId,
+                error: normalizeSupabaseDebugError(error),
+              });
+              return;
+            }
+
+            const nextAvatarUrl = normalizeAvatarUrl(data?.avatar_url, {
+              allowDataUrl: true,
+              fallbackAvatarUrl: profileRef.current?.avatarUrl,
+            });
+
+            if (nextAvatarUrl === profileRef.current?.avatarUrl) {
+              return;
+            }
+
+            startTransition(() =>
+              setProfile((currentProfile) =>
+                currentProfile && currentProfile.id === userId
+                  ? { ...currentProfile, avatarUrl: nextAvatarUrl }
+                  : currentProfile,
+              ),
+            );
+          } catch (error) {
+            logSupabaseDebug('warn', 'auth-session', 'Public profile avatar hydration threw', {
+              userId,
+              error: normalizeSupabaseDebugError(error),
+            });
+          }
+        })();
+      };
+
+      const syncUser = (nextSession: Session | null, event?: AuthChangeEvent) => {
+        setSession(nextSession);
       setAuthUser(nextSession?.user ?? null);
 
       if (event === 'PASSWORD_RECOVERY') {
@@ -312,19 +398,22 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
 
       if (!nextSession?.user) {
         clearOperationalBrowserStateFromWindow();
-        startTransition(() => setProfile(null));
+        startTransition(() => setProfile((currentProfile) => (currentProfile ? null : currentProfile)));
         if (event === 'SIGNED_OUT') {
           setIsRecoveryMode(false);
         }
-        setIsLoading(false);
-        return;
-      }
+          setIsLoading(false);
+          return;
+        }
 
-      const ensuredProfile = ensurePublicUserProfile(nextSession.user);
-      startTransition(() => setProfile(ensuredProfile));
-      setAuthError(null);
-      setIsLoading(false);
-    };
+        const ensuredProfile = mapAuthUserToProfile(nextSession.user, profileRef.current?.avatarUrl);
+        startTransition(() =>
+          setProfile((currentProfile) => (areProfilesEquivalent(currentProfile, ensuredProfile) ? currentProfile : ensuredProfile)),
+        );
+        hydratePublicAvatar(nextSession.user.id);
+        setAuthError(null);
+        setIsLoading(false);
+      };
 
     client.auth
       .getSession()
@@ -427,48 +516,64 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     setAuthError(null);
     setIsSigningOut(true);
     const operationId = createSupabaseDebugId('auth-signout');
-    const clearConfirmedSignOutState = () => {
+    const clearLocalSessionState = () => {
       clearSupabasePersistedSessionStorage();
       clearOperationalBrowserStateFromWindow();
       setSession(null);
       setAuthUser(null);
       setIsRecoveryMode(false);
-      startTransition(() => setProfile(null));
+      startTransition(() => setProfile((currentProfile) => (currentProfile ? null : currentProfile)));
+    };
+    const scheduleLocalAuthRedirect = () => {
+      if (typeof window === 'undefined') {
+        return;
+      }
+
+      window.setTimeout(() => {
+        window.location.replace('/auth');
+      }, 0);
     };
 
     try {
       const client = getSupabaseBrowserClient();
-      logSupabaseDebug('info', 'auth-signout', 'Global sign-out started', {
+      logSupabaseDebug('info', 'auth-signout', 'Local sign-out started', {
         operationId,
         authUserId: authUser?.id ?? null,
         session: summarizeSession(session),
+        requestedScope: 'local',
       });
       try {
-        const { error } = await client.auth.signOut({ scope: 'global' });
+        const { error } = await client.auth.signOut({ scope: 'local' });
         if (error) {
           if (isConfirmedSignedOutEvidence(error)) {
             const errorDetails = describeAuthError(error);
-            clearConfirmedSignOutState();
-            logSupabaseDebug('info', 'auth-signout', 'Global sign-out returned terminal session evidence and was accepted as complete', {
-              operationId,
-              authUserId: authUser?.id ?? null,
-              error: {
-                ...normalizeSupabaseDebugError(error),
-                status: errorDetails.status,
-                code: errorDetails.code,
+            clearLocalSessionState();
+            logSupabaseDebug(
+              'info',
+              'auth-signout',
+              'Local sign-out returned terminal session evidence and was accepted as complete',
+              {
+                operationId,
+                authUserId: authUser?.id ?? null,
+                error: {
+                  ...normalizeSupabaseDebugError(error),
+                  status: errorDetails.status,
+                  code: errorDetails.code,
+                },
               },
-            });
+            );
             return;
           }
           throw error;
         }
-        clearConfirmedSignOutState();
-        logSupabaseDebug('info', 'auth-signout', 'Global sign-out completed', {
+        clearLocalSessionState();
+        logSupabaseDebug('info', 'auth-signout', 'Local sign-out completed', {
           operationId,
           authUserId: authUser?.id ?? null,
+          requestedScope: 'local',
         });
       } catch (error) {
-        logSupabaseDebug('warn', 'auth-signout', 'Global sign-out request failed, starting verification', {
+        logSupabaseDebug('warn', 'auth-signout', 'Local sign-out request failed, starting verification', {
           operationId,
           authUserId: authUser?.id ?? null,
           error: normalizeSupabaseDebugError(error),
@@ -486,16 +591,27 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
           },
         );
         if (transportCheck.confirmed) {
-          clearConfirmedSignOutState();
+          clearLocalSessionState();
           return;
         }
 
         const baseMessage = getErrorMessage(error);
-        const message = /(failed to fetch|load failed|networkerror|network request failed)/i.test(baseMessage)
-          ? 'Nao foi possivel encerrar a sessao com seguranca. Verifique a conexao e tente novamente.'
-          : baseMessage;
+        const isTransportFailure = /(failed to fetch|load failed|networkerror|network request failed)/i.test(baseMessage);
+        if (isTransportFailure) {
+          clearLocalSessionState();
+          logSupabaseDebug('warn', 'auth-signout', 'Local sign-out fallback cleared browser session after transport failure', {
+            operationId,
+            authUserId: authUser?.id ?? null,
+            error: normalizeSupabaseDebugError(error),
+            transportCheck,
+          });
+          scheduleLocalAuthRedirect();
+          return;
+        }
+
+        const message = baseMessage;
         setAuthError(message);
-        logSupabaseDebug('error', 'auth-signout', 'Global sign-out failed', {
+        logSupabaseDebug('error', 'auth-signout', 'Local sign-out failed', {
           operationId,
           authUserId: authUser?.id ?? null,
           error: normalizeSupabaseDebugError(error),
@@ -592,15 +708,23 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       avatarUrl:
         input.avatarUrl === null
           ? undefined
-          : input.avatarUrl ??
-            activeProfile?.avatarUrl ??
-            (typeof activeAuthUser.user_metadata?.avatar_url === 'string' ? activeAuthUser.user_metadata.avatar_url : undefined),
+          : normalizeAvatarUrl(input.avatarUrl, {
+              allowDataUrl: true,
+              fallbackAvatarUrl: normalizeAvatarUrl(
+                activeProfile?.avatarUrl ??
+                  (typeof activeAuthUser.user_metadata?.avatar_url === 'string'
+                    ? activeAuthUser.user_metadata.avatar_url
+                    : undefined),
+                {
+                  allowDataUrl: true,
+                },
+              ),
+            }),
     };
 
     const metadataUpdates = {
       full_name: nextProfile.name,
       role: nextProfile.role,
-      avatar_url: nextProfile.avatarUrl ?? null,
     };
 
     const shouldUpdateEmail = Boolean(input.email && input.email.trim() && input.email.trim() !== activeAuthUser.email);
@@ -614,6 +738,18 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       throw error;
     }
 
+    if (Object.prototype.hasOwnProperty.call(input, 'avatarUrl')) {
+      const { error: avatarError } = await client
+        .from('users')
+        .update({ avatar_url: nextProfile.avatarUrl ?? null })
+        .eq('id', activeAuthUser.id);
+
+      if (avatarError) {
+        setAuthError(avatarError.message);
+        throw avatarError;
+      }
+    }
+
     const updatedAuthUser = data.user ?? activeAuthUser;
     const syncedProfile: User = {
       id: updatedAuthUser.id,
@@ -624,7 +760,9 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     };
 
     setAuthUser(updatedAuthUser);
-    startTransition(() => setProfile(syncedProfile));
+    startTransition(() =>
+      setProfile((currentProfile) => (areProfilesEquivalent(currentProfile, syncedProfile) ? currentProfile : syncedProfile)),
+    );
     return syncedProfile;
   };
 

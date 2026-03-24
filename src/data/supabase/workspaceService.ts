@@ -72,14 +72,14 @@ import {
   WorkspaceRow,
 } from './workspaceMappers';
 import { createSupabaseDebugId, logSupabaseDebug, normalizeSupabaseDebugError } from '../../utils/supabaseDebug';
+import { isTransientSupabaseTransportFailure } from '../../utils/supabaseErrors';
 
 type QueryResponse<T> = PromiseLike<{
   data: T | null;
   error: { message: string } | null;
 }>;
 
-const RETRYABLE_SUPABASE_FETCH_PATTERN = /(failed to fetch|load failed|networkerror|network request failed)/i;
-const SUPABASE_RETRY_DELAYS_MS = [0, 250, 900] as const;
+const SUPABASE_RETRY_DELAYS_MS = [300, 1000, 3000, 7000] as const;
 
 type MembershipWithWorkspaceRow = WorkspaceMemberRow & {
   workspace?: WorkspaceRow | null;
@@ -182,8 +182,8 @@ function getSupabaseErrorMessage(error: unknown) {
   return 'Erro desconhecido';
 }
 
-function isRetryableSupabaseFetchError(message: string) {
-  return RETRYABLE_SUPABASE_FETCH_PATTERN.test(message);
+function isRetryableSupabaseFetchError(message: string, error?: unknown) {
+  return isTransientSupabaseTransportFailure(message, error);
 }
 
 function delay(ms: number) {
@@ -225,7 +225,7 @@ async function executeSupabaseQuery<T>(
       }
 
       lastMessage = error.message;
-      if (isRetryableSupabaseFetchError(lastMessage) && attempt < SUPABASE_RETRY_DELAYS_MS.length - 1) {
+      if (isRetryableSupabaseFetchError(lastMessage, error) && attempt < SUPABASE_RETRY_DELAYS_MS.length - 1) {
         logSupabaseDebug('warn', 'supabase-query', 'Retrying query after transport failure', {
           queryId,
           context,
@@ -241,7 +241,7 @@ async function executeSupabaseQuery<T>(
       throw new Error(`Supabase ${context}: ${lastMessage}`);
     } catch (error) {
       lastMessage = getSupabaseErrorMessage(error);
-      if (isRetryableSupabaseFetchError(lastMessage) && attempt < SUPABASE_RETRY_DELAYS_MS.length - 1) {
+      if (isRetryableSupabaseFetchError(lastMessage, error) && attempt < SUPABASE_RETRY_DELAYS_MS.length - 1) {
         logSupabaseDebug('warn', 'supabase-query', 'Retrying query after thrown transport failure', {
           queryId,
           context,
@@ -620,8 +620,8 @@ export async function seedWorkspaceStateToSupabase(
           joinedAt: new Date().toISOString(),
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
-          createdById: options?.updatedById ?? normalized.users[0]?.id ?? null ?? undefined,
-          updatedById: options?.updatedById ?? normalized.users[0]?.id ?? null ?? undefined,
+          createdById: options?.updatedById ?? normalized.users[0]?.id ?? undefined,
+          updatedById: options?.updatedById ?? normalized.users[0]?.id ?? undefined,
         }));
 
   await upsertRows(client, 'users', normalized.users.map(toUserRow));
