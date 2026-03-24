@@ -37,9 +37,13 @@ function WorkspaceModuleRoute({
 }
 
 function ProtectedWorkspace() {
-  const { isEnabled, isLoading, isRecoveryMode, profile } = useAuthContext();
+  const { isEnabled, isLoading, isRecoveryMode, isSigningOut, profile } = useAuthContext();
 
   if (isEnabled && isLoading) {
+    return <LoadingScreen />;
+  }
+
+  if (isEnabled && isSigningOut) {
     return <LoadingScreen />;
   }
 

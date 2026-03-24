@@ -6,6 +6,7 @@ import { Card } from '../components/ui/Card';
 import { DatePicker } from '../components/forms/DatePicker';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Modal } from '../components/ui/Modal';
+import { ReauthenticationModal } from '../components/ui/ReauthenticationModal';
 import { useAppContext } from '../context/AppContext';
 import { useAuthContext } from '../context/AuthContext';
 import { WorkspaceMode, WorkspaceRole, WorkspaceSettings } from '../types';
@@ -34,6 +35,13 @@ type ProfileDraft = {
   name: string;
   email: string;
   role: string;
+};
+
+type PendingSensitiveAction = {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  run: () => Promise<void>;
 };
 
 function wait(ms: number) {
@@ -101,7 +109,7 @@ export default function Configuracoes() {
     browserNotificationPermission,
     setBrowserNotificationsEnabled,
   } = useAppContext();
-  const { isEnabled: authEnabled, updateProfile } = useAuthContext();
+  const { isEnabled: authEnabled, updateProfile, verifySensitiveAction } = useAuthContext();
 
   const [draft, setDraft] = useState<WorkspaceSettings>(state.settings);
   const [profileDraft, setProfileDraft] = useState<ProfileDraft>(() => buildProfileDraft(currentUser, state.settings));
@@ -119,6 +127,8 @@ export default function Configuracoes() {
   const [deleteWorkspaceNameConfirmation, setDeleteWorkspaceNameConfirmation] = useState('');
   const [deleteWorkspaceActionConfirmation, setDeleteWorkspaceActionConfirmation] = useState('');
   const [isDeletingWorkspace, setIsDeletingWorkspace] = useState(false);
+  const [pendingSensitiveAction, setPendingSensitiveAction] = useState<PendingSensitiveAction | null>(null);
+  const [isConfirmingSensitiveAction, setIsConfirmingSensitiveAction] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -143,6 +153,11 @@ export default function Configuracoes() {
     setDeleteWorkspaceActionConfirmation('');
     setIsDeletingWorkspace(false);
   }, [currentWorkspaceId]);
+
+  useEffect(() => {
+    setPendingSensitiveAction(null);
+    setIsConfirmingSensitiveAction(false);
+  }, [currentUser?.id]);
 
   const currentWorkspace = availableWorkspaces.find((item) => item.workspace.id === currentWorkspaceId)?.workspace ?? state.workspace;
   const activeMembers = useMemo(
@@ -253,7 +268,7 @@ export default function Configuracoes() {
     }));
   };
 
-  const handleSave = async () => {
+  const executeSave = async () => {
     setIsSaving(true);
     try {
       await wait(220);
@@ -291,6 +306,21 @@ export default function Configuracoes() {
     }
   };
 
+  const handleSave = async () => {
+    if (hasProfileChanges && authEnabled) {
+      await requestSensitiveAction({
+        title: 'Confirmar alteracoes de perfil',
+        description:
+          'Mudancas de nome, email e papel do usuario autenticado afetam identidade e sessao. Confirme sua senha antes de salvar.',
+        confirmLabel: 'Confirmar e salvar',
+        run: executeSave,
+      });
+      return;
+    }
+
+    await executeSave();
+  };
+
   const handleCreateWorkspace = async () => {
     if (!workspaceName.trim()) return;
     setIsCreatingWorkspace(true);
@@ -308,19 +338,28 @@ export default function Configuracoes() {
 
   const handleInvite = async () => {
     if (!inviteEmail.trim() || !canCreateSelectedInvitation) return;
-    setIsSubmittingInvite(true);
-    try {
-      const invitationId = await inviteWorkspaceMember({
-        email: inviteEmail.trim(),
-        role: inviteRole,
-      });
-      if (invitationId) {
-        setInviteEmail('');
-        setInviteRole('editor');
-      }
-    } finally {
-      setIsSubmittingInvite(false);
-    }
+
+    await requestSensitiveAction({
+      title: 'Confirmar envio de convite',
+      description:
+        'Convidar um membro abre acesso ao workspace. Confirme sua senha para liberar este convite com seguranca.',
+      confirmLabel: 'Confirmar convite',
+      run: async () => {
+        setIsSubmittingInvite(true);
+        try {
+          const invitationId = await inviteWorkspaceMember({
+            email: inviteEmail.trim(),
+            role: inviteRole,
+          });
+          if (invitationId) {
+            setInviteEmail('');
+            setInviteRole('editor');
+          }
+        } finally {
+          setIsSubmittingInvite(false);
+        }
+      },
+    });
   };
 
   const resetDeleteWorkspaceFlow = () => {
@@ -337,14 +376,21 @@ export default function Configuracoes() {
   const handleDeleteWorkspace = async () => {
     if (!currentWorkspace || !isDeleteConfirmationReady) return;
 
-    setIsDeletingWorkspace(true);
-    try {
-      await deleteWorkspace(currentWorkspace.id);
-      resetDeleteWorkspaceFlow();
-    } catch {
-    } finally {
-      setIsDeletingWorkspace(false);
-    }
+    await requestSensitiveAction({
+      title: 'Confirmar exclusao permanente',
+      description:
+        'Excluir um workspace remove o ambiente de forma permanente. Confirme sua senha antes de continuar com essa destruicao de dados.',
+      confirmLabel: 'Confirmar exclusao',
+      run: async () => {
+        setIsDeletingWorkspace(true);
+        try {
+          await deleteWorkspace(currentWorkspace.id);
+          resetDeleteWorkspaceFlow();
+        } finally {
+          setIsDeletingWorkspace(false);
+        }
+      },
+    });
   };
 
   const handleAvatarFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -364,41 +410,85 @@ export default function Configuracoes() {
     }
 
     const previousAvatarUrl = currentUser?.avatarUrl;
-    setIsUpdatingAvatar(true);
+    await requestSensitiveAction({
+      title: 'Confirmar troca de foto',
+      description:
+        'Alterar a foto do perfil atualiza os metadados da conta autenticada. Confirme sua senha antes de continuar.',
+      confirmLabel: 'Confirmar foto',
+      run: async () => {
+        setIsUpdatingAvatar(true);
 
-    try {
-      const dataUrl = await readFileAsDataUrl(file);
-      setAvatarPreviewUrl(dataUrl);
-      await updateProfile({ avatarUrl: dataUrl });
-      notify('Foto de perfil atualizada.', 'success');
-    } catch (error) {
-      setAvatarPreviewUrl(previousAvatarUrl);
-      notify(error instanceof Error ? error.message : 'Não foi possível atualizar a foto.', 'error');
-    } finally {
-      setIsUpdatingAvatar(false);
-    }
+        try {
+          const dataUrl = await readFileAsDataUrl(file);
+          setAvatarPreviewUrl(dataUrl);
+          await updateProfile({ avatarUrl: dataUrl });
+          notify('Foto de perfil atualizada.', 'success');
+        } catch (error) {
+          setAvatarPreviewUrl(previousAvatarUrl);
+          notify(error instanceof Error ? error.message : 'Não foi possível atualizar a foto.', 'error');
+        } finally {
+          setIsUpdatingAvatar(false);
+        }
+      },
+    });
   };
 
   const handleRemoveAvatar = async () => {
     const previousAvatarUrl = currentUser?.avatarUrl;
-    setIsUpdatingAvatar(true);
-    setAvatarPreviewUrl(undefined);
+    await requestSensitiveAction({
+      title: 'Confirmar remoção de foto',
+      description:
+        'Remover a foto também altera os metadados da conta autenticada. Confirme sua senha antes de seguir.',
+      confirmLabel: 'Confirmar remoção',
+      run: async () => {
+        setIsUpdatingAvatar(true);
+        setAvatarPreviewUrl(undefined);
 
-    try {
-      await updateProfile({ avatarUrl: null });
-      notify('Foto de perfil removida.', 'info');
-    } catch (error) {
-      setAvatarPreviewUrl(previousAvatarUrl);
-      notify(error instanceof Error ? error.message : 'Não foi possível remover a foto.', 'error');
-    } finally {
-      setIsUpdatingAvatar(false);
-    }
+        try {
+          await updateProfile({ avatarUrl: null });
+          notify('Foto de perfil removida.', 'info');
+        } catch (error) {
+          setAvatarPreviewUrl(previousAvatarUrl);
+          notify(error instanceof Error ? error.message : 'Não foi possível remover a foto.', 'error');
+        } finally {
+          setIsUpdatingAvatar(false);
+        }
+      },
+    });
   };
 
   const activeChannels = draft.channels.filter((channel) => channel.enabled).length;
   const activeContentTypes = draft.contentTypes.filter((type) => type.enabled).length;
   const enabledModuleLabels = draft.enabledModules.map((moduleId) => WORKSPACE_MODULE_LABELS[moduleId]);
   const showContentCatalog = draft.enabledModules.includes('contents');
+
+  const closeSensitiveActionModal = () => {
+    if (isConfirmingSensitiveAction) return;
+    setPendingSensitiveAction(null);
+  };
+
+  const requestSensitiveAction = async (action: PendingSensitiveAction) => {
+    if (!authEnabled) {
+      await action.run();
+      return;
+    }
+
+    setPendingSensitiveAction(action);
+  };
+
+  const handleSensitiveActionConfirmation = async (password: string) => {
+    if (!pendingSensitiveAction) return;
+
+    setIsConfirmingSensitiveAction(true);
+
+    try {
+      await verifySensitiveAction(password);
+      await pendingSensitiveAction.run();
+      setPendingSensitiveAction(null);
+    } finally {
+      setIsConfirmingSensitiveAction(false);
+    }
+  };
 
   return (
     <div className="space-y-8">
@@ -758,7 +848,13 @@ export default function Configuracoes() {
                             value={membership.role}
                             disabled={!canEditRole}
                             onChange={(event) =>
-                              void updateWorkspaceMemberRole(membership.id, event.target.value as WorkspaceRole)
+                              void requestSensitiveAction({
+                                title: 'Confirmar troca de papel',
+                                description:
+                                  'Alterar o papel de um membro muda o nivel de acesso dentro do workspace. Confirme sua senha para seguir.',
+                                confirmLabel: 'Confirmar papel',
+                                run: () => updateWorkspaceMemberRole(membership.id, event.target.value as WorkspaceRole),
+                              })
                             }
                             className="rounded-full border border-[var(--color-border)] bg-white px-4 py-2.5 text-sm outline-none transition focus:border-[var(--color-ink)] disabled:cursor-not-allowed disabled:bg-[var(--color-surface)]"
                           >
@@ -774,7 +870,15 @@ export default function Configuracoes() {
                           </select>
                           <button
                             type="button"
-                            onClick={() => void archiveWorkspaceMember(membership.id)}
+                            onClick={() =>
+                              void requestSensitiveAction({
+                                title: 'Confirmar remocao de membro',
+                                description:
+                                  'Remover um membro revoga o acesso dele ao workspace. Confirme sua senha antes de concluir.',
+                                confirmLabel: 'Confirmar remocao',
+                                run: () => archiveWorkspaceMember(membership.id),
+                              })
+                            }
                             disabled={!canRemove}
                             className="rounded-full border border-[var(--color-danger-border)] px-4 py-2.5 text-sm font-medium text-[var(--color-danger-ink)] transition hover:bg-[var(--color-danger-soft)] disabled:cursor-not-allowed disabled:opacity-45"
                           >
@@ -861,7 +965,15 @@ export default function Configuracoes() {
                         </div>
                         <button
                           type="button"
-                          onClick={() => void revokeWorkspaceInvitation(invitation.id)}
+                          onClick={() =>
+                            void requestSensitiveAction({
+                              title: 'Confirmar revogacao de convite',
+                              description:
+                                'Revogar um convite altera a fila de acesso do workspace. Confirme sua senha para continuar.',
+                              confirmLabel: 'Confirmar revogacao',
+                              run: () => revokeWorkspaceInvitation(invitation.id),
+                            })
+                          }
                           disabled={!canInviteWorkspaceRole(currentWorkspaceRole, invitation.role) || invitation.status !== 'pending'}
                           className="rounded-full border border-[var(--color-border)] px-4 py-2.5 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-surface-soft)] disabled:cursor-not-allowed disabled:opacity-50"
                         >
@@ -1360,6 +1472,19 @@ export default function Configuracoes() {
           </div>
         </div>
       </Modal>
+
+      <ReauthenticationModal
+        open={Boolean(pendingSensitiveAction)}
+        title={pendingSensitiveAction?.title ?? 'Confirmar acao sensivel'}
+        description={
+          pendingSensitiveAction?.description ??
+          'Confirme sua senha para concluir esta operacao com seguranca.'
+        }
+        confirmLabel={pendingSensitiveAction?.confirmLabel ?? 'Confirmar'}
+        isBusy={isConfirmingSensitiveAction}
+        onClose={closeSensitiveActionModal}
+        onConfirm={handleSensitiveActionConfirmation}
+      />
     </div>
   );
 }

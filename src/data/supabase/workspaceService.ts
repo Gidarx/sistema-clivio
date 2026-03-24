@@ -71,11 +71,15 @@ import {
   WorkspaceInvitationRow,
   WorkspaceRow,
 } from './workspaceMappers';
+import { createSupabaseDebugId, logSupabaseDebug, normalizeSupabaseDebugError } from '../../utils/supabaseDebug';
 
 type QueryResponse<T> = PromiseLike<{
   data: T | null;
   error: { message: string } | null;
 }>;
+
+const RETRYABLE_SUPABASE_FETCH_PATTERN = /(failed to fetch|load failed|networkerror|network request failed)/i;
+const SUPABASE_RETRY_DELAYS_MS = [0, 250, 900] as const;
 
 type MembershipWithWorkspaceRow = WorkspaceMemberRow & {
   workspace?: WorkspaceRow | null;
@@ -146,22 +150,131 @@ const INVITATION_WITH_WORKSPACE_SELECT = `
   invited_by_user:users!workspace_invitations_invited_by_id_fkey(*)
 `;
 
-async function unwrapList<T>(promise: QueryResponse<T[]>, context: string) {
-  const { data, error } = await promise;
-  if (error) {
-    throw new Error(`Supabase ${context}: ${error.message}`);
-  }
-
+async function unwrapList<T>(
+  queryFactory: () => QueryResponse<T[]>,
+  context: string,
+  metadata?: Record<string, unknown>,
+) {
+  const data = await executeSupabaseQuery(queryFactory, context, metadata);
   return data ?? [];
 }
 
-async function unwrapSingle<T>(promise: QueryResponse<T | null>, context: string) {
-  const { data, error } = await promise;
-  if (error) {
-    throw new Error(`Supabase ${context}: ${error.message}`);
+async function unwrapSingle<T>(
+  queryFactory: () => QueryResponse<T | null>,
+  context: string,
+  metadata?: Record<string, unknown>,
+) {
+  return executeSupabaseQuery(queryFactory, context, metadata);
+}
+
+function getSupabaseErrorMessage(error: unknown) {
+  if (error instanceof Error && error.message.trim().length > 0) {
+    return error.message;
   }
 
-  return data ?? null;
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    const message = error.message;
+    if (typeof message === 'string' && message.trim().length > 0) {
+      return message;
+    }
+  }
+
+  return 'Erro desconhecido';
+}
+
+function isRetryableSupabaseFetchError(message: string) {
+  return RETRYABLE_SUPABASE_FETCH_PATTERN.test(message);
+}
+
+function delay(ms: number) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+async function executeSupabaseQuery<T>(
+  queryFactory: () => QueryResponse<T>,
+  context: string,
+  metadata: Record<string, unknown> = {},
+): Promise<T | null> {
+  let lastMessage = 'Erro desconhecido';
+  const queryId = createSupabaseDebugId('supabase-query');
+  const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+
+  for (let attempt = 0; attempt < SUPABASE_RETRY_DELAYS_MS.length; attempt += 1) {
+    const retryDelay = SUPABASE_RETRY_DELAYS_MS[attempt];
+    if (retryDelay > 0) {
+      await delay(retryDelay);
+    }
+
+    try {
+      const { data, error } = await queryFactory();
+      if (!error) {
+        if (attempt > 0) {
+          const endedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          logSupabaseDebug('info', 'supabase-query', 'Query succeeded after retry', {
+            queryId,
+            context,
+            attempt: attempt + 1,
+            maxAttempts: SUPABASE_RETRY_DELAYS_MS.length,
+            durationMs: Math.round(endedAt - startedAt),
+            metadata,
+          });
+        }
+        return data ?? null;
+      }
+
+      lastMessage = error.message;
+      if (isRetryableSupabaseFetchError(lastMessage) && attempt < SUPABASE_RETRY_DELAYS_MS.length - 1) {
+        logSupabaseDebug('warn', 'supabase-query', 'Retrying query after transport failure', {
+          queryId,
+          context,
+          attempt: attempt + 1,
+          nextAttempt: attempt + 2,
+          retryDelayMs: SUPABASE_RETRY_DELAYS_MS[attempt + 1] ?? 0,
+          metadata,
+          error: normalizeSupabaseDebugError(error),
+        });
+        continue;
+      }
+
+      throw new Error(`Supabase ${context}: ${lastMessage}`);
+    } catch (error) {
+      lastMessage = getSupabaseErrorMessage(error);
+      if (isRetryableSupabaseFetchError(lastMessage) && attempt < SUPABASE_RETRY_DELAYS_MS.length - 1) {
+        logSupabaseDebug('warn', 'supabase-query', 'Retrying query after thrown transport failure', {
+          queryId,
+          context,
+          attempt: attempt + 1,
+          nextAttempt: attempt + 2,
+          retryDelayMs: SUPABASE_RETRY_DELAYS_MS[attempt + 1] ?? 0,
+          metadata,
+          error: normalizeSupabaseDebugError(error),
+        });
+        continue;
+      }
+
+      const endedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      logSupabaseDebug('error', 'supabase-query', 'Query failed', {
+        queryId,
+        context,
+        attempt: attempt + 1,
+        maxAttempts: SUPABASE_RETRY_DELAYS_MS.length,
+        durationMs: Math.round(endedAt - startedAt),
+        retryableTransportError: isRetryableSupabaseFetchError(lastMessage),
+        metadata,
+        error: normalizeSupabaseDebugError(error),
+      });
+
+      if (lastMessage.startsWith('Supabase ')) {
+        throw new Error(lastMessage);
+      }
+
+      throw new Error(`Supabase ${context}: ${lastMessage}`);
+    }
+  }
+
+  throw new Error(`Supabase ${context}: ${lastMessage}`);
 }
 
 async function upsertRows<T extends Record<string, unknown>>(
@@ -207,13 +320,19 @@ function fallbackWorkspace(currentUser?: User | null): Workspace {
 
 async function listUserMemberships(client: SupabaseClient, userId: string) {
   const rows = (await unwrapList(
-    client
+    () =>
+      client
       .from('workspace_members')
       .select(MEMBERSHIP_WITH_WORKSPACE_SELECT)
       .eq('user_id', userId)
       .is('archived_at', null)
       .order('joined_at', { ascending: true }),
     'load memberships',
+    {
+      table: 'workspace_members',
+      query: 'list-user-memberships',
+      userId,
+    },
   )) as Array<WorkspaceMemberRow & { workspace?: WorkspaceRow | WorkspaceRow[] | null }>;
 
   return rows.map((row) => ({
@@ -283,35 +402,116 @@ export async function fetchWorkspaceStateFromSupabase(
   currentUser?: User | null,
 ): Promise<WorkspaceState> {
   const [workspace, memberships, clients, campaigns, contents, projects, projectStages, projectDeliverables, tasks, resources, activities, settings, notificationReads] = await Promise.all([
-    unwrapSingle(client.from('workspaces').select('*').eq('id', workspaceId).maybeSingle(), 'load workspace'),
+    unwrapSingle(() => client.from('workspaces').select('*').eq('id', workspaceId).maybeSingle(), 'load workspace', {
+      table: 'workspaces',
+      workspaceId,
+    }),
     unwrapList(
-      client
+      () =>
+        client
         .from('workspace_members')
         .select(MEMBERSHIP_WITH_USER_SELECT)
         .eq('workspace_id', workspaceId)
         .is('archived_at', null)
         .order('joined_at', { ascending: true }),
       'load workspace members',
+      {
+        table: 'workspace_members',
+        workspaceId,
+      },
     ),
-    unwrapList(client.from('clients').select('*').eq('workspace_id', workspaceId).order('created_at', { ascending: false }), 'load clients'),
-    unwrapList(client.from('campaigns').select('*').eq('workspace_id', workspaceId).order('created_at', { ascending: false }), 'load campaigns'),
-    unwrapList(client.from('contents').select('*').eq('workspace_id', workspaceId).order('deadline', { ascending: true }), 'load contents'),
-    unwrapList(client.from('projects').select('*').eq('workspace_id', workspaceId).order('start_date', { ascending: false }), 'load projects'),
-    unwrapList(client.from('project_stages').select('*').eq('workspace_id', workspaceId).order('created_at', { ascending: true }), 'load project stages'),
-    unwrapList(client.from('project_deliverables').select('*').eq('workspace_id', workspaceId).order('delivery_date', { ascending: true }), 'load project deliverables'),
-    unwrapList(client.from('tasks').select('*').eq('workspace_id', workspaceId).order('deadline', { ascending: true }), 'load tasks'),
-    unwrapList(client.from('resources').select('*').eq('workspace_id', workspaceId).order('created_at', { ascending: false }), 'load resources'),
-    unwrapList(client.from('activities').select('*').eq('workspace_id', workspaceId).order('created_at', { ascending: false }), 'load activities'),
-    unwrapSingle(client.from('settings').select('*').eq('workspace_id', workspaceId).maybeSingle(), 'load settings'),
+    unwrapList(
+      () => client.from('clients').select('*').eq('workspace_id', workspaceId).order('created_at', { ascending: false }),
+      'load clients',
+      {
+        table: 'clients',
+        workspaceId,
+      },
+    ),
+    unwrapList(
+      () => client.from('campaigns').select('*').eq('workspace_id', workspaceId).order('created_at', { ascending: false }),
+      'load campaigns',
+      {
+        table: 'campaigns',
+        workspaceId,
+      },
+    ),
+    unwrapList(
+      () => client.from('contents').select('*').eq('workspace_id', workspaceId).order('deadline', { ascending: true }),
+      'load contents',
+      {
+        table: 'contents',
+        workspaceId,
+      },
+    ),
+    unwrapList(
+      () => client.from('projects').select('*').eq('workspace_id', workspaceId).order('start_date', { ascending: false }),
+      'load projects',
+      {
+        table: 'projects',
+        workspaceId,
+      },
+    ),
+    unwrapList(
+      () => client.from('project_stages').select('*').eq('workspace_id', workspaceId).order('created_at', { ascending: true }),
+      'load project stages',
+      {
+        table: 'project_stages',
+        workspaceId,
+      },
+    ),
+    unwrapList(
+      () =>
+        client.from('project_deliverables').select('*').eq('workspace_id', workspaceId).order('delivery_date', { ascending: true }),
+      'load project deliverables',
+      {
+        table: 'project_deliverables',
+        workspaceId,
+      },
+    ),
+    unwrapList(
+      () => client.from('tasks').select('*').eq('workspace_id', workspaceId).order('deadline', { ascending: true }),
+      'load tasks',
+      {
+        table: 'tasks',
+        workspaceId,
+      },
+    ),
+    unwrapList(
+      () => client.from('resources').select('*').eq('workspace_id', workspaceId).order('created_at', { ascending: false }),
+      'load resources',
+      {
+        table: 'resources',
+        workspaceId,
+      },
+    ),
+    unwrapList(
+      () => client.from('activities').select('*').eq('workspace_id', workspaceId).order('created_at', { ascending: false }),
+      'load activities',
+      {
+        table: 'activities',
+        workspaceId,
+      },
+    ),
+    unwrapSingle(() => client.from('settings').select('*').eq('workspace_id', workspaceId).maybeSingle(), 'load settings', {
+      table: 'settings',
+      workspaceId,
+    }),
     currentUser
       ? unwrapList(
-          client
+          () =>
+            client
             .from('notification_reads')
             .select('*')
             .eq('workspace_id', workspaceId)
             .eq('user_id', currentUser.id)
             .order('updated_at', { ascending: false }),
           'load notification reads',
+          {
+            table: 'notification_reads',
+            workspaceId,
+            userId: currentUser.id,
+          },
         )
       : Promise.resolve([]),
   ]);
@@ -345,12 +545,17 @@ export async function fetchWorkspaceInvitations(
   workspaceId: string,
 ): Promise<WorkspaceInvitation[]> {
   const rows = (await unwrapList(
-    client
+    () =>
+      client
       .from('workspace_invitations')
       .select(INVITATION_WITH_WORKSPACE_SELECT)
       .eq('workspace_id', workspaceId)
       .order('invited_at', { ascending: false }),
     'load workspace invitations',
+    {
+      table: 'workspace_invitations',
+      workspaceId,
+    },
   )) as Array<WorkspaceInvitationRow & { workspace?: WorkspaceRow | WorkspaceRow[] | null; invited_by_user?: UserRow | UserRow[] | null }>;
 
   return rows.map((row) =>
@@ -372,13 +577,19 @@ export async function fetchIncomingWorkspaceInvitations(
   }
 
   const rows = (await unwrapList(
-    client
+    () =>
+      client
       .from('workspace_invitations')
       .select(INVITATION_WITH_WORKSPACE_SELECT)
       .eq('email_normalized', normalizedEmail)
       .eq('status', 'pending')
       .order('invited_at', { ascending: false }),
     'load incoming invitations',
+    {
+      table: 'workspace_invitations',
+      normalizedEmail,
+      status: 'pending',
+    },
   )) as Array<WorkspaceInvitationRow & { workspace?: WorkspaceRow | WorkspaceRow[] | null; invited_by_user?: UserRow | UserRow[] | null }>;
 
   return rows.map((row) =>

@@ -503,6 +503,8 @@ begin
     raise exception 'Usuario autenticado nao encontrado.';
   end if;
 
+  perform public.require_active_auth_session();
+
   select *
   into current_profile
   from public.users
@@ -1016,6 +1018,37 @@ as $$
   limit 1;
 $$;
 
+create or replace function public.require_active_auth_session()
+returns uuid
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  auth_user_id uuid := auth.uid();
+  active_session_id uuid := nullif(auth.jwt() ->> 'session_id', '')::uuid;
+begin
+  if auth_user_id is null then
+    raise exception 'Usuario autenticado nao encontrado.';
+  end if;
+
+  if active_session_id is null then
+    raise exception 'Sessao autenticada sem session_id valido.';
+  end if;
+
+  if not exists (
+    select 1
+    from auth.sessions
+    where id = active_session_id
+      and user_id = auth_user_id
+  ) then
+    raise exception 'Sessao autenticada nao esta mais ativa. Faca login novamente.';
+  end if;
+
+  return active_session_id;
+end;
+$$;
+
 create or replace function public.create_workspace(
   requested_name text default null,
   requested_mode text default null
@@ -1036,6 +1069,8 @@ begin
   if auth_user_id is null then
     raise exception 'Usuario autenticado nao encontrado.';
   end if;
+
+  perform public.require_active_auth_session();
 
   select *
   into current_profile
@@ -1139,6 +1174,8 @@ begin
   if auth_user_id is null then
     raise exception 'Usuario autenticado nao encontrado.';
   end if;
+
+  perform public.require_active_auth_session();
 
   actor_role := public.current_workspace_role(target_workspace_id);
 
@@ -1256,6 +1293,8 @@ begin
     raise exception 'Usuario autenticado nao encontrado.';
   end if;
 
+  perform public.require_active_auth_session();
+
   select *
   into target_invitation
   from public.workspace_invitations
@@ -1344,6 +1383,8 @@ begin
     raise exception 'Usuario autenticado nao encontrado.';
   end if;
 
+  perform public.require_active_auth_session();
+
   select *
   into target_invitation
   from public.workspace_invitations
@@ -1394,6 +1435,8 @@ begin
   if auth_user_id is null then
     raise exception 'Usuario autenticado nao encontrado.';
   end if;
+
+  perform public.require_active_auth_session();
 
   if next_role not in ('admin', 'manager', 'editor', 'contributor', 'viewer') then
     raise exception 'Papel de workspace invalido.';
@@ -1459,6 +1502,8 @@ begin
     raise exception 'Usuario autenticado nao encontrado.';
   end if;
 
+  perform public.require_active_auth_session();
+
   select *
   into target_membership
   from public.workspace_members
@@ -1516,6 +1561,8 @@ begin
   if auth_user_id is null then
     raise exception 'Usuario autenticado nao encontrado.';
   end if;
+
+  perform public.require_active_auth_session();
 
   select *
   into target_workspace

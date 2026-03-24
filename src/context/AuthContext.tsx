@@ -1,10 +1,11 @@
 import React, { createContext, startTransition, useContext, useEffect, useMemo, useState } from 'react';
 import { AuthChangeEvent, Session, User as SupabaseAuthUser } from '@supabase/supabase-js';
 import { getEmailConfirmationRedirectUrl, getPasswordRecoveryRedirectUrl, isRecoverySearch } from './authHelpers';
-import { getSupabaseBrowserClient, isSupabaseConfigured } from '../lib/supabase';
+import { clearSupabasePersistedSessionStorage, getSupabaseBrowserClient, isSupabaseConfigured } from '../lib/supabase';
 import { User } from '../types';
 import { clearOperationalBrowserStateFromWindow } from '../utils/operationalStorage';
 import { getPasswordPolicyError } from '../utils/passwordPolicy';
+import { createSupabaseDebugId, logSupabaseDebug, normalizeSupabaseDebugError } from '../utils/supabaseDebug';
 
 type SignInInput = {
   email: string;
@@ -25,6 +26,7 @@ type ProfileUpdateInput = {
 type AuthContextValue = {
   isEnabled: boolean;
   isLoading: boolean;
+  isSigningOut: boolean;
   isRecoveryMode: boolean;
   session: Session | null;
   authUser: SupabaseAuthUser | null;
@@ -33,6 +35,7 @@ type AuthContextValue = {
   signIn: (input: SignInInput) => Promise<void>;
   signUp: (input: SignUpInput) => Promise<{ requiresEmailConfirmation: boolean }>;
   signOut: () => Promise<void>;
+  verifySensitiveAction: (password: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
   updateProfile: (input: ProfileUpdateInput) => Promise<User>;
@@ -40,6 +43,216 @@ type AuthContextValue = {
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+type SignOutConfirmationSource = 'logout-error' | 'refresh-error' | 'session-read-error' | null;
+
+type TransportFailureSignOutCheck = {
+  confirmed: boolean;
+  hadSession: boolean;
+  sessionError: string | null;
+  refreshError: string | null;
+  confirmedSessionPresent: boolean | null;
+  confirmationSource: SignOutConfirmationSource;
+  sessionErrorStatus: number | null;
+  sessionErrorCode: string | null;
+  refreshErrorStatus: number | null;
+  refreshErrorCode: string | null;
+};
+
+function getErrorMessage(error: unknown) {
+  if (error instanceof Error && error.message.trim().length > 0) {
+    return error.message;
+  }
+
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    const message = error.message;
+    if (typeof message === 'string' && message.trim().length > 0) {
+      return message;
+    }
+  }
+
+  return 'Nao foi possivel concluir a operacao.';
+}
+
+function describeAuthError(error: unknown) {
+  if (typeof error === 'object' && error !== null) {
+    const errorObject = error as Record<string, unknown>;
+    return {
+      name:
+        typeof errorObject.name === 'string'
+          ? errorObject.name
+          : error instanceof Error
+            ? error.name
+            : 'UnknownError',
+      message: getErrorMessage(error),
+      status:
+        typeof errorObject.status === 'number'
+          ? errorObject.status
+          : typeof errorObject.statusCode === 'number'
+            ? errorObject.statusCode
+            : null,
+      code:
+        typeof errorObject.code === 'string'
+          ? errorObject.code
+          : typeof errorObject.error_code === 'string'
+            ? errorObject.error_code
+            : null,
+    };
+  }
+
+  return {
+    name: error instanceof Error ? error.name : 'UnknownError',
+    message: getErrorMessage(error),
+    status: null,
+    code: null,
+  };
+}
+
+function isConfirmedSignedOutEvidence(error: unknown) {
+  const details = describeAuthError(error);
+  const haystack = [details.name, details.code, details.message]
+    .filter((value): value is string => Boolean(value))
+    .join(' ')
+    .toLowerCase();
+
+  return /(session_not_found|refresh_token_not_found|user_not_found|session not found|refresh token not found|invalid refresh token|user from sub claim in jwt does not exist)/.test(
+    haystack,
+  );
+}
+
+function summarizeSession(session: Session | null) {
+  return {
+    hasSession: Boolean(session),
+    userId: session?.user?.id ?? null,
+    expiresAt: session?.expires_at ?? null,
+  };
+}
+
+async function confirmSignedOutAfterTransportFailure(
+  client: ReturnType<typeof getSupabaseBrowserClient>,
+  operationId: string,
+): Promise<TransportFailureSignOutCheck> {
+  const {
+    data: { session: currentSession },
+    error: sessionError,
+  } = await client.auth.getSession();
+  const sessionErrorDetails = sessionError ? describeAuthError(sessionError) : null;
+
+  logSupabaseDebug('info', 'auth-signout', 'Transport failure sign-out verification started', {
+    operationId,
+    currentSession: summarizeSession(currentSession),
+    sessionError: sessionError
+      ? {
+          ...normalizeSupabaseDebugError(sessionError),
+          status: sessionErrorDetails?.status ?? null,
+          code: sessionErrorDetails?.code ?? null,
+        }
+      : null,
+  });
+
+  if (sessionError && isConfirmedSignedOutEvidence(sessionError)) {
+    return {
+      confirmed: true,
+      hadSession: Boolean(currentSession),
+      sessionError: sessionErrorDetails?.message ?? null,
+      refreshError: null,
+      confirmedSessionPresent: currentSession ? true : null,
+      confirmationSource: 'session-read-error',
+      sessionErrorStatus: sessionErrorDetails?.status ?? null,
+      sessionErrorCode: sessionErrorDetails?.code ?? null,
+      refreshErrorStatus: null,
+      refreshErrorCode: null,
+    };
+  }
+
+  if (sessionError || !currentSession?.refresh_token) {
+    return {
+      confirmed: false,
+      hadSession: Boolean(currentSession),
+      sessionError: sessionErrorDetails?.message ?? null,
+      refreshError: null,
+      confirmedSessionPresent: currentSession ? true : null,
+      confirmationSource: null,
+      sessionErrorStatus: sessionErrorDetails?.status ?? null,
+      sessionErrorCode: sessionErrorDetails?.code ?? null,
+      refreshErrorStatus: null,
+      refreshErrorCode: null,
+    };
+  }
+
+  let refreshError: unknown = null;
+  try {
+    const refreshResult = await client.auth.refreshSession(currentSession);
+    refreshError = refreshResult.error;
+  } catch (error) {
+    refreshError = error;
+  }
+
+  const refreshErrorDetails = refreshError ? describeAuthError(refreshError) : null;
+  if (!refreshError) {
+    return {
+      confirmed: false,
+      hadSession: true,
+      sessionError: null,
+      refreshError: null,
+      confirmedSessionPresent: true,
+      confirmationSource: null,
+      sessionErrorStatus: null,
+      sessionErrorCode: null,
+      refreshErrorStatus: null,
+      refreshErrorCode: null,
+    };
+  }
+
+  if (isConfirmedSignedOutEvidence(refreshError)) {
+    return {
+      confirmed: true,
+      hadSession: true,
+      sessionError: null,
+      refreshError: refreshErrorDetails?.message ?? null,
+      confirmedSessionPresent: null,
+      confirmationSource: 'refresh-error',
+      sessionErrorStatus: null,
+      sessionErrorCode: null,
+      refreshErrorStatus: refreshErrorDetails?.status ?? null,
+      refreshErrorCode: refreshErrorDetails?.code ?? null,
+    };
+  }
+
+  const {
+    data: { session: confirmedSession },
+    error: confirmedSessionError,
+  } = await client.auth.getSession();
+  const confirmedSessionErrorDetails = confirmedSessionError ? describeAuthError(confirmedSessionError) : null;
+
+  if (confirmedSessionError && isConfirmedSignedOutEvidence(confirmedSessionError)) {
+    return {
+      confirmed: true,
+      hadSession: true,
+      sessionError: confirmedSessionErrorDetails?.message ?? null,
+      refreshError: refreshErrorDetails?.message ?? null,
+      confirmedSessionPresent: null,
+      confirmationSource: 'session-read-error',
+      sessionErrorStatus: confirmedSessionErrorDetails?.status ?? null,
+      sessionErrorCode: confirmedSessionErrorDetails?.code ?? null,
+      refreshErrorStatus: refreshErrorDetails?.status ?? null,
+      refreshErrorCode: refreshErrorDetails?.code ?? null,
+    };
+  }
+
+  return {
+    confirmed: false,
+    hadSession: true,
+    sessionError: confirmedSessionErrorDetails?.message ?? null,
+    refreshError: refreshErrorDetails?.message ?? null,
+    confirmedSessionPresent: Boolean(confirmedSession),
+    confirmationSource: null,
+    sessionErrorStatus: confirmedSessionErrorDetails?.status ?? null,
+    sessionErrorCode: confirmedSessionErrorDetails?.code ?? null,
+    refreshErrorStatus: refreshErrorDetails?.status ?? null,
+    refreshErrorCode: refreshErrorDetails?.code ?? null,
+  };
+}
 
 function getUserName(user: SupabaseAuthUser) {
   const metadataName = user.user_metadata?.full_name;
@@ -65,73 +278,14 @@ function mapAuthUserToProfile(user: SupabaseAuthUser): User {
   };
 }
 
-async function ensurePublicUserProfile(user: SupabaseAuthUser) {
-  const client = getSupabaseBrowserClient();
-  const profile = mapAuthUserToProfile(user);
-  const { data: existingProfile } = await client.from('users').select('*').eq('id', profile.id).maybeSingle();
-  const { data, error } = await client
-    .from('users')
-    .upsert(
-      {
-        id: profile.id,
-        name: profile.name || existingProfile?.name || getUserName(user),
-        email: profile.email || existingProfile?.email || user.email || '',
-        role: profile.role || existingProfile?.role || 'manager',
-        avatar_url:
-          profile.avatarUrl ??
-          (typeof existingProfile?.avatar_url === 'string' ? existingProfile.avatar_url : null),
-      },
-      { onConflict: 'id' },
-    )
-    .select('*')
-    .single();
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  return {
-    id: data.id,
-    name: data.name,
-    email: data.email,
-    role: data.role,
-    avatarUrl: data.avatar_url ?? undefined,
-  } satisfies User;
-}
-
-async function persistPublicUserProfile(profile: User) {
-  const client = getSupabaseBrowserClient();
-  const { data, error } = await client
-    .from('users')
-    .upsert(
-      {
-        id: profile.id,
-        name: profile.name,
-        email: profile.email,
-        role: profile.role,
-        avatar_url: profile.avatarUrl ?? null,
-      },
-      { onConflict: 'id' },
-    )
-    .select('*')
-    .single();
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  return {
-    id: data.id,
-    name: data.name,
-    email: data.email,
-    role: data.role,
-    avatarUrl: data.avatar_url ?? undefined,
-  } satisfies User;
+function ensurePublicUserProfile(user: SupabaseAuthUser) {
+  return mapAuthUserToProfile(user);
 }
 
 export function AuthProvider({ children }: React.PropsWithChildren) {
   const isEnabled = isSupabaseConfigured();
   const [isLoading, setIsLoading] = useState(isEnabled);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [authUser, setAuthUser] = useState<SupabaseAuthUser | null>(null);
   const [profile, setProfile] = useState<User | null>(null);
@@ -148,7 +302,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
 
     const client = getSupabaseBrowserClient();
 
-    const syncUser = async (nextSession: Session | null, event?: AuthChangeEvent) => {
+    const syncUser = (nextSession: Session | null, event?: AuthChangeEvent) => {
       setSession(nextSession);
       setAuthUser(nextSession?.user ?? null);
 
@@ -166,37 +320,46 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
         return;
       }
 
-      try {
-        const ensuredProfile = await ensurePublicUserProfile(nextSession.user);
-        startTransition(() => setProfile(ensuredProfile));
-        setAuthError(null);
-      } catch (error) {
-        if (event !== 'SIGNED_OUT') {
-          setAuthError(error instanceof Error ? error.message : 'Não foi possível sincronizar o perfil.');
-        }
-      } finally {
-        setIsLoading(false);
-      }
+      const ensuredProfile = ensurePublicUserProfile(nextSession.user);
+      startTransition(() => setProfile(ensuredProfile));
+      setAuthError(null);
+      setIsLoading(false);
     };
 
     client.auth
       .getSession()
       .then(({ data, error }) => {
         if (error) {
+          logSupabaseDebug('error', 'auth-session', 'Initial session load failed', {
+            error: normalizeSupabaseDebugError(error),
+          });
           setAuthError(error.message);
           setIsLoading(false);
           return;
         }
-        void syncUser(data.session, 'INITIAL_SESSION');
+        logSupabaseDebug('info', 'auth-session', 'Initial session resolved', {
+          event: 'INITIAL_SESSION',
+          session: summarizeSession(data.session),
+        });
+        syncUser(data.session, 'INITIAL_SESSION');
       })
       .catch((error) => {
-        setAuthError(error instanceof Error ? error.message : 'Não foi possível iniciar a sessão.');
+        logSupabaseDebug('error', 'auth-session', 'Initial session request threw', {
+          error: normalizeSupabaseDebugError(error),
+        });
+        setAuthError(error instanceof Error ? error.message : 'N\u00e3o foi poss\u00edvel iniciar a sess\u00e3o.');
         setIsLoading(false);
       });
 
     const {
       data: { subscription },
     } = client.auth.onAuthStateChange((event, nextSession) => {
+      if (event !== 'TOKEN_REFRESHED') {
+        logSupabaseDebug('info', 'auth-session', 'Auth state changed', {
+          event,
+          session: summarizeSession(nextSession),
+        });
+      }
       if (event === 'SIGNED_OUT') {
         setIsRecoveryMode(false);
       }
@@ -206,7 +369,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       if (event === 'USER_UPDATED' && typeof window !== 'undefined' && !isRecoverySearch(window.location.search)) {
         setIsRecoveryMode(false);
       }
-      void syncUser(nextSession, event);
+      syncUser(nextSession, event);
     });
 
     return () => subscription.unsubscribe();
@@ -260,15 +423,118 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
   };
 
   const signOut = async () => {
-    if (!isEnabled) return;
+    if (!isEnabled || isSigningOut) return;
+    setAuthError(null);
+    setIsSigningOut(true);
+    const operationId = createSupabaseDebugId('auth-signout');
+    const clearConfirmedSignOutState = () => {
+      clearSupabasePersistedSessionStorage();
+      clearOperationalBrowserStateFromWindow();
+      setSession(null);
+      setAuthUser(null);
+      setIsRecoveryMode(false);
+      startTransition(() => setProfile(null));
+    };
+
+    try {
+      const client = getSupabaseBrowserClient();
+      logSupabaseDebug('info', 'auth-signout', 'Global sign-out started', {
+        operationId,
+        authUserId: authUser?.id ?? null,
+        session: summarizeSession(session),
+      });
+      try {
+        const { error } = await client.auth.signOut({ scope: 'global' });
+        if (error) {
+          if (isConfirmedSignedOutEvidence(error)) {
+            const errorDetails = describeAuthError(error);
+            clearConfirmedSignOutState();
+            logSupabaseDebug('info', 'auth-signout', 'Global sign-out returned terminal session evidence and was accepted as complete', {
+              operationId,
+              authUserId: authUser?.id ?? null,
+              error: {
+                ...normalizeSupabaseDebugError(error),
+                status: errorDetails.status,
+                code: errorDetails.code,
+              },
+            });
+            return;
+          }
+          throw error;
+        }
+        clearConfirmedSignOutState();
+        logSupabaseDebug('info', 'auth-signout', 'Global sign-out completed', {
+          operationId,
+          authUserId: authUser?.id ?? null,
+        });
+      } catch (error) {
+        logSupabaseDebug('warn', 'auth-signout', 'Global sign-out request failed, starting verification', {
+          operationId,
+          authUserId: authUser?.id ?? null,
+          error: normalizeSupabaseDebugError(error),
+          session: summarizeSession(session),
+        });
+        const transportCheck = await confirmSignedOutAfterTransportFailure(client, operationId);
+        logSupabaseDebug(
+          transportCheck.confirmed ? 'info' : 'warn',
+          'auth-signout',
+          transportCheck.confirmed ? 'Transport failure sign-out verification confirmed logout' : 'Transport failure sign-out verification could not confirm logout',
+          {
+            operationId,
+            authUserId: authUser?.id ?? null,
+            transportCheck,
+          },
+        );
+        if (transportCheck.confirmed) {
+          clearConfirmedSignOutState();
+          return;
+        }
+
+        const baseMessage = getErrorMessage(error);
+        const message = /(failed to fetch|load failed|networkerror|network request failed)/i.test(baseMessage)
+          ? 'Nao foi possivel encerrar a sessao com seguranca. Verifique a conexao e tente novamente.'
+          : baseMessage;
+        setAuthError(message);
+        logSupabaseDebug('error', 'auth-signout', 'Global sign-out failed', {
+          operationId,
+          authUserId: authUser?.id ?? null,
+          error: normalizeSupabaseDebugError(error),
+          transportCheck,
+        });
+        throw error instanceof Error ? error : new Error(message);
+      }
+    } finally {
+      setIsSigningOut(false);
+    }
+  };
+
+  const verifySensitiveAction = async (password: string) => {
+    if (!isEnabled) {
+      throw new Error('Sessao autenticada obrigatoria para confirmar esta acao.');
+    }
+
+    const activeAuthUser = authUser;
+    const email = activeAuthUser?.email?.trim();
+    if (!email) {
+      throw new Error('Email da sessao atual nao foi encontrado.');
+    }
+
+    const normalizedPassword = password.trim();
+    if (!normalizedPassword) {
+      throw new Error('Digite sua senha atual para continuar.');
+    }
+
+    setAuthError(null);
     const client = getSupabaseBrowserClient();
-    const { error } = await client.auth.signOut();
+    const { error } = await client.auth.signInWithPassword({
+      email,
+      password: normalizedPassword,
+    });
+
     if (error) {
       setAuthError(error.message);
       throw error;
     }
-    clearOperationalBrowserStateFromWindow();
-    setIsRecoveryMode(false);
   };
 
   const requestPasswordReset = async (email: string) => {
@@ -304,13 +570,13 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
 
   const updateProfile = async (input: ProfileUpdateInput) => {
     if (!isEnabled) {
-      throw new Error('Supabase não configurado para atualizar o perfil.');
+      throw new Error('Supabase n\u00e3o configurado para atualizar o perfil.');
     }
 
     const activeAuthUser = authUser;
     const activeProfile = profile;
     if (!activeAuthUser) {
-      throw new Error('Sessão de usuário não encontrada.');
+      throw new Error('Sess\u00e3o de usu\u00e1rio n\u00e3o encontrada.');
     }
 
     setAuthError(null);
@@ -319,11 +585,16 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       id: activeAuthUser.id,
       name: input.name?.trim() || activeProfile?.name || getUserName(activeAuthUser),
       email: input.email?.trim() || activeProfile?.email || activeAuthUser.email || '',
-      role: input.role?.trim() || activeProfile?.role || (typeof activeAuthUser.user_metadata?.role === 'string' ? activeAuthUser.user_metadata.role : 'manager'),
+      role:
+        input.role?.trim() ||
+        activeProfile?.role ||
+        (typeof activeAuthUser.user_metadata?.role === 'string' ? activeAuthUser.user_metadata.role : 'manager'),
       avatarUrl:
         input.avatarUrl === null
           ? undefined
-          : input.avatarUrl ?? activeProfile?.avatarUrl ?? (typeof activeAuthUser.user_metadata?.avatar_url === 'string' ? activeAuthUser.user_metadata.avatar_url : undefined),
+          : input.avatarUrl ??
+            activeProfile?.avatarUrl ??
+            (typeof activeAuthUser.user_metadata?.avatar_url === 'string' ? activeAuthUser.user_metadata.avatar_url : undefined),
     };
 
     const metadataUpdates = {
@@ -343,8 +614,16 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       throw error;
     }
 
-    const syncedProfile = await persistPublicUserProfile(nextProfile);
-    setAuthUser(data.user ?? activeAuthUser);
+    const updatedAuthUser = data.user ?? activeAuthUser;
+    const syncedProfile: User = {
+      id: updatedAuthUser.id,
+      name: nextProfile.name,
+      email: shouldUpdateEmail ? nextProfile.email : updatedAuthUser.email ?? nextProfile.email,
+      role: nextProfile.role,
+      avatarUrl: nextProfile.avatarUrl,
+    };
+
+    setAuthUser(updatedAuthUser);
     startTransition(() => setProfile(syncedProfile));
     return syncedProfile;
   };
@@ -355,6 +634,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     () => ({
       isEnabled,
       isLoading,
+      isSigningOut,
       isRecoveryMode,
       session,
       authUser,
@@ -363,12 +643,13 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       signIn,
       signUp,
       signOut,
+      verifySensitiveAction,
       requestPasswordReset,
       updatePassword,
       updateProfile,
       clearAuthError,
     }),
-    [authError, authUser, isEnabled, isLoading, isRecoveryMode, profile, session],
+    [authError, authUser, isEnabled, isLoading, isRecoveryMode, isSigningOut, profile, session],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

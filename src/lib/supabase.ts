@@ -39,6 +39,18 @@ export function isSupabaseConfigured() {
   return !config.disabled && Boolean(config.url && (config.publishableKey || config.anonKey));
 }
 
+function getSupabaseProjectRefFromUrl(url?: string) {
+  if (!url) {
+    return null;
+  }
+
+  try {
+    return new URL(url).hostname.split('.')[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function assertSupabaseConfig(config: SupabaseRuntimeConfig, requireServiceRole = false) {
   if (!config.url || (!config.publishableKey && !config.anonKey)) {
     throw new Error(
@@ -52,6 +64,30 @@ function assertSupabaseConfig(config: SupabaseRuntimeConfig, requireServiceRole 
 }
 
 let browserClient: SupabaseClient | null = null;
+
+export function getSupabaseAuthStorageKey() {
+  const config = getSupabaseRuntimeConfig();
+  const projectRef = getSupabaseProjectRefFromUrl(config.url);
+  return projectRef ? `sb-${projectRef}-auth-token` : null;
+}
+
+export function clearSupabasePersistedSessionStorage() {
+  if (typeof window === 'undefined') {
+    return;
+  }
+
+  const authStorageKey = getSupabaseAuthStorageKey();
+  const candidateKeys = [
+    authStorageKey,
+    authStorageKey ? `${authStorageKey}-code-verifier` : null,
+    'supabase.auth.token',
+  ].filter((value): value is string => Boolean(value));
+
+  for (const key of candidateKeys) {
+    window.localStorage.removeItem(key);
+    window.sessionStorage.removeItem(key);
+  }
+}
 
 export function getSupabaseBrowserClient() {
   const config = getSupabaseRuntimeConfig();

@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Task } from '../types';
 import { TaskForm } from '../components/forms/TaskForm';
 import { OperationalHero } from '../components/layout/OperationalHero';
+import { TaskDetailsModalContent, TaskDetailsRelatedLink } from '../components/tasks/TaskDetailsModalContent';
 import { Badge } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -44,6 +45,67 @@ export default function Tarefas() {
   const projectRecord = useMemo(() => buildRecord(state.projects), [state.projects]);
   const projectStageRecord = useMemo(() => buildRecord(state.projectStages), [state.projectStages]);
   const projectDeliverableRecord = useMemo(() => buildRecord(state.projectDeliverables), [state.projectDeliverables]);
+  const selectedTaskRelatedLinks: TaskDetailsRelatedLink[] = [];
+
+  if (selectedTask?.clientId && clientRecord[selectedTask.clientId]?.name) {
+    selectedTaskRelatedLinks.push({
+      id: `client-${selectedTask.clientId}`,
+      label: 'Cliente',
+      value: clientRecord[selectedTask.clientId].name,
+      actionLabel: 'Abrir cliente',
+      onOpen: () => navigate(`/app/clientes/${selectedTask.clientId}`),
+    });
+  }
+
+  if (selectedTask?.contentId && contentRecord[selectedTask.contentId]?.title) {
+    selectedTaskRelatedLinks.push({
+      id: `content-${selectedTask.contentId}`,
+      label: 'Conteudo',
+      value: contentRecord[selectedTask.contentId].title,
+      actionLabel: 'Abrir conteudo',
+      onOpen: () => navigate(`/app/conteudos/${selectedTask.contentId}`),
+    });
+  }
+
+  if (selectedTask?.campaignId && campaignRecord[selectedTask.campaignId]?.name) {
+    selectedTaskRelatedLinks.push({
+      id: `campaign-${selectedTask.campaignId}`,
+      label: 'Campanha',
+      value: campaignRecord[selectedTask.campaignId].name,
+      actionLabel: 'Abrir campanha',
+      onOpen: () => navigate(`/app/campanhas/${selectedTask.campaignId}`),
+    });
+  }
+
+  if (selectedTask?.projectId && projectRecord[selectedTask.projectId]?.name) {
+    selectedTaskRelatedLinks.push({
+      id: `project-${selectedTask.projectId}`,
+      label: 'Projeto',
+      value: projectRecord[selectedTask.projectId].name,
+      actionLabel: 'Abrir projeto',
+      onOpen: () => navigate(`/app/projetos/${selectedTask.projectId}`),
+    });
+  }
+
+  if (selectedTask?.projectStageId && projectStageRecord[selectedTask.projectStageId]?.name) {
+    selectedTaskRelatedLinks.push({
+      id: `project-stage-${selectedTask.projectStageId}`,
+      label: 'Etapa',
+      value: projectStageRecord[selectedTask.projectStageId].name,
+      actionLabel: 'Abrir producao',
+      onOpen: () => navigate('/app/producao'),
+    });
+  }
+
+  if (selectedTask?.projectDeliverableId && projectDeliverableRecord[selectedTask.projectDeliverableId]?.name) {
+    selectedTaskRelatedLinks.push({
+      id: `project-deliverable-${selectedTask.projectDeliverableId}`,
+      label: 'Entregavel',
+      value: projectDeliverableRecord[selectedTask.projectDeliverableId].name,
+      actionLabel: 'Abrir producao',
+      onOpen: () => navigate('/app/producao'),
+    });
+  }
 
   const filteredTasks = useMemo(() => {
     const filtered = state.tasks.filter((task) => {
@@ -126,6 +188,10 @@ export default function Tarefas() {
     setDragOverColumn(null);
   };
 
+  const closeTaskDetailsModal = () => {
+    setSearchParams({});
+  };
+
   return (
     <div className="space-y-8">
       <OperationalHero
@@ -206,7 +272,7 @@ export default function Tarefas() {
         sectionClassName="xl:grid-cols-[minmax(0,1.12fr)_340px]"
       />
 
-      <div className={selectedTask ? 'grid gap-5 xl:grid-cols-[1.12fr_0.88fr]' : 'space-y-5'}>
+      <div className="space-y-5">
         <div className="space-y-5">
           <Card>
             <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_repeat(5,160px)]">
@@ -396,7 +462,7 @@ export default function Tarefas() {
         </div>
 
         {selectedTask ? (
-          <div className="space-y-5">
+          <div className="hidden space-y-5">
             <Card className="bg-[var(--color-ink)] text-white">
               <div className="flex flex-col gap-4">
                 <div className="flex flex-wrap items-center gap-2">
@@ -508,6 +574,35 @@ export default function Tarefas() {
           </div>
         ) : null}
       </div>
+
+      <Modal
+        open={Boolean(selectedTask) && modalMode !== 'edit'}
+        title={selectedTask?.title ?? 'Detalhes da tarefa'}
+        description="Acompanhe prazo, ownership, vinculos e contexto operacional desta tarefa em um unico contexto."
+        onClose={closeTaskDetailsModal}
+        size="xl"
+      >
+        {selectedTask ? (
+          <TaskDetailsModalContent
+            task={selectedTask}
+            assigneeName={userRecord[selectedTask.assigneeId ?? '']?.name}
+            relatedLinks={selectedTaskRelatedLinks}
+            onEdit={() => setModalMode('edit')}
+            onToggleComplete={() =>
+              updateTask(selectedTask.id, {
+                ...selectedTask,
+                status: selectedTask.status === 'completed' ? 'pending' : 'completed',
+              })
+            }
+            onToggleCanceled={() =>
+              updateTask(selectedTask.id, {
+                ...selectedTask,
+                status: selectedTask.status === 'canceled' ? 'pending' : 'canceled',
+              })
+            }
+          />
+        ) : null}
+      </Modal>
 
       <Modal
         open={modalMode !== null}

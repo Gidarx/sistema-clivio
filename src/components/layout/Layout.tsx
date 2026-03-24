@@ -26,7 +26,7 @@ export function Layout() {
     browserNotificationPermission,
     setBrowserNotificationsEnabled,
   } = useAppContext();
-  const { isEnabled, signOut } = useAuthContext();
+  const { isEnabled, isSigningOut, signOut } = useAuthContext();
   const navigate = useNavigate();
   const location = useLocation();
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
@@ -158,8 +158,9 @@ export function Layout() {
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="flex h-10 w-10 sm:h-[46px] sm:w-[46px] items-center justify-center rounded-full border border-[var(--color-danger-border)] bg-white text-[var(--color-danger-ink)] shadow-sm transition-all hover:bg-[var(--color-danger-soft)] active:scale-95 flex-shrink-0"
-                  aria-label="Sair"
+                  disabled={isSigningOut}
+                  className="flex h-10 w-10 sm:h-[46px] sm:w-[46px] items-center justify-center rounded-full border border-[var(--color-danger-border)] bg-white text-[var(--color-danger-ink)] shadow-sm transition-all hover:bg-[var(--color-danger-soft)] active:scale-95 flex-shrink-0 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-white disabled:active:scale-100"
+                  aria-label={isSigningOut ? 'Encerrando sessao' : 'Sair'}
                 >
                   <LogOut className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
                 </button>
