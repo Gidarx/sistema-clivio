@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Film, Grip, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { Content, ProjectDeliverable, ProjectStage } from '../types';
 import { Badge } from '../components/ui/Badge';
 import { OperationalHero } from '../components/layout/OperationalHero';
@@ -93,6 +94,7 @@ export default function Calendario() {
   const [productionKindFilter, setProductionKindFilter] = useState<'all' | ProductionEntryKind>('all');
   const [productionStatusFilter, setProductionStatusFilter] = useState<'all' | ProductionStatus>('all');
   const [draggedContentId, setDraggedContentId] = useState<string | null>(null);
+  const parentRef = React.useRef<HTMLDivElement>(null);
 
   const clientRecord = useMemo(() => buildRecord(state.clients), [state.clients]);
   const userRecord = useMemo(() => buildRecord(state.users), [state.users]);
@@ -242,6 +244,13 @@ export default function Calendario() {
     () => filteredProductionEntries.filter((entry) => isSameDay(entry.date, anchorDate)),
     [anchorDate, filteredProductionEntries],
   );
+
+  const virtualizer = useVirtualizer({
+    count: isFilmmaker ? productionDayEntries.length : socialDayContents.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 100,
+    overscan: 3,
+  });
 
   const upcomingProductionEntries = useMemo(() => {
     const now = Date.now();
@@ -631,12 +640,76 @@ export default function Calendario() {
             </div>
             {isFilmmaker ? (
               productionDayEntries.length ? (
-                <div className="space-y-3">{productionDayEntries.map((entry) => renderProductionItem(entry))}</div>
+                <div
+                  ref={parentRef}
+                  className="h-[500px] overflow-auto pr-1"
+                >
+                  <div
+                    style={{
+                      height: `${virtualizer.getTotalSize()}px`,
+                      width: '100%',
+                      position: 'relative',
+                    }}
+                  >
+                    {virtualizer.getVirtualItems().map((virtualRow) => {
+                      const entry = productionDayEntries[virtualRow.index];
+                      return (
+                        <div
+                          key={virtualRow.key}
+                          data-index={virtualRow.index}
+                          ref={virtualizer.measureElement}
+                          style={{
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            width: '100%',
+                            transform: `translateY(${virtualRow.start}px)`,
+                            paddingBottom: '12px',
+                          }}
+                        >
+                          {renderProductionItem(entry)}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               ) : (
                 <EmptyState title="Nenhum marco neste dia" description="Mude a data ou ajuste os filtros para encontrar etapas e entregas no calendário de produção." />
               )
             ) : socialDayContents.length ? (
-              <div className="space-y-3">{socialDayContents.map((content) => renderContentItem(content.id))}</div>
+              <div
+                ref={parentRef}
+                className="h-[500px] overflow-auto pr-1"
+              >
+                <div
+                  style={{
+                    height: `${virtualizer.getTotalSize()}px`,
+                    width: '100%',
+                    position: 'relative',
+                  }}
+                >
+                  {virtualizer.getVirtualItems().map((virtualRow) => {
+                    const content = socialDayContents[virtualRow.index];
+                    return (
+                      <div
+                        key={virtualRow.key}
+                        data-index={virtualRow.index}
+                        ref={virtualizer.measureElement}
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          left: 0,
+                          width: '100%',
+                          transform: `translateY(${virtualRow.start}px)`,
+                          paddingBottom: '12px',
+                        }}
+                      >
+                        {renderContentItem(content.id)}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             ) : (
               <EmptyState title="Nenhum conteúdo neste dia" description="Mude a data ou ajuste os filtros para encontrar itens no calendário editorial." />
             )}

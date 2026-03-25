@@ -1,4 +1,6 @@
 import React, { Suspense, lazy } from "react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "./lib/queryClient";
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { Layout } from "./components/layout/Layout";
@@ -152,6 +154,7 @@ export default function App() {
 
   return (
     <ErrorBoundary>
+    <QueryClientProvider client={queryClient}>
     <AuthProvider>
       <BrowserRouter>
         <Routes>
@@ -169,6 +172,7 @@ export default function App() {
         </Routes>
       </BrowserRouter>
     </AuthProvider>
+    </QueryClientProvider>
     </ErrorBoundary>
   );
 }

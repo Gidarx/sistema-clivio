@@ -1,4 +1,12 @@
 import React, { createContext, startTransition, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  buildRemoteWorkspaceQueryOptions,
+  getRemoteWorkspaceQueryKey,
+  useRemoteWorkspaceQuery,
+  type RemoteWorkspaceSnapshot,
+} from '../hooks/useWorkspaceQuery';
+import { useClientMutation, useContentMutation, useTaskMutation } from '../hooks/useEntitiesMutation';
 import {
   createEmptyWorkspaceState,
   createLocalStorageWorkspaceRepository,
@@ -13,11 +21,6 @@ import {
   createWorkspaceInvitationRemote,
   createWorkspaceRemote,
   deleteWorkspaceRemote,
-  ensureWorkspaceAccess,
-  fetchIncomingWorkspaceInvitations,
-  fetchWorkspaceStateFromSupabase,
-  fetchWorkspaceInvitations,
-  listWorkspaceAccessSummaries,
   persistCampaignMutation,
   persistClientMutation,
   persistContentMutation,
@@ -96,16 +99,10 @@ import { createId } from '../utils/format';
 import { canManageWorkspaceSettings, canMutateWorkspaceData } from '../utils/workspaceAccess';
 import { buildWorkspaceNotifications } from '../domain/workspaceNotifications';
 import { clearPersistedWorkspaceStateFromWindow } from '../utils/operationalStorage';
-import { createSupabaseDebugId, logSupabaseDebug, normalizeSupabaseDebugError } from '../utils/supabaseDebug';
-import {
-  getUserFacingSupabaseSyncMessage,
-  isTransientSupabaseTransportFailure,
-} from '../utils/supabaseErrors';
+import { createSupabaseDebugId, logSupabaseDebug } from '../utils/supabaseDebug';
+import { getUserFacingSupabaseSyncMessage } from '../utils/supabaseErrors';
 import {
   buildLocalWorkspaceAccess,
-  clearSharedWorkspaceBootCooldown,
-  getSharedWorkspaceBootCooldown,
-  getSharedWorkspaceBootRun,
   hasUsableWorkspaceSnapshot,
   persistBrowserNotificationsPreference,
   persistDeliveredNotifications,
@@ -113,12 +110,9 @@ import {
   readBrowserNotificationsPreference,
   readDeliveredNotifications,
   readPreferredWorkspaceId,
-  setSharedWorkspaceBootCooldown,
-  setSharedWorkspaceBootRun,
   shouldNotifySharedTransientSupabaseIssue,
   summarizeWorkspaceStateForDebug,
   withActivity,
-  type WorkspaceBootResult,
 } from './appContextHelpers';
 
 type AppContextValue = {
@@ -199,10 +193,18 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     ? `${currentUser.id}:${currentUser.name}:${currentUser.email}:${currentUser.role}:${currentUser.avatarUrl ?? ''}`
     : 'anonymous';
   const remoteEnabled = authEnabled && isSupabaseConfigured() && Boolean(currentUser?.id);
+  const queryClient = useQueryClient();
   const repositoryRef = useRef(createLocalStorageWorkspaceRepository());
   const syncQueueRef = useRef(Promise.resolve<unknown>(undefined));
   const pendingRemoteMutationsRef = useRef(0);
-  const preferredWorkspaceIdRef = useRef<string | undefined>(readPreferredWorkspaceId());
+  const [preferredWorkspaceId, setPreferredWorkspaceId] = useState<string | undefined>(() => readPreferredWorkspaceId());
+  const preferredWorkspaceIdRef = useRef<string | undefined>(preferredWorkspaceId);
+  const remoteWorkspaceQuery = useRemoteWorkspaceQuery(preferredWorkspaceId, currentUser, remoteEnabled);
+
+  const clientMutation = useClientMutation();
+  const contentMutation = useContentMutation();
+  const taskMutation = useTaskMutation();
+
   const deliveredNotificationsRef = useRef<Set<string>>(new Set());
   const hasInitializedBrowserNotificationsRef = useRef(false);
   const [state, setState] = useState<WorkspaceState>(() =>
@@ -222,6 +224,50 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
   const [browserNotificationPermission, setBrowserNotificationPermission] = useState<NotificationPermission | 'unsupported'>(
     () => (typeof window !== 'undefined' && 'Notification' in window ? window.Notification.permission : 'unsupported'),
   );
+
+  useEffect(() => {
+    preferredWorkspaceIdRef.current = preferredWorkspaceId;
+  }, [preferredWorkspaceId]);
+
+  useEffect(() => {
+    if (!remoteEnabled) {
+      setIsBooting(false);
+      return;
+    }
+
+    if (!remoteWorkspaceQuery.data || !currentUser) {
+      return;
+    }
+
+    applyRemoteWorkspaceSnapshot(remoteWorkspaceQuery.data);
+    setIsBooting(false);
+  }, [currentUser, queryClient, remoteEnabled, remoteWorkspaceQuery.data]);
+
+  useEffect(() => {
+    if (!remoteEnabled || !remoteWorkspaceQuery.error || !isBooting) {
+      return;
+    }
+
+    const currentSnapshot = stateRef.current;
+    const persistedSnapshot = normalizeWorkspaceState(
+      mergeCurrentUserIntoWorkspace(repositoryRef.current.load(), currentUser ?? undefined),
+      actorId,
+    );
+    const hasUsableCurrentSnapshot = hasUsableWorkspaceSnapshot(currentSnapshot);
+    const hasUsablePersistedSnapshot = hasUsableWorkspaceSnapshot(persistedSnapshot);
+    const fallbackState = hasUsableCurrentSnapshot
+      ? currentSnapshot
+      : hasUsablePersistedSnapshot
+        ? persistedSnapshot
+        : createEmptyWorkspaceState(currentUser ?? undefined);
+
+    commitState(fallbackState);
+    setRemoteWorkspaceAccess([]);
+    setWorkspaceInvitations([]);
+    setIncomingInvitations([]);
+    setIsBooting(false);
+    notifyTransientSupabaseIssue(getUserFacingSupabaseSyncMessage(remoteWorkspaceQuery.error, 'boot'), 'info');
+  }, [actorId, currentUser, isBooting, remoteEnabled, remoteWorkspaceQuery.error]);
 
   useEffect(() => {
     stateRef.current = state;
@@ -289,6 +335,14 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     return false;
   };
 
+  const applyPreferredWorkspaceSelection = (nextPreferredWorkspaceId?: string) => {
+    preferredWorkspaceIdRef.current = nextPreferredWorkspaceId;
+    setPreferredWorkspaceId((current) => (current === nextPreferredWorkspaceId ? current : nextPreferredWorkspaceId));
+    if (!remoteEnabled && nextPreferredWorkspaceId) {
+      persistPreferredWorkspaceId(nextPreferredWorkspaceId);
+    }
+  };
+
   const commitState = (nextState: WorkspaceState) => {
     const normalized = normalizeWorkspaceState(nextState, actorId);
     stateRef.current = normalized;
@@ -296,13 +350,21 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
       repositoryRef.current.save(normalized);
     }
     if (normalized.workspace?.id) {
-      preferredWorkspaceIdRef.current = normalized.workspace.id;
-      if (!remoteEnabled) {
-        persistPreferredWorkspaceId(normalized.workspace.id);
-      }
+      applyPreferredWorkspaceSelection(normalized.workspace.id);
     }
     startTransition(() => setState(normalized));
     return normalized;
+  };
+
+  const applyRemoteWorkspaceSnapshot = (snapshot: RemoteWorkspaceSnapshot) => {
+    if (currentUser) {
+      queryClient.setQueryData(getRemoteWorkspaceQueryKey(currentUser.id, snapshot.activeWorkspaceId), snapshot);
+    }
+    setRemoteWorkspaceAccess(snapshot.workspaceAccess);
+    setIncomingInvitations(snapshot.incomingInvitations);
+    setWorkspaceInvitations(snapshot.workspaceInvitations);
+    applyPreferredWorkspaceSelection(snapshot.activeWorkspaceId);
+    return commitState(mergeCurrentUserIntoWorkspace(snapshot.workspaceState, currentUser ?? undefined));
   };
 
   const syncRemoteWorkspace = async (preferredWorkspaceId?: string, reason = 'generic-sync') => {
@@ -320,49 +382,37 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
       strictModeHint: import.meta.env.DEV ? 'React StrictMode can run mount effects twice in development.' : null,
     });
 
-    const client = getSupabaseBrowserClient();
-    const workspaceAccess = await listWorkspaceAccessSummaries(client, currentUser);
+    const snapshot = await queryClient.fetchQuery({
+      ...buildRemoteWorkspaceQueryOptions(preferredWorkspaceId, currentUser),
+      staleTime: 0,
+    });
+    const activeAccess = snapshot.workspaceAccess.find((item) => item.workspace.id === snapshot.activeWorkspaceId);
+
     logSupabaseDebug('info', 'workspace-sync', 'Workspace access summaries loaded', {
       operationId,
       reason,
       currentUserId: currentUser.id,
-      workspaceCount: workspaceAccess.length,
-      workspaceIds: workspaceAccess.map((item) => item.workspace.id),
+      workspaceCount: snapshot.workspaceAccess.length,
+      workspaceIds: snapshot.workspaceAccess.map((item) => item.workspace.id),
     });
-    const activeAccess =
-      workspaceAccess.find((item) => item.workspace.id === preferredWorkspaceId) ??
-      workspaceAccess.find((item) => item.workspace.id === preferredWorkspaceIdRef.current) ??
-      workspaceAccess[0] ??
-      (await ensureWorkspaceAccess(client, currentUser, preferredWorkspaceId));
 
     logSupabaseDebug('info', 'workspace-sync', 'Active workspace resolved', {
       operationId,
       reason,
       currentUserId: currentUser.id,
-      workspaceId: activeAccess.workspace.id,
-      workspaceRole: activeAccess.membership.role,
+      workspaceId: snapshot.activeWorkspaceId,
+      workspaceRole: activeAccess?.membership.role ?? null,
     });
 
-    const [remoteState, nextIncomingInvitations, nextWorkspaceInvitations] = await Promise.all([
-      fetchWorkspaceStateFromSupabase(client, activeAccess.workspace.id, currentUser),
-      fetchIncomingWorkspaceInvitations(client, currentUser.email),
-      ['admin', 'manager'].includes(activeAccess.membership.role)
-        ? fetchWorkspaceInvitations(client, activeAccess.workspace.id)
-        : Promise.resolve([]),
-    ]);
-
-    setRemoteWorkspaceAccess(workspaceAccess);
-    setIncomingInvitations(nextIncomingInvitations);
-    setWorkspaceInvitations(nextWorkspaceInvitations);
-    const committedState = commitState(mergeCurrentUserIntoWorkspace(remoteState, currentUser));
+    const committedState = applyRemoteWorkspaceSnapshot(snapshot);
     logSupabaseDebug('info', 'workspace-sync', 'Remote workspace sync completed', {
       operationId,
       reason,
       currentUserId: currentUser.id,
       workspaceId: committedState.workspace?.id ?? null,
       summary: summarizeWorkspaceStateForDebug(committedState),
-      incomingInvitationCount: nextIncomingInvitations.length,
-      workspaceInvitationCount: nextWorkspaceInvitations.length,
+      incomingInvitationCount: snapshot.incomingInvitations.length,
+      workspaceInvitationCount: snapshot.workspaceInvitations.length,
     });
     return committedState;
   };
@@ -370,165 +420,12 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
   useEffect(() => {
     if (!remoteEnabled) return;
     clearPersistedWorkspaceStateFromWindow();
-    preferredWorkspaceIdRef.current = undefined;
-  }, [currentUserId, remoteEnabled]);
-
-  useEffect(() => {
-    let cancelled = false;
+    applyPreferredWorkspaceSelection(undefined);
+    setRemoteWorkspaceAccess([]);
+    setWorkspaceInvitations([]);
+    setIncomingInvitations([]);
     setIsBooting(true);
-
-    const boot = async () => {
-      const bootId = createSupabaseDebugId('workspace-boot');
-      const bootKey = `${remoteEnabled ? 'remote' : 'local'}:${currentUserId ?? 'anonymous'}:${preferredWorkspaceIdRef.current ?? stateRef.current.workspace?.id ?? DEFAULT_WORKSPACE_ID}`;
-      const reusableBoot = getSharedWorkspaceBootRun(bootKey);
-
-      if (reusableBoot) {
-        logSupabaseDebug('info', 'workspace-boot', 'Workspace boot reused existing development run', {
-          bootId,
-          bootKey,
-          currentUserId,
-          ageMs: Date.now() - reusableBoot.startedAt,
-        });
-      } else {
-        logSupabaseDebug('info', 'workspace-boot', 'Workspace boot started', {
-          bootId,
-          remoteEnabled,
-          currentUserId,
-          preferredWorkspaceId: preferredWorkspaceIdRef.current ?? stateRef.current.workspace?.id ?? null,
-          strictModeHint: import.meta.env.DEV ? 'React StrictMode can run mount effects twice in development.' : null,
-        });
-      }
-
-      const activeCooldown = remoteEnabled && currentUserId ? getSharedWorkspaceBootCooldown(currentUserId) : null;
-
-      if (activeCooldown) {
-        const fallbackState = hasUsableWorkspaceSnapshot(stateRef.current)
-          ? stateRef.current
-          : normalizeWorkspaceState(
-              mergeCurrentUserIntoWorkspace(repositoryRef.current.load(), currentUser ?? undefined),
-              actorId,
-            );
-
-        if (!cancelled) {
-          stateRef.current = fallbackState;
-          setState(fallbackState);
-          setIsBooting(false);
-          logSupabaseDebug('warn', 'workspace-boot', 'Workspace boot skipped during transient Supabase cooldown', {
-            bootId,
-            currentUserId,
-            cooldownRemainingMs: activeCooldown.until - Date.now(),
-            lastErrorMessage: activeCooldown.lastErrorMessage,
-            fallbackSummary: summarizeWorkspaceStateForDebug(fallbackState),
-          });
-        }
-        return;
-      }
-
-      try {
-        const bootPromise =
-          reusableBoot?.promise ??
-          (async (): Promise<WorkspaceBootResult> => {
-            if (!remoteEnabled || !currentUser) {
-              const localState = normalizeWorkspaceState(
-                mergeCurrentUserIntoWorkspace(repositoryRef.current.load(), currentUser ?? undefined),
-                actorId,
-              );
-              return {
-                state: localState,
-                source: 'local',
-              };
-            }
-
-            const normalized = await syncRemoteWorkspace(
-              preferredWorkspaceIdRef.current ?? stateRef.current.workspace?.id,
-              'boot',
-            );
-
-            return {
-              state: normalized,
-              source: 'remote',
-            };
-          })();
-
-        if (!reusableBoot) {
-          setSharedWorkspaceBootRun(bootKey, bootPromise);
-        }
-
-        const bootResult = await bootPromise;
-        const normalized = bootResult.state;
-        clearSharedWorkspaceBootCooldown(currentUserId);
-
-        if (!cancelled) {
-          stateRef.current = normalized;
-          setState(normalized);
-          setIsBooting(false);
-          if (bootResult.source === 'local') {
-            setRemoteWorkspaceAccess([]);
-            setWorkspaceInvitations([]);
-            setIncomingInvitations([]);
-            logSupabaseDebug('info', 'workspace-boot', 'Workspace boot resolved from local state', {
-              bootId,
-              remoteEnabled,
-              currentUserId,
-              summary: summarizeWorkspaceStateForDebug(normalized),
-            });
-          } else {
-            logSupabaseDebug('info', 'workspace-boot', 'Workspace boot completed', {
-              bootId,
-              currentUserId: currentUser.id,
-              summary: summarizeWorkspaceStateForDebug(normalized),
-            });
-          }
-        }
-      } catch (error) {
-        const currentSnapshot = stateRef.current;
-        const persistedSnapshot = normalizeWorkspaceState(
-          mergeCurrentUserIntoWorkspace(repositoryRef.current.load(), currentUser ?? undefined),
-          actorId,
-        );
-        const hasUsableCurrentSnapshot = hasUsableWorkspaceSnapshot(currentSnapshot);
-        const hasUsablePersistedSnapshot = hasUsableWorkspaceSnapshot(persistedSnapshot);
-        const fallbackState = hasUsableCurrentSnapshot
-          ? currentSnapshot
-          : hasUsablePersistedSnapshot
-            ? persistedSnapshot
-            : createEmptyWorkspaceState(currentUser);
-        const fallbackSource = hasUsableCurrentSnapshot
-          ? 'current-snapshot'
-          : hasUsablePersistedSnapshot
-            ? 'persisted-snapshot'
-            : 'empty-state';
-        const errorMessage = error instanceof Error ? error.message : 'Nao foi possivel carregar os dados do workspace.';
-        const isTransientFetchFailure = isTransientSupabaseTransportFailure(errorMessage, error);
-        if (isTransientFetchFailure && currentUserId) {
-          setSharedWorkspaceBootCooldown(currentUserId, errorMessage);
-        } else {
-          clearSharedWorkspaceBootCooldown(currentUserId);
-        }
-
-        if (!cancelled) {
-          stateRef.current = fallbackState;
-          setState(fallbackState);
-          setIsBooting(false);
-          logSupabaseDebug('error', 'workspace-boot', 'Workspace boot failed and fallback was applied', {
-            bootId,
-            currentUserId: currentUser.id,
-            fallbackSource,
-            isTransientFetchFailure,
-            error: normalizeSupabaseDebugError(error),
-            fallbackSummary: summarizeWorkspaceStateForDebug(fallbackState),
-          });
-          notifyTransientSupabaseIssue(getUserFacingSupabaseSyncMessage(error, 'boot'), 'info');
-        }
-      }
-    };
-
-    void boot();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [actorId, currentUserId, remoteEnabled]);
+  }, [currentUserId, remoteEnabled]);
 
   useEffect(() => {
     if (!isBooting && !remoteEnabled) {
@@ -799,7 +696,7 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     const clientId = commit?.outcome.result ?? '';
     const entity = commit?.nextState.clients.find((item) => item.id === clientId);
     if (entity) {
-      void enqueueRemoteOperation(() => persistClientMutation(getSupabaseBrowserClient(), entity, commit.activity));
+      void enqueueRemoteOperation(() => clientMutation.mutateAsync({ entity, activity: commit.activity }));
     }
     return clientId;
   };
@@ -809,7 +706,7 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     const commit = applyLocalMutation((current) => updateClientMutation(current, clientId, values, actorId));
     const entity = commit?.nextState.clients.find((item) => item.id === clientId);
     if (entity) {
-      void enqueueRemoteOperation(() => persistClientMutation(getSupabaseBrowserClient(), entity, commit.activity));
+      void enqueueRemoteOperation(() => clientMutation.mutateAsync({ entity, activity: commit.activity }));
     }
   };
 
@@ -818,7 +715,7 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     const commit = applyLocalMutation((current) => archiveClientMutation(current, clientId, actorId));
     const entity = commit?.nextState.clients.find((item) => item.id === clientId);
     if (entity) {
-      void enqueueRemoteOperation(() => persistClientMutation(getSupabaseBrowserClient(), entity, commit.activity));
+      void enqueueRemoteOperation(() => clientMutation.mutateAsync({ entity, activity: commit.activity }));
     }
   };
 
@@ -829,13 +726,9 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     const contentEntity = commit?.nextState.contents.find((item) => item.id === contentId);
     const taskEntity = commit?.nextState.tasks.find((item) => item.contentId === contentId);
     if (contentEntity) {
-      void enqueueRemoteOperation(async () => {
-        const client = getSupabaseBrowserClient();
-        await persistContentMutation(client, contentEntity, commit.activity);
-        if (taskEntity) {
-          await persistTaskMutation(client, taskEntity);
-        }
-      });
+      void enqueueRemoteOperation(() =>
+        contentMutation.mutateAsync({ entity: contentEntity, activity: commit.activity, relatedTask: taskEntity }),
+      );
     }
     return contentId;
   };
@@ -846,13 +739,9 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     const contentEntity = commit?.nextState.contents.find((item) => item.id === contentId);
     const taskEntity = commit?.nextState.tasks.find((item) => item.contentId === contentId);
     if (contentEntity) {
-      void enqueueRemoteOperation(async () => {
-        const client = getSupabaseBrowserClient();
-        await persistContentMutation(client, contentEntity, commit.activity);
-        if (taskEntity) {
-          await persistTaskMutation(client, taskEntity);
-        }
-      });
+      void enqueueRemoteOperation(() =>
+        contentMutation.mutateAsync({ entity: contentEntity, activity: commit.activity, relatedTask: taskEntity }),
+      );
     }
   };
 
@@ -862,13 +751,9 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     const contentEntity = commit?.nextState.contents.find((item) => item.id === contentId);
     const taskEntity = commit?.nextState.tasks.find((item) => item.contentId === contentId);
     if (contentEntity) {
-      void enqueueRemoteOperation(async () => {
-        const client = getSupabaseBrowserClient();
-        await persistContentMutation(client, contentEntity, commit.activity);
-        if (taskEntity) {
-          await persistTaskMutation(client, taskEntity);
-        }
-      });
+      void enqueueRemoteOperation(() =>
+        contentMutation.mutateAsync({ entity: contentEntity, activity: commit.activity, relatedTask: taskEntity }),
+      );
     }
   };
 
@@ -1024,7 +909,7 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     const taskId = commit?.outcome.result ?? '';
     const entity = commit?.nextState.tasks.find((item) => item.id === taskId);
     if (entity) {
-      void enqueueRemoteOperation(() => persistTaskMutation(getSupabaseBrowserClient(), entity, commit.activity));
+      void enqueueRemoteOperation(() => taskMutation.mutateAsync({ entity, activity: commit.activity }));
     }
     return taskId;
   };
@@ -1034,7 +919,7 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
     const commit = applyLocalMutation((current) => updateTaskMutation(current, taskId, values, actorId));
     const entity = commit?.nextState.tasks.find((item) => item.id === taskId);
     if (entity) {
-      void enqueueRemoteOperation(() => persistTaskMutation(getSupabaseBrowserClient(), entity, commit.activity));
+      void enqueueRemoteOperation(() => taskMutation.mutateAsync({ entity, activity: commit.activity }));
     }
   };
 
