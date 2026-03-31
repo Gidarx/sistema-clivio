@@ -414,6 +414,8 @@ export function ContentForm({ initialValues, presetValues, users, clients, campa
         onCancel={onCancel}
         isSubmitting={isSubmitting}
         submitLabel={initialValues ? 'Salvar Conteudo' : 'Criar Conteudo'}
+        cancelTestId="content-form-cancel"
+        submitTestId="content-form-submit"
       />
     </form>
   );

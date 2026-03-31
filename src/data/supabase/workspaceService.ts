@@ -400,7 +400,11 @@ export async function fetchWorkspaceStateFromSupabase(
   client: SupabaseClient,
   workspaceId: string,
   currentUser?: User | null,
+  options?: {
+    includeNotificationReads?: boolean;
+  },
 ): Promise<WorkspaceState> {
+  const includeNotificationReads = options?.includeNotificationReads ?? true;
   const [workspace, memberships, clients, campaigns, contents, projects, projectStages, projectDeliverables, tasks, resources, activities, settings, notificationReads] = await Promise.all([
     unwrapSingle(() => client.from('workspaces').select('*').eq('id', workspaceId).maybeSingle(), 'load workspace', {
       table: 'workspaces',
@@ -497,7 +501,7 @@ export async function fetchWorkspaceStateFromSupabase(
       table: 'settings',
       workspaceId,
     }),
-    currentUser
+    includeNotificationReads && currentUser
       ? unwrapList(
           () =>
             client
@@ -538,6 +542,30 @@ export async function fetchWorkspaceStateFromSupabase(
   };
 
   return normalizeWorkspaceState(state, currentUser?.id);
+}
+
+export async function fetchWorkspaceNotificationReads(
+  client: SupabaseClient,
+  workspaceId: string,
+  currentUserId: string,
+): Promise<NotificationRead[]> {
+  const reads = await unwrapList(
+    () =>
+      client
+        .from('notification_reads')
+        .select('*')
+        .eq('workspace_id', workspaceId)
+        .eq('user_id', currentUserId)
+        .order('updated_at', { ascending: false }),
+    'load notification reads',
+    {
+      table: 'notification_reads',
+      workspaceId,
+      userId: currentUserId,
+    },
+  );
+
+  return (reads as NotificationReadRow[]).map(mapNotificationReadRow);
 }
 
 export async function fetchWorkspaceInvitations(

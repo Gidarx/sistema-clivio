@@ -1,9 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Archive, Film, FolderKanban, Plus, Search, TimerReset } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Activity, Project, ProjectDeliverable, ProjectStage, Resource, Task } from '../types';
-import { ProjectDeliverableForm } from '../components/forms/ProjectDeliverableForm';
-import { ProjectStageForm } from '../components/forms/ProjectStageForm';
 import { OperationalHero } from '../components/layout/OperationalHero';
 import { Badge } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
@@ -21,9 +19,15 @@ import {
   RESOURCE_CATEGORY_LABELS,
   RESOURCE_KIND_LABELS,
 } from '../utils/format';
-import { buildRecord, getActivitiesForEntity, getRelatedTasks, getResourcesForEntity, sortByDateAsc, sortByDateDesc } from '../utils/workspace';
+import { getActivitiesForEntity, getRelatedTasks, getResourcesForEntity, sortByDateAsc, sortByDateDesc } from '../utils/workspace';
+import { STAGE_COLUMNS, isLateStage, selectProductionViewModel } from './selectors/producaoSelectors';
 
-const STAGE_COLUMNS: Array<ProjectStage['status']> = ['pending', 'in_progress', 'late', 'completed', 'paused'];
+const ProjectStageForm = lazy(() =>
+  import('../components/forms/ProjectStageForm').then((module) => ({ default: module.ProjectStageForm })),
+);
+const ProjectDeliverableForm = lazy(() =>
+  import('../components/forms/ProjectDeliverableForm').then((module) => ({ default: module.ProjectDeliverableForm })),
+);
 
 type StageModalState =
   | { mode: 'create' }
@@ -57,20 +61,9 @@ function getDeliverableTone(status: ProjectDeliverable['status']): 'amber' | 'bl
   return 'amber';
 }
 
-function isLateStage(stage: ProjectStage) {
-  if (stage.status === 'late') return true;
-  if (!stage.endDate || ['completed', 'paused'].includes(stage.status)) return false;
-  return new Date(stage.endDate).getTime() < Date.now();
-}
-
-function isUpcomingDeliverable(deliverable: ProjectDeliverable) {
-  if (!deliverable.deliveryDate || ['approved', 'delivered'].includes(deliverable.status)) return false;
-  const diff = new Date(deliverable.deliveryDate).getTime() - Date.now();
-  return diff >= 0 && diff <= 604_800_000;
-}
-
 export default function Producao() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     state,
     addProjectStage,
@@ -82,109 +75,67 @@ export default function Producao() {
     openResource,
   } = useAppContext();
 
-  const [query, setQuery] = useState('');
-  const [projectFilter, setProjectFilter] = useState<'all' | string>('all');
-  const [stageStatusFilter, setStageStatusFilter] = useState<'all' | ProjectStage['status']>('all');
-  const [deliverableStatusFilter, setDeliverableStatusFilter] = useState<'all' | ProjectDeliverable['status']>('all');
+  const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
+  const [projectFilter, setProjectFilter] = useState<'all' | string>(() => searchParams.get('project') ?? 'all');
+  const [stageStatusFilter, setStageStatusFilter] = useState<'all' | ProjectStage['status']>(() => {
+    const value = searchParams.get('stage');
+    return value === 'pending' || value === 'in_progress' || value === 'late' || value === 'completed' || value === 'paused'
+      ? value
+      : 'all';
+  });
+  const [deliverableStatusFilter, setDeliverableStatusFilter] = useState<'all' | ProjectDeliverable['status']>(() => {
+    const value = searchParams.get('deliverable');
+    return value === 'pending' || value === 'in_review' || value === 'approved' || value === 'delivered' || value === 'rejected'
+      ? value
+      : 'all';
+  });
   const [stageModal, setStageModal] = useState<StageModalState>(null);
   const [deliverableModal, setDeliverableModal] = useState<DeliverableModalState>(null);
   const [focusedEntity, setFocusedEntity] = useState<ProductionFocusState>(null);
   const [inspectorTab, setInspectorTab] = useState<ProductionInspectorTab>('overview');
+  const deferredQuery = useDeferredValue(query);
 
-  const activeProjects = useMemo(
+  useEffect(() => {
+    const nextParams = new URLSearchParams();
+    if (query.trim()) nextParams.set('q', query.trim());
+    if (projectFilter !== 'all') nextParams.set('project', projectFilter);
+    if (stageStatusFilter !== 'all') nextParams.set('stage', stageStatusFilter);
+    if (deliverableStatusFilter !== 'all') nextParams.set('deliverable', deliverableStatusFilter);
+    setSearchParams(nextParams, { replace: true });
+  }, [deliverableStatusFilter, projectFilter, query, setSearchParams, stageStatusFilter]);
+  const {
+    activeProjects,
+    projectRecord,
+    clientRecord,
+    userRecord,
+    filteredStages,
+    filteredDeliverables,
+    groupedStages,
+    visibleStageCount,
+    lateStageCount,
+    upcomingDeliveriesCount,
+    approvedDeliverablesCount,
+    deliverablesByProject,
+    openProjects,
+    projectStageCountRecord,
+    projectDeliverableCountRecord,
+  } = useMemo(
     () =>
-      sortByDateAsc<Project>(
-        state.projects.filter((project) => project.status !== 'archived' && !project.archivedAt),
-        (project) => project.deliveryDate ?? project.endDate ?? project.startDate,
-      ),
-    [state.projects],
-  );
-
-  const projectRecord = useMemo(() => buildRecord(activeProjects), [activeProjects]);
-  const clientRecord = useMemo(() => buildRecord(state.clients), [state.clients]);
-  const userRecord = useMemo(() => buildRecord(state.users), [state.users]);
-
-  const filteredStages = useMemo(
-    () =>
-      sortByDateAsc<ProjectStage>(
-        state.projectStages.filter((stage) => {
-          if (stage.archivedAt) return false;
-          const project = projectRecord[stage.projectId];
-          if (!project) return false;
-
-          const client = clientRecord[project.clientId];
-          const assignee = userRecord[stage.assigneeId ?? ''];
-          const matchesProject = projectFilter === 'all' || stage.projectId === projectFilter;
-          const matchesStatus = stageStatusFilter === 'all' || stage.status === stageStatusFilter;
-          const haystack = [
-            stage.name,
-            stage.stageType,
-            stage.notes ?? '',
-            project.name,
-            client?.name ?? '',
-            assignee?.name ?? '',
-          ]
-            .join(' ')
-            .toLowerCase();
-          const matchesQuery = !query.trim() || haystack.includes(query.toLowerCase());
-          return matchesProject && matchesStatus && matchesQuery;
-        }),
-        (stage) => stage.endDate ?? stage.startDate,
-      ),
-    [clientRecord, projectFilter, projectRecord, query, stageStatusFilter, state.projectStages, userRecord],
-  );
-
-  const filteredDeliverables = useMemo(
-    () =>
-      sortByDateAsc<ProjectDeliverable>(
-        state.projectDeliverables.filter((deliverable) => {
-          if (deliverable.archivedAt) return false;
-          const project = projectRecord[deliverable.projectId];
-          if (!project) return false;
-
-          const client = clientRecord[project.clientId];
-          const matchesProject = projectFilter === 'all' || deliverable.projectId === projectFilter;
-          const matchesStatus =
-            deliverableStatusFilter === 'all' || deliverable.status === deliverableStatusFilter;
-          const haystack = [
-            deliverable.name,
-            deliverable.format,
-            `v${deliverable.version}`,
-            project.name,
-            client?.name ?? '',
-          ]
-            .join(' ')
-            .toLowerCase();
-          const matchesQuery = !query.trim() || haystack.includes(query.toLowerCase());
-          return matchesProject && matchesStatus && matchesQuery;
-        }),
-        (deliverable) => deliverable.deliveryDate ?? deliverable.updatedAt ?? deliverable.createdAt,
-      ),
-    [clientRecord, deliverableStatusFilter, projectFilter, projectRecord, query, state.projectDeliverables],
-  );
-
-  const groupedStages = useMemo(
-    () =>
-      STAGE_COLUMNS.reduce<Record<ProjectStage['status'], ProjectStage[]>>(
-        (accumulator, status) => ({
-          ...accumulator,
-          [status]: filteredStages.filter((stage) => stage.status === status),
-        }),
-        {
-          pending: [],
-          in_progress: [],
-          late: [],
-          completed: [],
-          paused: [],
+      selectProductionViewModel({
+        projects: state.projects,
+        projectStages: state.projectStages,
+        projectDeliverables: state.projectDeliverables,
+        clients: state.clients,
+        users: state.users,
+        filters: {
+          query: deferredQuery,
+          projectFilter,
+          stageStatusFilter,
+          deliverableStatusFilter,
         },
-      ),
-    [filteredStages],
+      }),
+    [deferredQuery, deliverableStatusFilter, projectFilter, stageStatusFilter, state.clients, state.projectDeliverables, state.projectStages, state.projects, state.users],
   );
-
-  const visibleStageCount = filteredStages.filter((stage) => !['completed', 'paused'].includes(stage.status)).length;
-  const lateStageCount = filteredStages.filter(isLateStage).length;
-  const upcomingDeliveriesCount = filteredDeliverables.filter(isUpcomingDeliverable).length;
-  const approvedDeliverablesCount = filteredDeliverables.filter((deliverable) => deliverable.status === 'approved').length;
 
   const selectedStage =
     stageModal?.mode === 'edit'
@@ -240,7 +191,6 @@ export default function Producao() {
     );
   }, [focusedEntity, state.tasks]);
 
-  const openProjects = activeProjects.filter((project) => project.status !== 'delivered');
   const defaultProjectId = projectFilter === 'all' ? undefined : projectFilter;
   const projectList = activeProjects.length ? activeProjects : state.projects;
 
@@ -266,17 +216,6 @@ export default function Producao() {
 
     setFocusedEntity(null);
   }, [filteredDeliverables, filteredStages, focusedEntity]);
-
-  const deliverablesByProject = useMemo(
-    () =>
-      sortByDateDesc<Project>(
-        activeProjects.filter((project) =>
-          filteredDeliverables.some((deliverable) => deliverable.projectId === project.id),
-        ),
-        (project) => project.deliveryDate ?? project.endDate ?? project.startDate,
-      ),
-    [activeProjects, filteredDeliverables],
-  );
 
   const focusedLabel = focusedStage?.name ?? focusedDeliverable?.name ?? '';
   const focusedStatusLabel = focusedStage
@@ -442,12 +381,8 @@ export default function Producao() {
               </div>
               <div className="mt-4 space-y-3">
                 {openProjects.slice(0, 5).map((project) => {
-                  const stageCount = state.projectStages.filter(
-                    (stage) => stage.projectId === project.id && !stage.archivedAt,
-                  ).length;
-                  const deliverableCount = state.projectDeliverables.filter(
-                    (deliverable) => deliverable.projectId === project.id && !deliverable.archivedAt,
-                  ).length;
+                  const stageCount = projectStageCountRecord[project.id] ?? 0;
+                  const deliverableCount = projectDeliverableCountRecord[project.id] ?? 0;
 
                   return (
                     <button
@@ -1030,9 +965,7 @@ export default function Producao() {
                   const stages = state.projectStages.filter(
                     (stage) => stage.projectId === project.id && !stage.archivedAt,
                   );
-                  const deliverables = state.projectDeliverables.filter(
-                    (deliverable) => deliverable.projectId === project.id && !deliverable.archivedAt,
-                  );
+                  const deliverableCount = projectDeliverableCountRecord[project.id] ?? 0;
 
                   return (
                     <button
@@ -1057,7 +990,7 @@ export default function Producao() {
                           <p className="text-[10px] uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
                             Etapas
                           </p>
-                          <p className="mt-2 text-2xl font-light text-[var(--color-ink)]">{stages.length}</p>
+                          <p className="mt-2 text-2xl font-light text-[var(--color-ink)]">{projectStageCountRecord[project.id] ?? 0}</p>
                         </div>
                         <div className="rounded-[18px] bg-white px-3 py-3">
                           <p className="text-[10px] uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
@@ -1072,7 +1005,7 @@ export default function Producao() {
                             Entregáveis
                           </p>
                           <p className="mt-2 text-2xl font-light text-[var(--color-ink)]">
-                            {deliverables.length}
+                            {deliverableCount}
                           </p>
                         </div>
                       </div>
@@ -1095,21 +1028,23 @@ export default function Producao() {
         description="Defina a etapa, o projeto dono, o responsável e o prazo operacional."
         onClose={() => setStageModal(null)}
       >
-        <ProjectStageForm
-          initialValues={selectedStage}
-          projects={projectList}
-          users={state.users}
-          defaultProjectId={defaultProjectId}
-          onCancel={() => setStageModal(null)}
-          onSubmit={async (values) => {
-            if (stageModal?.mode === 'edit' && selectedStage) {
-              updateProjectStage(selectedStage.id, values);
-            } else {
-              addProjectStage(values);
-            }
-            setStageModal(null);
-          }}
-        />
+        <Suspense fallback={<div className="p-6 text-sm text-[var(--color-text-muted)]">Carregando formulario...</div>}>
+          <ProjectStageForm
+            initialValues={selectedStage}
+            projects={projectList}
+            users={state.users}
+            defaultProjectId={defaultProjectId}
+            onCancel={() => setStageModal(null)}
+            onSubmit={async (values) => {
+              if (stageModal?.mode === 'edit' && selectedStage) {
+                updateProjectStage(selectedStage.id, values);
+              } else {
+                addProjectStage(values);
+              }
+              setStageModal(null);
+            }}
+          />
+        </Suspense>
       </Modal>
 
       <Modal
@@ -1118,20 +1053,22 @@ export default function Producao() {
         description="Controle a versão, a previsão de entrega e o status de aprovação de cada pacote final."
         onClose={() => setDeliverableModal(null)}
       >
-        <ProjectDeliverableForm
-          initialValues={selectedDeliverable}
-          projects={projectList}
-          defaultProjectId={defaultProjectId}
-          onCancel={() => setDeliverableModal(null)}
-          onSubmit={async (values) => {
-            if (deliverableModal?.mode === 'edit' && selectedDeliverable) {
-              updateProjectDeliverable(selectedDeliverable.id, values);
-            } else {
-              addProjectDeliverable(values);
-            }
-            setDeliverableModal(null);
-          }}
-        />
+        <Suspense fallback={<div className="p-6 text-sm text-[var(--color-text-muted)]">Carregando formulario...</div>}>
+          <ProjectDeliverableForm
+            initialValues={selectedDeliverable}
+            projects={projectList}
+            defaultProjectId={defaultProjectId}
+            onCancel={() => setDeliverableModal(null)}
+            onSubmit={async (values) => {
+              if (deliverableModal?.mode === 'edit' && selectedDeliverable) {
+                updateProjectDeliverable(selectedDeliverable.id, values);
+              } else {
+                addProjectDeliverable(values);
+              }
+              setDeliverableModal(null);
+            }}
+          />
+        </Suspense>
       </Modal>
     </div>
   );

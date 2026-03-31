@@ -1,8 +1,9 @@
 import React, { createContext, startTransition, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  buildRemoteWorkspaceQueryOptions,
-  getRemoteWorkspaceQueryKey,
+  fetchRemoteWorkspaceSnapshotWithCache,
+  getWorkspaceNotificationReadsQueryKey,
+  hydrateRemoteWorkspaceSnapshot,
   useRemoteWorkspaceQuery,
   type RemoteWorkspaceSnapshot,
 } from '../hooks/useWorkspaceQuery';
@@ -114,6 +115,11 @@ import {
   summarizeWorkspaceStateForDebug,
   withActivity,
 } from './appContextHelpers';
+import {
+  createSequentialOperationQueue,
+  executeOptimisticMutation,
+  type LocalMutationCommit,
+} from './appContextCommandRuntime';
 
 type AppContextValue = {
   state: WorkspaceState;
@@ -178,12 +184,6 @@ type AppProviderProps = React.PropsWithChildren<{
   authEnabled?: boolean;
 }>;
 
-type LocalMutationCommit<TResult> = {
-  outcome: MutationResult<TResult>;
-  nextState: WorkspaceState;
-  activity?: Activity;
-};
-
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children, currentUser = null, authEnabled = false }: AppProviderProps) {
@@ -195,8 +195,6 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
   const remoteEnabled = authEnabled && isSupabaseConfigured() && Boolean(currentUser?.id);
   const queryClient = useQueryClient();
   const repositoryRef = useRef(createLocalStorageWorkspaceRepository());
-  const syncQueueRef = useRef(Promise.resolve<unknown>(undefined));
-  const pendingRemoteMutationsRef = useRef(0);
   const [preferredWorkspaceId, setPreferredWorkspaceId] = useState<string | undefined>(() => readPreferredWorkspaceId());
   const preferredWorkspaceIdRef = useRef<string | undefined>(preferredWorkspaceId);
   const remoteWorkspaceQuery = useRemoteWorkspaceQuery(preferredWorkspaceId, currentUser, remoteEnabled);
@@ -223,6 +221,11 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
   const [browserNotificationsEnabled, setBrowserNotificationsEnabledState] = useState(false);
   const [browserNotificationPermission, setBrowserNotificationPermission] = useState<NotificationPermission | 'unsupported'>(
     () => (typeof window !== 'undefined' && 'Notification' in window ? window.Notification.permission : 'unsupported'),
+  );
+  const remoteOperationQueueRef = useRef(
+    createSequentialOperationQueue((pendingCount) => {
+      setIsRemoteSyncing(pendingCount > 0);
+    }),
   );
 
   useEffect(() => {
@@ -358,7 +361,7 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
 
   const applyRemoteWorkspaceSnapshot = (snapshot: RemoteWorkspaceSnapshot) => {
     if (currentUser) {
-      queryClient.setQueryData(getRemoteWorkspaceQueryKey(currentUser.id, snapshot.activeWorkspaceId), snapshot);
+      hydrateRemoteWorkspaceSnapshot(queryClient, currentUser, snapshot, preferredWorkspaceIdRef.current);
     }
     setRemoteWorkspaceAccess(snapshot.workspaceAccess);
     setIncomingInvitations(snapshot.incomingInvitations);
@@ -382,10 +385,7 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
       strictModeHint: import.meta.env.DEV ? 'React StrictMode can run mount effects twice in development.' : null,
     });
 
-    const snapshot = await queryClient.fetchQuery({
-      ...buildRemoteWorkspaceQueryOptions(preferredWorkspaceId, currentUser),
-      staleTime: 0,
-    });
+    const snapshot = await fetchRemoteWorkspaceSnapshotWithCache(queryClient, preferredWorkspaceId, currentUser);
     const activeAccess = snapshot.workspaceAccess.find((item) => item.workspace.id === snapshot.activeWorkspaceId);
 
     logSupabaseDebug('info', 'workspace-sync', 'Workspace access summaries loaded', {
@@ -438,11 +438,7 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
       return Promise.resolve(undefined as T);
     }
 
-    pendingRemoteMutationsRef.current += 1;
-    setIsRemoteSyncing(true);
-
-    const queued = syncQueueRef.current.catch(() => undefined).then(operation);
-    syncQueueRef.current = queued.catch(() => undefined);
+    const queued = remoteOperationQueueRef.current.enqueue(operation);
 
     return queued
       .catch(async (error) => {
@@ -453,12 +449,6 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
           // keep optimistic state if remote reconciliation also fails
         }
         throw error;
-      })
-      .finally(() => {
-        pendingRemoteMutationsRef.current = Math.max(0, pendingRemoteMutationsRef.current - 1);
-        if (!pendingRemoteMutationsRef.current) {
-          setIsRemoteSyncing(false);
-        }
       });
   };
 
@@ -485,6 +475,12 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
       throw error;
     }
   };
+
+  const runOptimisticMutation = <TResult, TPayload>(options: {
+    mutation: (current: WorkspaceState) => MutationResult<TResult>;
+    getRemotePayload: (commit: LocalMutationCommit<TResult>) => TPayload | undefined;
+    persistRemote: (payload: TPayload, commit: LocalMutationCommit<TResult>) => Promise<unknown>;
+  }) => executeOptimisticMutation(applyLocalMutation, enqueueRemoteOperation, options);
 
   const switchWorkspace = async (workspaceId: string) => {
     if (!remoteEnabled || !currentUser) {
@@ -692,235 +688,316 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
 
   const addClient = (values: ClientFormValues) => {
     if (!ensureDataMutationAccess()) return '';
-    const commit = applyLocalMutation((current) => createClientMutation(current, values, actorId));
-    const clientId = commit?.outcome.result ?? '';
-    const entity = commit?.nextState.clients.find((item) => item.id === clientId);
-    if (entity) {
-      void enqueueRemoteOperation(() => clientMutation.mutateAsync({ entity, activity: commit.activity }));
-    }
-    return clientId;
+    return (
+      runOptimisticMutation({
+        mutation: (current) => createClientMutation(current, values, actorId),
+        getRemotePayload: (commit) => {
+          const clientId = commit.outcome.result;
+          if (!clientId) return undefined;
+          const entity = commit.nextState.clients.find((item) => item.id === clientId);
+          return entity ? { entity } : undefined;
+        },
+        persistRemote: ({ entity }, commit) => clientMutation.mutateAsync({ entity, activity: commit.activity }),
+      }) ?? ''
+    );
   };
 
   const updateClient = (clientId: string, values: ClientFormValues) => {
     if (!ensureDataMutationAccess()) return;
-    const commit = applyLocalMutation((current) => updateClientMutation(current, clientId, values, actorId));
-    const entity = commit?.nextState.clients.find((item) => item.id === clientId);
-    if (entity) {
-      void enqueueRemoteOperation(() => clientMutation.mutateAsync({ entity, activity: commit.activity }));
-    }
+    runOptimisticMutation({
+      mutation: (current) => updateClientMutation(current, clientId, values, actorId),
+      getRemotePayload: (commit) => {
+        const entity = commit.nextState.clients.find((item) => item.id === clientId);
+        return entity ? { entity } : undefined;
+      },
+      persistRemote: ({ entity }, commit) => clientMutation.mutateAsync({ entity, activity: commit.activity }),
+    });
   };
 
   const archiveClient = (clientId: string) => {
     if (!ensureDataMutationAccess()) return;
-    const commit = applyLocalMutation((current) => archiveClientMutation(current, clientId, actorId));
-    const entity = commit?.nextState.clients.find((item) => item.id === clientId);
-    if (entity) {
-      void enqueueRemoteOperation(() => clientMutation.mutateAsync({ entity, activity: commit.activity }));
-    }
+    runOptimisticMutation({
+      mutation: (current) => archiveClientMutation(current, clientId, actorId),
+      getRemotePayload: (commit) => {
+        const entity = commit.nextState.clients.find((item) => item.id === clientId);
+        return entity ? { entity } : undefined;
+      },
+      persistRemote: ({ entity }, commit) => clientMutation.mutateAsync({ entity, activity: commit.activity }),
+    });
   };
 
   const addContent = (values: ContentFormValues) => {
     if (!ensureDataMutationAccess()) return '';
-    const commit = applyLocalMutation((current) => createContentMutation(current, values, actorId));
-    const contentId = commit?.outcome.result ?? '';
-    const contentEntity = commit?.nextState.contents.find((item) => item.id === contentId);
-    const taskEntity = commit?.nextState.tasks.find((item) => item.contentId === contentId);
-    if (contentEntity) {
-      void enqueueRemoteOperation(() =>
-        contentMutation.mutateAsync({ entity: contentEntity, activity: commit.activity, relatedTask: taskEntity }),
-      );
-    }
-    return contentId;
+    return (
+      runOptimisticMutation({
+        mutation: (current) => createContentMutation(current, values, actorId),
+        getRemotePayload: (commit) => {
+          const contentId = commit.outcome.result;
+          if (!contentId) return undefined;
+          const entity = commit.nextState.contents.find((item) => item.id === contentId);
+          if (!entity) return undefined;
+          return {
+            entity,
+            relatedTask: commit.nextState.tasks.find((item) => item.contentId === contentId),
+          };
+        },
+        persistRemote: ({ entity, relatedTask }, commit) =>
+          contentMutation.mutateAsync({ entity, activity: commit.activity, relatedTask }),
+      }) ?? ''
+    );
   };
 
   const updateContent = (contentId: string, values: ContentFormValues) => {
     if (!ensureDataMutationAccess()) return;
-    const commit = applyLocalMutation((current) => updateContentMutation(current, contentId, values, actorId));
-    const contentEntity = commit?.nextState.contents.find((item) => item.id === contentId);
-    const taskEntity = commit?.nextState.tasks.find((item) => item.contentId === contentId);
-    if (contentEntity) {
-      void enqueueRemoteOperation(() =>
-        contentMutation.mutateAsync({ entity: contentEntity, activity: commit.activity, relatedTask: taskEntity }),
-      );
-    }
+    runOptimisticMutation({
+      mutation: (current) => updateContentMutation(current, contentId, values, actorId),
+      getRemotePayload: (commit) => {
+        const entity = commit.nextState.contents.find((item) => item.id === contentId);
+        if (!entity) return undefined;
+        return {
+          entity,
+          relatedTask: commit.nextState.tasks.find((item) => item.contentId === contentId),
+        };
+      },
+      persistRemote: ({ entity, relatedTask }, commit) =>
+        contentMutation.mutateAsync({ entity, activity: commit.activity, relatedTask }),
+    });
   };
 
   const archiveContent = (contentId: string) => {
     if (!ensureDataMutationAccess()) return;
-    const commit = applyLocalMutation((current) => archiveContentMutation(current, contentId, actorId));
-    const contentEntity = commit?.nextState.contents.find((item) => item.id === contentId);
-    const taskEntity = commit?.nextState.tasks.find((item) => item.contentId === contentId);
-    if (contentEntity) {
-      void enqueueRemoteOperation(() =>
-        contentMutation.mutateAsync({ entity: contentEntity, activity: commit.activity, relatedTask: taskEntity }),
-      );
-    }
+    runOptimisticMutation({
+      mutation: (current) => archiveContentMutation(current, contentId, actorId),
+      getRemotePayload: (commit) => {
+        const entity = commit.nextState.contents.find((item) => item.id === contentId);
+        if (!entity) return undefined;
+        return {
+          entity,
+          relatedTask: commit.nextState.tasks.find((item) => item.contentId === contentId),
+        };
+      },
+      persistRemote: ({ entity, relatedTask }, commit) =>
+        contentMutation.mutateAsync({ entity, activity: commit.activity, relatedTask }),
+    });
   };
 
   const duplicateContent = (contentId: string) => {
     if (!ensureDataMutationAccess()) return undefined;
-    const commit = applyLocalMutation((current) => duplicateContentMutation(current, contentId, actorId));
-    const nextId = commit?.outcome.result;
-    const entity = commit?.nextState.contents.find((item) => item.id === nextId);
-    if (entity) {
-      void enqueueRemoteOperation(() => persistContentMutation(getSupabaseBrowserClient(), entity, commit.activity));
-    }
-    return nextId;
+    return runOptimisticMutation({
+      mutation: (current) => duplicateContentMutation(current, contentId, actorId),
+      getRemotePayload: (commit) => {
+        const nextId = commit.outcome.result;
+        if (!nextId) return undefined;
+        const entity = commit.nextState.contents.find((item) => item.id === nextId);
+        return entity ? { entity } : undefined;
+      },
+      persistRemote: ({ entity }, commit) => persistContentMutation(getSupabaseBrowserClient(), entity, commit.activity),
+    });
   };
 
   const moveContent = (contentId: string, publishDate: string) => {
     if (!ensureDataMutationAccess()) return;
-    const commit = applyLocalMutation((current) => moveContentMutation(current, contentId, publishDate, actorId));
-    const entity = commit?.nextState.contents.find((item) => item.id === contentId);
-    if (entity) {
-      void enqueueRemoteOperation(() => persistContentMutation(getSupabaseBrowserClient(), entity, commit.activity));
-    }
+    runOptimisticMutation({
+      mutation: (current) => moveContentMutation(current, contentId, publishDate, actorId),
+      getRemotePayload: (commit) => {
+        const entity = commit.nextState.contents.find((item) => item.id === contentId);
+        return entity ? { entity } : undefined;
+      },
+      persistRemote: ({ entity }, commit) => persistContentMutation(getSupabaseBrowserClient(), entity, commit.activity),
+    });
   };
 
   const addCampaign = (values: CampaignFormValues) => {
     if (!ensureDataMutationAccess()) return '';
-    const commit = applyLocalMutation((current) => createCampaignMutation(current, values, actorId));
-    const campaignId = commit?.outcome.result ?? '';
-    const entity = commit?.nextState.campaigns.find((item) => item.id === campaignId);
-    if (entity) {
-      void enqueueRemoteOperation(() => persistCampaignMutation(getSupabaseBrowserClient(), entity, commit.activity));
-    }
-    return campaignId;
+    return (
+      runOptimisticMutation({
+        mutation: (current) => createCampaignMutation(current, values, actorId),
+        getRemotePayload: (commit) => {
+          const campaignId = commit.outcome.result;
+          if (!campaignId) return undefined;
+          const entity = commit.nextState.campaigns.find((item) => item.id === campaignId);
+          return entity ? { entity } : undefined;
+        },
+        persistRemote: ({ entity }, commit) =>
+          persistCampaignMutation(getSupabaseBrowserClient(), entity, commit.activity),
+      }) ?? ''
+    );
   };
 
   const updateCampaign = (campaignId: string, values: CampaignFormValues) => {
     if (!ensureDataMutationAccess()) return;
-    const commit = applyLocalMutation((current) => updateCampaignMutation(current, campaignId, values, actorId));
-    const entity = commit?.nextState.campaigns.find((item) => item.id === campaignId);
-    if (entity) {
-      void enqueueRemoteOperation(() => persistCampaignMutation(getSupabaseBrowserClient(), entity, commit.activity));
-    }
+    runOptimisticMutation({
+      mutation: (current) => updateCampaignMutation(current, campaignId, values, actorId),
+      getRemotePayload: (commit) => {
+        const entity = commit.nextState.campaigns.find((item) => item.id === campaignId);
+        return entity ? { entity } : undefined;
+      },
+      persistRemote: ({ entity }, commit) => persistCampaignMutation(getSupabaseBrowserClient(), entity, commit.activity),
+    });
   };
 
   const archiveCampaign = (campaignId: string) => {
     if (!ensureDataMutationAccess()) return;
-    const commit = applyLocalMutation((current) => archiveCampaignMutation(current, campaignId, actorId));
-    const entity = commit?.nextState.campaigns.find((item) => item.id === campaignId);
-    if (entity) {
-      void enqueueRemoteOperation(() => persistCampaignMutation(getSupabaseBrowserClient(), entity, commit.activity));
-    }
+    runOptimisticMutation({
+      mutation: (current) => archiveCampaignMutation(current, campaignId, actorId),
+      getRemotePayload: (commit) => {
+        const entity = commit.nextState.campaigns.find((item) => item.id === campaignId);
+        return entity ? { entity } : undefined;
+      },
+      persistRemote: ({ entity }, commit) => persistCampaignMutation(getSupabaseBrowserClient(), entity, commit.activity),
+    });
   };
 
   const addProject = (values: ProjectFormValues) => {
     if (!ensureDataMutationAccess()) return '';
-    const commit = applyLocalMutation((current) => createProjectMutation(current, values, actorId));
-    const projectId = commit?.outcome.result ?? '';
-    const entity = commit?.nextState.projects.find((item) => item.id === projectId);
-    if (entity) {
-      void enqueueRemoteOperation(() => persistProjectMutation(getSupabaseBrowserClient(), entity, commit.activity));
-    }
-    return projectId;
+    return (
+      runOptimisticMutation({
+        mutation: (current) => createProjectMutation(current, values, actorId),
+        getRemotePayload: (commit) => {
+          const projectId = commit.outcome.result;
+          if (!projectId) return undefined;
+          const entity = commit.nextState.projects.find((item) => item.id === projectId);
+          return entity ? { entity } : undefined;
+        },
+        persistRemote: ({ entity }, commit) => persistProjectMutation(getSupabaseBrowserClient(), entity, commit.activity),
+      }) ?? ''
+    );
   };
 
   const updateProject = (projectId: string, values: ProjectFormValues) => {
     if (!ensureDataMutationAccess()) return;
-    const commit = applyLocalMutation((current) => updateProjectMutation(current, projectId, values, actorId));
-    const entity = commit?.nextState.projects.find((item) => item.id === projectId);
-    if (entity) {
-      void enqueueRemoteOperation(() => persistProjectMutation(getSupabaseBrowserClient(), entity, commit.activity));
-    }
+    runOptimisticMutation({
+      mutation: (current) => updateProjectMutation(current, projectId, values, actorId),
+      getRemotePayload: (commit) => {
+        const entity = commit.nextState.projects.find((item) => item.id === projectId);
+        return entity ? { entity } : undefined;
+      },
+      persistRemote: ({ entity }, commit) => persistProjectMutation(getSupabaseBrowserClient(), entity, commit.activity),
+    });
   };
 
   const archiveProject = (projectId: string) => {
     if (!ensureDataMutationAccess()) return;
-    const commit = applyLocalMutation((current) => archiveProjectMutation(current, projectId, actorId));
-    const entity = commit?.nextState.projects.find((item) => item.id === projectId);
-    if (entity) {
-      void enqueueRemoteOperation(() => persistProjectMutation(getSupabaseBrowserClient(), entity, commit.activity));
-    }
+    runOptimisticMutation({
+      mutation: (current) => archiveProjectMutation(current, projectId, actorId),
+      getRemotePayload: (commit) => {
+        const entity = commit.nextState.projects.find((item) => item.id === projectId);
+        return entity ? { entity } : undefined;
+      },
+      persistRemote: ({ entity }, commit) => persistProjectMutation(getSupabaseBrowserClient(), entity, commit.activity),
+    });
   };
 
   const addProjectStage = (values: ProjectStageFormValues) => {
     if (!ensureDataMutationAccess()) return '';
-    const commit = applyLocalMutation((current) => createProjectStageMutation(current, values, actorId));
-    const stageId = commit?.outcome.result ?? '';
-    const entity = commit?.nextState.projectStages.find((item) => item.id === stageId);
-    if (entity) {
-      void enqueueRemoteOperation(() => persistProjectStageMutation(getSupabaseBrowserClient(), entity, commit.activity));
-    }
-    return stageId;
+    return (
+      runOptimisticMutation({
+        mutation: (current) => createProjectStageMutation(current, values, actorId),
+        getRemotePayload: (commit) => {
+          const stageId = commit.outcome.result;
+          if (!stageId) return undefined;
+          const entity = commit.nextState.projectStages.find((item) => item.id === stageId);
+          return entity ? { entity } : undefined;
+        },
+        persistRemote: ({ entity }, commit) =>
+          persistProjectStageMutation(getSupabaseBrowserClient(), entity, commit.activity),
+      }) ?? ''
+    );
   };
 
   const updateProjectStage = (stageId: string, values: ProjectStageFormValues) => {
     if (!ensureDataMutationAccess()) return;
-    const commit = applyLocalMutation((current) => updateProjectStageMutation(current, stageId, values, actorId));
-    const entity = commit?.nextState.projectStages.find((item) => item.id === stageId);
-    if (entity) {
-      void enqueueRemoteOperation(() => persistProjectStageMutation(getSupabaseBrowserClient(), entity, commit.activity));
-    }
+    runOptimisticMutation({
+      mutation: (current) => updateProjectStageMutation(current, stageId, values, actorId),
+      getRemotePayload: (commit) => {
+        const entity = commit.nextState.projectStages.find((item) => item.id === stageId);
+        return entity ? { entity } : undefined;
+      },
+      persistRemote: ({ entity }, commit) => persistProjectStageMutation(getSupabaseBrowserClient(), entity, commit.activity),
+    });
   };
 
   const archiveProjectStage = (stageId: string) => {
     if (!ensureDataMutationAccess()) return;
-    const commit = applyLocalMutation((current) => archiveProjectStageMutation(current, stageId, actorId));
-    const entity = commit?.nextState.projectStages.find((item) => item.id === stageId);
-    if (entity) {
-      void enqueueRemoteOperation(() => persistProjectStageMutation(getSupabaseBrowserClient(), entity, commit.activity));
-    }
+    runOptimisticMutation({
+      mutation: (current) => archiveProjectStageMutation(current, stageId, actorId),
+      getRemotePayload: (commit) => {
+        const entity = commit.nextState.projectStages.find((item) => item.id === stageId);
+        return entity ? { entity } : undefined;
+      },
+      persistRemote: ({ entity }, commit) => persistProjectStageMutation(getSupabaseBrowserClient(), entity, commit.activity),
+    });
   };
 
   const addProjectDeliverable = (values: ProjectDeliverableFormValues) => {
     if (!ensureDataMutationAccess()) return '';
-    const commit = applyLocalMutation((current) => createProjectDeliverableMutation(current, values, actorId));
-    const deliverableId = commit?.outcome.result ?? '';
-    const entity = commit?.nextState.projectDeliverables.find((item) => item.id === deliverableId);
-    if (entity) {
-      void enqueueRemoteOperation(() =>
-        persistProjectDeliverableMutation(getSupabaseBrowserClient(), entity, commit.activity),
-      );
-    }
-    return deliverableId;
+    return (
+      runOptimisticMutation({
+        mutation: (current) => createProjectDeliverableMutation(current, values, actorId),
+        getRemotePayload: (commit) => {
+          const deliverableId = commit.outcome.result;
+          if (!deliverableId) return undefined;
+          const entity = commit.nextState.projectDeliverables.find((item) => item.id === deliverableId);
+          return entity ? { entity } : undefined;
+        },
+        persistRemote: ({ entity }, commit) =>
+          persistProjectDeliverableMutation(getSupabaseBrowserClient(), entity, commit.activity),
+      }) ?? ''
+    );
   };
 
   const updateProjectDeliverable = (deliverableId: string, values: ProjectDeliverableFormValues) => {
     if (!ensureDataMutationAccess()) return;
-    const commit = applyLocalMutation((current) =>
-      updateProjectDeliverableMutation(current, deliverableId, values, actorId),
-    );
-    const entity = commit?.nextState.projectDeliverables.find((item) => item.id === deliverableId);
-    if (entity) {
-      void enqueueRemoteOperation(() =>
+    runOptimisticMutation({
+      mutation: (current) => updateProjectDeliverableMutation(current, deliverableId, values, actorId),
+      getRemotePayload: (commit) => {
+        const entity = commit.nextState.projectDeliverables.find((item) => item.id === deliverableId);
+        return entity ? { entity } : undefined;
+      },
+      persistRemote: ({ entity }, commit) =>
         persistProjectDeliverableMutation(getSupabaseBrowserClient(), entity, commit.activity),
-      );
-    }
+    });
   };
 
   const archiveProjectDeliverable = (deliverableId: string) => {
     if (!ensureDataMutationAccess()) return;
-    const commit = applyLocalMutation((current) =>
-      archiveProjectDeliverableMutation(current, deliverableId, actorId),
-    );
-    const entity = commit?.nextState.projectDeliverables.find((item) => item.id === deliverableId);
-    if (entity) {
-      void enqueueRemoteOperation(() =>
+    runOptimisticMutation({
+      mutation: (current) => archiveProjectDeliverableMutation(current, deliverableId, actorId),
+      getRemotePayload: (commit) => {
+        const entity = commit.nextState.projectDeliverables.find((item) => item.id === deliverableId);
+        return entity ? { entity } : undefined;
+      },
+      persistRemote: ({ entity }, commit) =>
         persistProjectDeliverableMutation(getSupabaseBrowserClient(), entity, commit.activity),
-      );
-    }
+    });
   };
 
   const addTask = (values: TaskFormValues) => {
     if (!ensureDataMutationAccess()) return '';
-    const commit = applyLocalMutation((current) => createTaskMutation(current, values, actorId));
-    const taskId = commit?.outcome.result ?? '';
-    const entity = commit?.nextState.tasks.find((item) => item.id === taskId);
-    if (entity) {
-      void enqueueRemoteOperation(() => taskMutation.mutateAsync({ entity, activity: commit.activity }));
-    }
-    return taskId;
+    return (
+      runOptimisticMutation({
+        mutation: (current) => createTaskMutation(current, values, actorId),
+        getRemotePayload: (commit) => {
+          const taskId = commit.outcome.result;
+          if (!taskId) return undefined;
+          const entity = commit.nextState.tasks.find((item) => item.id === taskId);
+          return entity ? { entity } : undefined;
+        },
+        persistRemote: ({ entity }, commit) => taskMutation.mutateAsync({ entity, activity: commit.activity }),
+      }) ?? ''
+    );
   };
 
   const updateTask = (taskId: string, values: TaskFormValues) => {
     if (!ensureDataMutationAccess()) return;
-    const commit = applyLocalMutation((current) => updateTaskMutation(current, taskId, values, actorId));
-    const entity = commit?.nextState.tasks.find((item) => item.id === taskId);
-    if (entity) {
-      void enqueueRemoteOperation(() => taskMutation.mutateAsync({ entity, activity: commit.activity }));
-    }
+    runOptimisticMutation({
+      mutation: (current) => updateTaskMutation(current, taskId, values, actorId),
+      getRemotePayload: (commit) => {
+        const entity = commit.nextState.tasks.find((item) => item.id === taskId);
+        return entity ? { entity } : undefined;
+      },
+      persistRemote: ({ entity }, commit) => taskMutation.mutateAsync({ entity, activity: commit.activity }),
+    });
   };
 
   const addResource = async (values: ResourceFormValues) => {
@@ -963,13 +1040,15 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
 
   const updateSettings = (values: WorkspaceSettings) => {
     if (!ensureSettingsMutationAccess()) return;
-    const commit = applyLocalMutation((current) => updateSettingsMutation(current, values, actorId));
-    const workspaceId = commit?.nextState.workspace?.id;
-    if (workspaceId) {
-      void enqueueRemoteOperation(() =>
+    runOptimisticMutation({
+      mutation: (current) => updateSettingsMutation(current, values, actorId),
+      getRemotePayload: (commit) => {
+        const workspaceId = commit.nextState.workspace?.id;
+        return workspaceId ? { workspaceId } : undefined;
+      },
+      persistRemote: ({ workspaceId }, commit) =>
         persistSettingsMutation(getSupabaseBrowserClient(), workspaceId, values, actorId, commit.activity),
-      );
-    }
+    });
   };
 
   const openResource = async (resource: Resource) => {
@@ -1016,6 +1095,13 @@ export function AppProvider({ children, currentUser = null, authEnabled = false 
       ...stateRef.current,
       notificationReads: [...nextReads.values()],
     });
+
+    if (remoteEnabled && currentUser && stateRef.current.workspace?.id) {
+      queryClient.setQueryData(
+        getWorkspaceNotificationReadsQueryKey(stateRef.current.workspace.id, currentUser.id),
+        [...nextReads.values()],
+      );
+    }
 
     if (remoteEnabled && currentUser) {
       void enqueueRemoteOperation(() => persistNotificationReads(getSupabaseBrowserClient(), changed));

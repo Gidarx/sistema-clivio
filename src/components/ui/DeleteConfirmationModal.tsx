@@ -9,6 +9,8 @@ type DeleteConfirmationModalProps = {
   targetLabel?: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  confirmButtonTestId?: string;
+  cancelButtonTestId?: string;
   onCancel: () => void;
   onConfirm: () => void;
 };
@@ -20,6 +22,8 @@ export function DeleteConfirmationModal({
   targetLabel,
   confirmLabel = 'Excluir',
   cancelLabel = 'Cancelar',
+  confirmButtonTestId,
+  cancelButtonTestId,
   onCancel,
   onConfirm,
 }: DeleteConfirmationModalProps) {
@@ -54,6 +58,7 @@ export function DeleteConfirmationModal({
           <button
             type="button"
             onClick={onCancel}
+            data-testid={cancelButtonTestId}
             className="rounded-full border border-[var(--color-border)] px-5 py-3 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-surface-soft)]"
           >
             {cancelLabel}
@@ -61,6 +66,7 @@ export function DeleteConfirmationModal({
           <button
             type="button"
             onClick={onConfirm}
+            data-testid={confirmButtonTestId}
             className="rounded-full bg-[var(--color-danger-ink)] px-5 py-3 text-sm font-medium text-white transition hover:opacity-90"
           >
             {confirmLabel}

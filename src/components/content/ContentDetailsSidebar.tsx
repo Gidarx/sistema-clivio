@@ -28,6 +28,7 @@ type ContentDetailsSidebarProps = {
   onEdit: () => void;
   onDuplicate: () => void;
   onArchive: () => void;
+  archiveButtonTestId?: string;
 };
 
 function getStatusTone(status: Content['status']): 'slate' | 'amber' | 'green' | 'red' {
@@ -55,6 +56,7 @@ export function ContentDetailsSidebar({
   onEdit,
   onDuplicate,
   onArchive,
+  archiveButtonTestId,
 }: ContentDetailsSidebarProps) {
   const { openResource } = useAppContext();
 
@@ -275,6 +277,7 @@ export function ContentDetailsSidebar({
             <button
               type="button"
               onClick={onArchive}
+              data-testid={archiveButtonTestId}
               className="shrink-0 rounded-full bg-red-100 px-5 py-2.5 text-[13px] font-bold text-red-600 outline-none transition hover:bg-red-200"
             >
               Excluir

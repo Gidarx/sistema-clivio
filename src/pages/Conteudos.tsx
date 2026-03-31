@@ -1,9 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Clock3, Copy, Eye, LayoutGrid, List, PencilLine, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Content, Task } from '../types';
-import { ContentDetailsSidebar } from '../components/content/ContentDetailsSidebar';
-import { ContentForm } from '../components/forms/ContentForm';
 import { OperationalHero } from '../components/layout/OperationalHero';
 import { Badge } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
@@ -27,8 +25,14 @@ import {
   sortByDateAsc,
   sortByDateDesc,
 } from '../utils/workspace';
+import { pipelineColumns, selectConteudosViewModel } from './selectors/conteudosSelectors';
 
-const pipelineColumns: Content['status'][] = ['idea', 'planned', 'production', 'ready', 'late', 'published'];
+const ContentDetailsSidebar = lazy(() =>
+  import('../components/content/ContentDetailsSidebar').then((module) => ({ default: module.ContentDetailsSidebar })),
+);
+const ContentForm = lazy(() =>
+  import('../components/forms/ContentForm').then((module) => ({ default: module.ContentForm })),
+);
 const weekdayFormatter = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' });
 const dayMonthFormatter = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' });
 const spotlightFormatter = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
@@ -72,17 +76,6 @@ function getPriorityTone(priority: Content['priority']): 'slate' | 'amber' | 're
 
 function getReferenceDate(content: Content) {
   return new Date(content.publishDate ?? content.deadline);
-}
-
-function sortOperationally(items: Content[]) {
-  const priorityOrder = { urgent: 0, high: 1, medium: 2, low: 3 } as const;
-  return [...items].sort((left, right) => {
-    if (left.status === 'late' && right.status !== 'late') return -1;
-    if (left.status !== 'late' && right.status === 'late') return 1;
-    const priorityDelta = priorityOrder[left.priority] - priorityOrder[right.priority];
-    if (priorityDelta !== 0) return priorityDelta;
-    return getReferenceDate(left).getTime() - getReferenceDate(right).getTime();
-  });
 }
 
 type ContentQueueRowProps = {
@@ -168,22 +161,52 @@ function ContentQueueRow({ content, clientName, assigneeName, campaignName, onOp
 export default function Conteudos() {
   const { contentId } = useParams();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { state, addContent, updateContent, archiveContent, duplicateContent } = useAppContext();
   const todayKey = createDayKey(new Date());
 
-  const [query, setQuery] = useState('');
-  const [clientFilter, setClientFilter] = useState('all');
-  const [channelFilter, setChannelFilter] = useState<'all' | Content['channel']>('all');
-  const [assigneeFilter, setAssigneeFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState<'all' | Content['status']>('all');
-  const [deadlineFilter, setDeadlineFilter] = useState<'all' | 'today' | 'week' | 'late'>('all');
-  const [viewMode, setViewMode] = useState<'agenda' | 'pipeline'>('pipeline');
+  const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
+  const [clientFilter, setClientFilter] = useState(() => searchParams.get('client') ?? 'all');
+  const [channelFilter, setChannelFilter] = useState<'all' | Content['channel']>(() => {
+    const value = searchParams.get('channel');
+    return value === 'facebook' || value === 'instagram' || value === 'linkedin' || value === 'other' || value === 'tiktok' || value === 'x' || value === 'youtube'
+      ? value
+      : 'all';
+  });
+  const [assigneeFilter, setAssigneeFilter] = useState(() => searchParams.get('assignee') ?? 'all');
+  const [statusFilter, setStatusFilter] = useState<'all' | Content['status']>(() => {
+    const value = searchParams.get('status');
+    return value === 'idea' || value === 'planned' || value === 'production' || value === 'ready' || value === 'late' || value === 'published' || value === 'archived'
+      ? value
+      : 'all';
+  });
+  const [deadlineFilter, setDeadlineFilter] = useState<'all' | 'today' | 'week' | 'late'>(() => {
+    const value = searchParams.get('deadline');
+    return value === 'today' || value === 'week' || value === 'late' ? value : 'all';
+  });
+  const [viewMode, setViewMode] = useState<'agenda' | 'pipeline'>(() =>
+    searchParams.get('view') === 'agenda' ? 'agenda' : 'pipeline',
+  );
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
   const [pendingArchiveContentId, setPendingArchiveContentId] = useState('');
-  const [timelineAnchor, setTimelineAnchor] = useState(todayKey);
+  const [timelineAnchor, setTimelineAnchor] = useState(() => searchParams.get('day') ?? todayKey);
   const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [draggingContentId, setDraggingContentId] = useState('');
   const [dragOverStatus, setDragOverStatus] = useState<Content['status'] | null>(null);
+  const deferredQuery = useDeferredValue(query);
+
+  useEffect(() => {
+    const nextParams = new URLSearchParams();
+    if (query.trim()) nextParams.set('q', query.trim());
+    if (clientFilter !== 'all') nextParams.set('client', clientFilter);
+    if (channelFilter !== 'all') nextParams.set('channel', channelFilter);
+    if (assigneeFilter !== 'all') nextParams.set('assignee', assigneeFilter);
+    if (statusFilter !== 'all') nextParams.set('status', statusFilter);
+    if (deadlineFilter !== 'all') nextParams.set('deadline', deadlineFilter);
+    if (viewMode !== 'pipeline') nextParams.set('view', viewMode);
+    if (timelineAnchor !== todayKey) nextParams.set('day', timelineAnchor);
+    setSearchParams(nextParams, { replace: true });
+  }, [assigneeFilter, channelFilter, clientFilter, deadlineFilter, query, setSearchParams, statusFilter, timelineAnchor, todayKey, viewMode]);
 
   const selectedContent = state.contents.find((content) => content.id === contentId);
   const pendingArchiveContent = state.contents.find((content) => content.id === pendingArchiveContentId);
@@ -199,38 +222,37 @@ export default function Conteudos() {
     });
   }, [todayKey]);
 
-  const filteredContents = useMemo(() => {
-    const now = new Date();
-    const weekLimit = new Date(now.getTime() + 7 * 86_400_000);
-    return sortByDateAsc<Content>(
-      state.contents.filter((content) => {
-        const matchesQuery =
-          !query.trim() ||
-          `${content.title} ${content.briefing} ${content.caption}`.toLowerCase().includes(query.toLowerCase());
-        const matchesClient = clientFilter === 'all' || content.clientId === clientFilter;
-        const matchesChannel = channelFilter === 'all' || content.channel === channelFilter;
-        const matchesAssignee = assigneeFilter === 'all' || content.assigneeId === assigneeFilter;
-        const matchesStatus = statusFilter === 'all' || content.status === statusFilter;
-        const referenceDate = getReferenceDate(content);
-        const matchesDeadline =
-          deadlineFilter === 'all' ||
-          (deadlineFilter === 'today' && isSameDay(referenceDate, new Date())) ||
-          (deadlineFilter === 'week' && referenceDate >= now && referenceDate <= weekLimit) ||
-          (deadlineFilter === 'late' && referenceDate < now && !['published', 'archived'].includes(content.status));
-        return matchesQuery && matchesClient && matchesChannel && matchesAssignee && matchesStatus && matchesDeadline;
-      }),
-      (content) => content.publishDate ?? content.deadline,
-    );
-  }, [assigneeFilter, channelFilter, clientFilter, deadlineFilter, query, state.contents, statusFilter]);
-
-  const timelineMap = useMemo(
+  const now = useMemo(() => new Date(), [deferredQuery, clientFilter, channelFilter, assigneeFilter, statusFilter, deadlineFilter, state.contents]);
+  const {
+    filteredContents,
+    timelineMap,
+    inProgress,
+    late,
+    ready,
+    focusNow,
+    weekWindow,
+    backlog,
+    recentPublished,
+    pipelineData,
+    busiestPipelineStage,
+    activeFilterCount,
+    nextOperationalContent,
+  } = useMemo(
     () =>
-      timelineDays.reduce<Record<string, Content[]>>((accumulator, day) => {
-        const dayKey = createDayKey(day);
-        accumulator[dayKey] = sortOperationally(filteredContents.filter((content) => isSameDay(getReferenceDate(content), day)));
-        return accumulator;
-      }, {}),
-    [filteredContents, timelineDays],
+      selectConteudosViewModel(
+        state.contents,
+        {
+          query: deferredQuery,
+          clientFilter,
+          channelFilter,
+          assigneeFilter,
+          statusFilter,
+          deadlineFilter,
+        },
+        timelineDays,
+        now,
+      ),
+    [assigneeFilter, channelFilter, clientFilter, deadlineFilter, deferredQuery, now, state.contents, statusFilter, timelineDays],
   );
 
   const spotlightDate = fromDayKey(timelineAnchor);
@@ -239,86 +261,6 @@ export default function Conteudos() {
   const detailsTasks = selectedContent ? sortByDateAsc<Task>(getRelatedTasks(state.tasks, selectedContent.id, 'content'), (task) => task.deadline) : [];
   const detailsResources = selectedContent ? getResourcesForEntity(state.resources, 'content', selectedContent.id) : [];
   const contentActivities = selectedContent ? getActivitiesForEntity(state.activities, 'content', selectedContent.id) : [];
-
-  const inProgress = state.contents.filter((content) => content.status === 'production').length;
-  const late = state.contents.filter((content) => content.status === 'late').length;
-  const ready = state.contents.filter((content) => content.status === 'ready').length;
-
-  const now = new Date();
-  const weekLimit = new Date(now.getTime() + 7 * 86_400_000);
-
-  const focusNow = useMemo(
-    () =>
-      sortOperationally(
-        filteredContents.filter((content) => {
-          const referenceDate = getReferenceDate(content);
-          return content.status === 'late' || isSameDay(referenceDate, now) || (content.priority === 'urgent' && content.status !== 'published');
-        }),
-      ).slice(0, 8),
-    [filteredContents, now],
-  );
-
-  const focusIds = useMemo(() => new Set(focusNow.map((content) => content.id)), [focusNow]);
-
-  const weekWindow = useMemo(
-    () =>
-      sortOperationally(
-        filteredContents.filter((content) => {
-          const referenceDate = getReferenceDate(content);
-          return !focusIds.has(content.id) && content.status !== 'published' && referenceDate >= now && referenceDate <= weekLimit;
-        }),
-      ).slice(0, 10),
-    [filteredContents, focusIds, now, weekLimit],
-  );
-
-  const backlog = useMemo(
-    () =>
-      sortOperationally(
-        filteredContents.filter((content) => !focusIds.has(content.id) && ['idea', 'planned'].includes(content.status)),
-      ).slice(0, 10),
-    [filteredContents, focusIds],
-  );
-
-  const recentPublished = useMemo(
-    () =>
-      sortByDateDesc<Content>(
-        filteredContents.filter((content) => content.status === 'published'),
-        (content) => content.publishDate ?? content.deadline,
-      ).slice(0, 6),
-    [filteredContents],
-  );
-
-  const pipelineData = useMemo(
-    () =>
-      pipelineColumns.map((status) => ({
-        status,
-        items: sortOperationally(filteredContents.filter((content) => content.status === status)),
-      })),
-    [filteredContents],
-  );
-
-  const busiestPipelineStage = useMemo(
-    () => pipelineData.slice().sort((left, right) => right.items.length - left.items.length)[0],
-    [pipelineData],
-  );
-
-  const activeFilterCount = useMemo(
-    () =>
-      [
-        Boolean(query.trim()),
-        clientFilter !== 'all',
-        channelFilter !== 'all',
-        assigneeFilter !== 'all',
-        statusFilter !== 'all',
-        deadlineFilter !== 'all',
-      ].filter(Boolean).length,
-    [assigneeFilter, channelFilter, clientFilter, deadlineFilter, query, statusFilter],
-  );
-
-  const nextOperationalContent = useMemo(
-    () => sortOperationally(filteredContents.filter((content) => !['published', 'archived'].includes(content.status)))[0],
-    [filteredContents],
-  );
 
   const agendaSections = [
     {
@@ -451,6 +393,7 @@ export default function Conteudos() {
             <button
               type="button"
               onClick={() => setModalMode('create')}
+              data-testid="content-create-trigger"
               className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-medium text-[var(--color-ink)] transition hover:bg-white/90"
             >
               <Plus className="h-4 w-4" />
@@ -1016,23 +959,26 @@ export default function Conteudos() {
         onClose={() => navigate('/app/conteudos')}
         size="xl"
       >
-        {selectedContent ? (
-          <ContentDetailsSidebar
-            content={selectedContent}
-            clientName={clientRecord[selectedContent.clientId]?.name}
-            campaignName={campaignRecord[selectedContent.campaignId ?? '']?.name}
-            detailsTasks={detailsTasks}
-            detailsResources={detailsResources}
-            contentActivities={contentActivities}
-            userRecord={userRecord}
-            onEdit={() => setModalMode('edit')}
-            onDuplicate={() => {
-              const nextId = duplicateContent(selectedContent.id);
-              if (nextId) navigate(`/app/conteudos/${nextId}`);
-            }}
-            onArchive={() => handleArchiveContent(selectedContent.id)}
-          />
-        ) : null}
+        <Suspense fallback={<div className="p-6 text-sm text-[var(--color-text-muted)]">Carregando conteudo...</div>}>
+          {selectedContent ? (
+            <ContentDetailsSidebar
+              content={selectedContent}
+              clientName={clientRecord[selectedContent.clientId]?.name}
+              campaignName={campaignRecord[selectedContent.campaignId ?? '']?.name}
+              detailsTasks={detailsTasks}
+              detailsResources={detailsResources}
+              contentActivities={contentActivities}
+              userRecord={userRecord}
+              onEdit={() => setModalMode('edit')}
+              onDuplicate={() => {
+                const nextId = duplicateContent(selectedContent.id);
+                if (nextId) navigate(`/app/conteudos/${nextId}`);
+              }}
+              onArchive={() => handleArchiveContent(selectedContent.id)}
+              archiveButtonTestId="content-details-archive"
+            />
+          ) : null}
+        </Suspense>
       </Modal>
 
       <DeleteConfirmationModal
@@ -1041,6 +987,8 @@ export default function Conteudos() {
         description="Confirme a exclusão antes de remover este conteúdo da mesa editorial."
         targetLabel={pendingArchiveContent?.title}
         confirmLabel="Excluir conteúdo"
+        confirmButtonTestId="content-delete-confirm"
+        cancelButtonTestId="content-delete-cancel"
         onCancel={closeArchiveContentModal}
         onConfirm={confirmArchiveContent}
       />
@@ -1052,22 +1000,24 @@ export default function Conteudos() {
         onClose={() => setModalMode(null)}
         size="xl"
       >
-        <ContentForm
-          initialValues={modalMode === 'edit' ? selectedContent : undefined}
-          users={state.users}
-          clients={state.clients.filter((client) => client.status !== 'archived')}
-          campaigns={state.campaigns.filter((campaign) => campaign.status !== 'archived')}
-          onCancel={() => setModalMode(null)}
-          onSubmit={async (values) => {
-            if (modalMode === 'edit' && selectedContent) {
-              updateContent(selectedContent.id, values);
-            } else {
-              const nextId = addContent(values);
-              navigate(`/app/conteudos/${nextId}`);
-            }
-            setModalMode(null);
-          }}
-        />
+        <Suspense fallback={<div className="p-6 text-sm text-[var(--color-text-muted)]">Carregando formulario...</div>}>
+          <ContentForm
+            initialValues={modalMode === 'edit' ? selectedContent : undefined}
+            users={state.users}
+            clients={state.clients.filter((client) => client.status !== 'archived')}
+            campaigns={state.campaigns.filter((campaign) => campaign.status !== 'archived')}
+            onCancel={() => setModalMode(null)}
+            onSubmit={async (values) => {
+              if (modalMode === 'edit' && selectedContent) {
+                updateContent(selectedContent.id, values);
+              } else {
+                const nextId = addContent(values);
+                navigate(`/app/conteudos/${nextId}`);
+              }
+              setModalMode(null);
+            }}
+          />
+        </Suspense>
       </Modal>
     </div>
   );

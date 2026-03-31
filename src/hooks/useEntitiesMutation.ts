@@ -1,8 +1,8 @@
 import { QueryClient, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getSupabaseBrowserClient } from '../lib/supabase';
 import { persistClientMutation, persistContentMutation, persistTaskMutation } from '../data/supabase/workspaceService';
-import { REMOTE_WORKSPACE_QUERY_KEY } from './useWorkspaceQuery';
-import { Client, Content, Task, Activity } from '../types';
+import { getWorkspaceStateQueryKey } from './useWorkspaceQuery';
+import { Activity, Client, Content, Task, WorkspaceState } from '../types';
 
 type ClientMutationVariables = {
   entity: Client;
@@ -20,23 +20,94 @@ type TaskMutationVariables = {
   activity?: Activity;
 };
 
-async function invalidateRemoteWorkspaceQueries(queryClient: QueryClient) {
-  await queryClient.invalidateQueries({ queryKey: [REMOTE_WORKSPACE_QUERY_KEY] });
+type WorkspaceStateMutationContext = {
+  previousState?: WorkspaceState;
+  workspaceId: string;
+};
+
+function upsertById<TEntity extends { id: string }>(items: TEntity[], entity: TEntity) {
+  const existingIndex = items.findIndex((item) => item.id === entity.id);
+  if (existingIndex === -1) {
+    return [entity, ...items];
+  }
+
+  return items.map((item) => (item.id === entity.id ? entity : item));
+}
+
+function patchWorkspaceStateQuery(
+  queryClient: QueryClient,
+  workspaceId: string,
+  updater: (current: WorkspaceState) => WorkspaceState,
+) {
+  const queryKey = getWorkspaceStateQueryKey(workspaceId);
+  const previousState = queryClient.getQueryData<WorkspaceState>(queryKey);
+
+  if (previousState) {
+    queryClient.setQueryData<WorkspaceState>(queryKey, updater(previousState));
+  }
+
+  return previousState;
+}
+
+async function invalidateWorkspaceStateQuery(queryClient: QueryClient, workspaceId: string) {
+  await queryClient.invalidateQueries({ queryKey: getWorkspaceStateQueryKey(workspaceId) });
+}
+
+function createWorkspaceStateMutationHandlers<
+  TEntity extends { id: string; workspaceId: string },
+  TVariables extends { entity: TEntity },
+>(
+  queryClient: QueryClient,
+  patch: (current: WorkspaceState, variables: TVariables) => WorkspaceState,
+) {
+  return {
+    onMutate: async (variables: TVariables): Promise<WorkspaceStateMutationContext> => {
+      const workspaceId = variables.entity.workspaceId;
+      await queryClient.cancelQueries({ queryKey: getWorkspaceStateQueryKey(workspaceId) });
+      const previousState = patchWorkspaceStateQuery(queryClient, workspaceId, (current) => patch(current, variables));
+      return {
+        previousState,
+        workspaceId,
+      };
+    },
+    onError: (_error: unknown, _variables: TVariables, context?: WorkspaceStateMutationContext) => {
+      if (!context?.previousState) {
+        return;
+      }
+
+      queryClient.setQueryData(getWorkspaceStateQueryKey(context.workspaceId), context.previousState);
+    },
+    onSettled: async (_data: unknown, _error: unknown, variables: TVariables) => {
+      await invalidateWorkspaceStateQuery(queryClient, variables.entity.workspaceId);
+    },
+  };
 }
 
 export function createClientMutationOptions(queryClient: QueryClient) {
+  const cacheHandlers = createWorkspaceStateMutationHandlers<Client, ClientMutationVariables>(queryClient, (current, { entity }) => ({
+    ...current,
+    clients: upsertById(current.clients, entity),
+  }));
+
   return {
     mutationFn: async ({ entity, activity }: ClientMutationVariables) => {
       const client = getSupabaseBrowserClient();
       return persistClientMutation(client, entity, activity);
     },
-    onSuccess: async () => {
-      await invalidateRemoteWorkspaceQueries(queryClient);
-    },
+    ...cacheHandlers,
   };
 }
 
 export function createContentMutationOptions(queryClient: QueryClient) {
+  const cacheHandlers = createWorkspaceStateMutationHandlers<Content, ContentMutationVariables>(
+    queryClient,
+    (current, { entity, relatedTask }) => ({
+      ...current,
+      contents: upsertById(current.contents, entity),
+      tasks: relatedTask ? upsertById(current.tasks, relatedTask) : current.tasks,
+    }),
+  );
+
   return {
     mutationFn: async ({ entity, activity, relatedTask }: ContentMutationVariables) => {
       const client = getSupabaseBrowserClient();
@@ -45,21 +116,22 @@ export function createContentMutationOptions(queryClient: QueryClient) {
         await persistTaskMutation(client, relatedTask);
       }
     },
-    onSuccess: async () => {
-      await invalidateRemoteWorkspaceQueries(queryClient);
-    },
+    ...cacheHandlers,
   };
 }
 
 export function createTaskMutationOptions(queryClient: QueryClient) {
+  const cacheHandlers = createWorkspaceStateMutationHandlers<Task, TaskMutationVariables>(queryClient, (current, { entity }) => ({
+    ...current,
+    tasks: upsertById(current.tasks, entity),
+  }));
+
   return {
     mutationFn: async ({ entity, activity }: TaskMutationVariables) => {
       const client = getSupabaseBrowserClient();
       return persistTaskMutation(client, entity, activity);
     },
-    onSuccess: async () => {
-      await invalidateRemoteWorkspaceQueries(queryClient);
-    },
+    ...cacheHandlers,
   };
 }
 

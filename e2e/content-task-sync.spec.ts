@@ -6,34 +6,31 @@ test('criar conteudo gera task vinculada automaticamente', async ({ page }) => {
   await page.goto('/');
   await dismissWelcomeModalIfPresent(page);
 
-  await page.getByRole('link', { name: 'Conteúdos' }).click();
-  await expect(page.locator('h1', { hasText: 'Conteúdos' })).toBeVisible();
+  await page.getByRole('link', { name: /Conte/ }).first().click();
+  await expect(page).toHaveURL(/\/app\/conteudos/);
+  await expect(page.getByTestId('content-create-trigger')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Novo conteúdo' }).click();
-  await expect(page.getByRole('heading', { name: 'Novo conteúdo' })).toBeVisible();
+  await page.getByTestId('content-create-trigger').click();
+  await expect(page.getByPlaceholder('Ex: Post Carrossel Dicas')).toBeVisible();
 
-  await page.getByPlaceholder('Ex: Post Carrossel Dicas').fill('Campanha de verão 2026');
+  await page.getByPlaceholder('Ex: Post Carrossel Dicas').fill('Campanha de verao 2026');
 
   const clientSelect = page.locator('select').first();
-  const clientOptions = await clientSelect.locator('option').allTextContents();
-  const firstRealClient = clientOptions.find((text) => text.trim() && text !== 'Selecione...');
-  if (firstRealClient) {
-    await clientSelect.selectOption({ label: firstRealClient });
-  }
+  await clientSelect.selectOption({ index: 1 });
 
   const deadlineInput = page.locator('input[type="text"][placeholder]').nth(1);
   if (await deadlineInput.isVisible()) {
     await deadlineInput.fill('2026-12-31');
   }
 
-  await page.getByRole('button', { name: 'Criar conteúdo' }).click();
+  await page.getByTestId('content-form-submit').click();
 
-  await expect(page.getByRole('heading', { name: 'Campanha de verão 2026' })).toBeVisible({ timeout: 5000 });
+  await expect(page).toHaveURL(/\/app\/conteudos\/.+/, { timeout: 5000 });
+  await expect(page.getByTestId('content-details-archive')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Tarefas' }).click();
-  await expect(page.locator('h1', { hasText: 'Tarefas' })).toBeVisible();
-
-  await expect(page.getByText('Produzir Campanha de verão 2026')).toBeVisible({ timeout: 5000 });
+  await page.goto('/app/tarefas');
+  await expect(page).toHaveURL(/\/app\/tarefas/);
+  await expect(page.getByText('Produzir Campanha de verao 2026')).toBeVisible({ timeout: 5000 });
 });
 
 test('arquivar conteudo cancela a task vinculada', async ({ page }) => {
@@ -41,30 +38,28 @@ test('arquivar conteudo cancela a task vinculada', async ({ page }) => {
   await page.goto('/');
   await dismissWelcomeModalIfPresent(page);
 
-  await page.getByRole('link', { name: 'Conteúdos' }).click();
-  await expect(page.locator('h1', { hasText: 'Conteúdos' })).toBeVisible();
+  await page.getByRole('link', { name: /Conte/ }).first().click();
+  await expect(page).toHaveURL(/\/app\/conteudos/);
+  await expect(page.getByTestId('content-create-trigger')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Novo conteúdo' }).click();
-  await expect(page.getByRole('heading', { name: 'Novo conteúdo' })).toBeVisible();
+  await page.getByTestId('content-create-trigger').click();
+  await expect(page.getByPlaceholder('Ex: Post Carrossel Dicas')).toBeVisible();
 
   await page.getByPlaceholder('Ex: Post Carrossel Dicas').fill('Conteudo para arquivar');
 
   const clientSelect = page.locator('select').first();
-  const clientOptions = await clientSelect.locator('option').allTextContents();
-  const firstRealClient = clientOptions.find((text) => text.trim() && text !== 'Selecione...');
-  if (firstRealClient) {
-    await clientSelect.selectOption({ label: firstRealClient });
-  }
+  await clientSelect.selectOption({ index: 1 });
 
-  await page.getByRole('button', { name: 'Criar conteúdo' }).click();
-  await expect(page.getByRole('heading', { name: 'Conteudo para arquivar' })).toBeVisible({ timeout: 5000 });
+  await page.getByTestId('content-form-submit').click();
+  await expect(page).toHaveURL(/\/app\/conteudos\/.+/, { timeout: 5000 });
+  await expect(page.getByTestId('content-details-archive')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Excluir conteúdo' }).click();
-  await expect(page.getByText('Confirme a exclusão')).toBeVisible();
-  await page.getByRole('button', { name: 'Excluir conteúdo' }).last().click();
+  await page.getByTestId('content-details-archive').click();
+  await expect(page.getByTestId('content-delete-confirm')).toBeVisible();
+  await page.getByTestId('content-delete-confirm').click();
 
-  await page.getByRole('link', { name: 'Tarefas' }).click();
-  await expect(page.locator('h1', { hasText: 'Tarefas' })).toBeVisible();
+  await page.goto('/app/tarefas');
+  await expect(page).toHaveURL(/\/app\/tarefas/);
 
   const canceledTask = page.getByText('Produzir Conteudo para arquivar');
   if (await canceledTask.count() > 0) {

@@ -66,14 +66,6 @@ const dashboardStatusLabelClassByStatus: Record<Content['status'], string> = {
   archived: 'text-[var(--dashboard-status-idea-strong)]',
 };
 
-const filmmakerProjectStatusOrder: Project['status'][] = [
-  'planning',
-  'pre_production',
-  'production',
-  'post_production',
-  'delivered',
-];
-
 const dashboardProjectBarGradientByStatus: Record<Project['status'], string> = {
   planning: 'from-slate-300 to-slate-500',
   pre_production: 'from-amber-200 to-amber-500',
@@ -92,6 +84,14 @@ const dashboardProjectStatusLabelClassByStatus: Record<Project['status'], string
   archived: 'text-slate-500',
 };
 
+const filmmakerProjectStatusOrder: Project['status'][] = [
+  'planning',
+  'pre_production',
+  'production',
+  'post_production',
+  'delivered',
+];
+
 function getCampaignStatusTone() {
   return 'green' as const;
 }
@@ -103,16 +103,16 @@ function getProjectStatusTone(status: Project['status']) {
   return 'slate' as const;
 }
 
-function getProjectReferenceDate(project: Project) {
-  return project.deliveryDate ?? project.endDate ?? project.startDate;
-}
-
 type DashboardShellProps = {
   state: WorkspaceState;
   currentUser: User | null;
   currentDisplayName: string;
   currentDisplayRole: string;
 };
+
+function getProjectReferenceDate(project: Project) {
+  return project.deliveryDate ?? project.endDate ?? project.startDate;
+}
 
 type FilmmakerScheduleItem = {
   id: string;
@@ -289,6 +289,7 @@ function FilmmakerDashboard({ state, currentUser, currentDisplayName, currentDis
       }, {}),
     [state.projectDeliverables],
   );
+
 
   const weekItems = useMemo(() => {
     const items: FilmmakerScheduleItem[] = [];

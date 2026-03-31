@@ -87,14 +87,17 @@ type SubmitBarProps = {
   onCancel: () => void;
   isSubmitting: boolean;
   submitLabel: string;
+  cancelTestId?: string;
+  submitTestId?: string;
 };
 
-export function SubmitBar({ onCancel, isSubmitting, submitLabel }: SubmitBarProps) {
+export function SubmitBar({ onCancel, isSubmitting, submitLabel, cancelTestId, submitTestId }: SubmitBarProps) {
   return (
     <div className="flex flex-col-reverse gap-3 border-t border-dashed border-[var(--color-border)] pt-5 sm:flex-row sm:justify-end">
       <button
         type="button"
         onClick={onCancel}
+        data-testid={cancelTestId}
         className="rounded-full border border-[var(--color-border)] px-5 py-3 text-sm font-medium text-[var(--color-text-muted)] transition hover:bg-white"
       >
         Cancelar
@@ -102,6 +105,7 @@ export function SubmitBar({ onCancel, isSubmitting, submitLabel }: SubmitBarProp
       <button
         type="submit"
         disabled={isSubmitting}
+        data-testid={submitTestId}
         className="rounded-full bg-[var(--color-ink)] px-5 py-3 text-sm font-medium text-white transition hover:bg-black disabled:cursor-wait disabled:opacity-70"
       >
         {isSubmitting ? 'Salvando...' : submitLabel}
